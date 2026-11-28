@@ -122,6 +122,8 @@ cd frontend && npm ci && npm run dev
 
 **Traces and logs.** Every model call is a trace step with the provider's token counts (an estimate is marked in `note`); every graph call is a step with `query`, `params`, `rows`, `ms` and a line in `out/r2/tg_query_log.jsonl`. Answer totals are the sum of the model steps.
 
+**Schema and queries.** The graph's vertex and edge types, with the counts of the submitted build, are in [`docs/round-2/GRAPH-SCHEMA.md`](docs/round-2/GRAPH-SCHEMA.md). The ten installed GSQL queries, each with its parameters, row shape, the tool that calls it and its file, are in [`docs/round-2/QUERY-CATALOGUE.md`](docs/round-2/QUERY-CATALOGUE.md).
+
 ## Repository map
 
 | Path | Contents |
