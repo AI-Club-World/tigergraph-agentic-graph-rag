@@ -12,6 +12,7 @@ rebuilt afterwards (brief: traces are "written by your code as it runs").
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -22,7 +23,8 @@ from ogr.common.names import normalize_answer
 
 __all__ = [
     "QueryResult", "R2Graph", "TigerGraphR2", "QUERY_NAMES", "TEXT_TRIM", "MAX_ENTITY_ROWS",
-    "trim_text", "chunk_rows_within_budget", "instant_key", "series_extremes", "medallist_rows",
+    "MAX_SEARCH_TERMS", "search_groups", "sport_matches", "trim_text", "chunk_rows_within_budget",
+    "instant_key", "series_extremes", "medallist_rows",
 ]
 
 TEXT_TRIM = 2500  # characters of one chunk a search row carries
@@ -85,6 +87,44 @@ class R2Graph(Protocol):
 
 
 # --- helpers shared by both implementations --------------------------------
+
+MAX_SEARCH_TERMS = 6  # text_search terms the GSQL query takes (t1..t6); extra terms join the last one
+_STOPWORDS = frozenset(
+    "a an and are as at be but by did do does for from had has have how in into is it its of on or "
+    "s than that the their there these they this to was were what when where which who whom whose why "
+    "will with".split())
+
+
+def search_groups(terms: list[str]) -> list[list[str]]:
+    """text_search terms as word groups: each term is split into lower-case words (stop words and
+    one-letter words dropped, repeats removed); a term matches a chunk when all its words occur in
+    it, in any order. Terms with no word are dropped; terms beyond MAX_SEARCH_TERMS join the last.
+    The same function feeds LocalR2Graph and the GSQL query, so both match alike."""
+    groups: list[list[str]] = []
+    for term in terms:
+        words: list[str] = []
+        for w in re.findall(r"\w+", str(term).lower()):
+            if len(w) > 1 and w not in _STOPWORDS and w not in words:
+                words.append(w)
+        if words:
+            groups.append(words)
+    if len(groups) > MAX_SEARCH_TERMS:
+        tail = [w for g in groups[MAX_SEARCH_TERMS - 1:] for w in g]
+        groups = [*groups[:MAX_SEARCH_TERMS - 1], list(dict.fromkeys(tail))]
+    return groups
+
+
+def sport_matches(event_sport: str, wanted: str, known: frozenset[str] | set[str] | None = None) -> bool:
+    """Sport filter: case-insensitive; a sport named exactly wins (`known` = every sport name in the
+    data), otherwise either name may contain the other ("snowboard" finds "Snowboarding"); empty
+    matches any."""
+    w, s = wanted.strip().lower(), event_sport.strip().lower()
+    if not w:
+        return True
+    if known is not None and w in {k.strip().lower() for k in known}:
+        return w == s
+    return w in s or (bool(s) and s in w)
+
 
 def trim_text(text: str, limit: int = TEXT_TRIM) -> str:
     return text if len(text) <= limit else text[:limit].rstrip() + " ..."
@@ -219,7 +259,8 @@ class TigerGraphR2:
 
     def find_events(self, sport: str = "", year: int = 0, season: str = "",
                     event_contains: str = "") -> QueryResult:
-        params = {"sport": sport, "year": int(year), "season": season, "event_contains": _q(event_contains)}
+        params = {"sport": sport.strip(), "year": int(year), "season": season,
+                  "event_contains": _q(event_contains)}
 
         def row(r: dict[str, Any]) -> dict[str, Any]:
             return {
@@ -239,7 +280,7 @@ class TigerGraphR2:
 
     def medals_by_nation(self, sport: str = "", year: int = 0, season: str = "",
                          medal: str = "") -> QueryResult:
-        params = {"sport": sport, "year": int(year), "season": season, "medal": medal.lower()}
+        params = {"sport": sport.strip(), "year": int(year), "season": season, "medal": medal.lower()}
 
         def row(r: dict[str, Any]) -> dict[str, Any]:
             events = sorted({(p[0], p[1]) for p in _decode(r.get("events")) if len(p) >= 2})
@@ -250,7 +291,7 @@ class TigerGraphR2:
                           lambda rows: sorted(rows, key=lambda r: (-r["count"], r["noc"])))
 
     def event_series(self, event_contains: str, sport: str = "", season: str = "") -> QueryResult:
-        params = {"event_contains": _q(event_contains), "sport": sport, "season": season}
+        params = {"event_contains": _q(event_contains), "sport": sport.strip(), "season": season}
 
         def row(r: dict[str, Any]) -> dict[str, Any]:
             return {
@@ -285,7 +326,7 @@ class TigerGraphR2:
                           lambda rows: sorted(rows, key=lambda r: (r["year"], r["event"], r["medal"])))
 
     def repeat_winners(self, sport: str = "", medal: str = "gold", season: str = "") -> QueryResult:
-        params = {"sport": sport, "medal": medal.lower(), "season": season}
+        params = {"sport": sport.strip(), "medal": medal.lower(), "season": season}
 
         def flat(r: dict[str, Any]) -> dict[str, Any]:
             keys = ("athlete", "athlete_id", "event_name", "event_key", "sport", "medal", "doc_id")
@@ -343,16 +384,23 @@ class TigerGraphR2:
         return self._call("source_records", params, row, ordered)
 
     def text_search(self, terms: list[str], limit: int = 10) -> QueryResult:
-        # The tool's `limit` is the query's `max_rows` (LIMIT is a GSQL keyword).
-        params = {"terms": [t.lower() for t in terms if t.strip()], "max_rows": int(limit)}
+        # The tool's `limit` is the query's `max_rows` (LIMIT is a GSQL keyword); the word groups
+        # travel as t1..t6 (a GSQL list parameter cannot be nested), unused ones empty.
+        groups = search_groups(terms)
+        params: dict[str, Any] = {f"t{i + 1}": (groups[i] if i < len(groups) else [])
+                                  for i in range(MAX_SEARCH_TERMS)}
+        params["max_rows"] = int(limit)
 
         def row(r: dict[str, Any]) -> dict[str, Any]:
             return {"doc_id": r.get("doc_id") or "", "title": r.get("title") or "",
                     "chunk_id": r.get("chunk_id") or "", "seq": _int(r.get("seq")),
+                    "terms_matched": _int(r.get("terms_matched")),
+                    "words_matched": _int(r.get("words_matched")),
                     "text": trim_text(r.get("text") or "")}
 
         def ordered(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-            return sorted(rows, key=lambda r: (r["doc_id"], r["seq"]))[:max(0, int(limit))]
+            return sorted(rows, key=lambda r: (-r["terms_matched"], -r["words_matched"], r["doc_id"],
+                                               r["seq"]))[:max(0, int(limit))]
 
         return self._call("text_search", params, row, ordered)
 

@@ -24,9 +24,18 @@ CREATE OR REPLACE QUERY r2_repeat_winners(
   MinAccum<INT> @year;
   STRING kind = lower(medal);
 
+  STRING sportPat = "%" + lower(sport) + "%";
   Events = {OlympicEvent.*};
+  // A sport named exactly wins; otherwise either name may contain the other ("snowboard" finds
+  // "Snowboarding"), so "Swimming" does not also pull in "Artistic swimming".
   IF sport != "" THEN
-    Events = SELECT e FROM Events:e -(IN_SPORT>)- Sport:s WHERE lower(s.sport_name) == lower(sport);
+    ExactSports = SELECT s FROM Sport:s WHERE lower(s.sport_name) == lower(sport);
+    IF ExactSports.size() > 0 THEN
+      Events = SELECT e FROM Events:e -(IN_SPORT>)- Sport:s WHERE lower(s.sport_name) == lower(sport);
+    ELSE
+      Events = SELECT e FROM Events:e -(IN_SPORT>)- Sport:s
+        WHERE lower(s.sport_name) LIKE sportPat OR lower(sport) LIKE "%" + lower(s.sport_name) + "%";
+    END;
   END;
   IF season != "" THEN
     Events = SELECT e FROM Events:e -(AT_GAMES>)- Games:g WHERE (season == "" OR lower(g.season) == lower(season));

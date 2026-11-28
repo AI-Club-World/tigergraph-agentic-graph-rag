@@ -33,7 +33,7 @@ SPEC_PARAMS = {
     "r2_entity_facts": {"name_contains", "entity_type"},
     "r2_find_entities": {"entity_type", "predicate", "value_contains"},
     "r2_source_records": {"event_contains", "year"},
-    "r2_text_search": {"terms"},
+    "r2_text_search": {"t1", "t2", "t3", "t4", "t5", "t6"},
     "r2_read_document": {"doc_id"},
 }
 KNOWN_EDGES = {
@@ -112,7 +112,7 @@ def test_wrapper_sends_exactly_the_declared_parameters(tool):
 def test_text_search_limit_is_max_rows_because_limit_is_a_keyword():
     text = _text("r2_text_search")
     assert "INT max_rows" in text and not re.search(r"\bINT limit\b", text)
-    assert "LIST<STRING> terms" in text and "lower(c.text) LIKE" in text
+    assert "LIST<STRING> t1" in text and "LIST<STRING> t6" in text and "lower(c.text) LIKE" in text
 
 
 def test_answer_schema_job_adds_the_four_types_and_never_drops():
