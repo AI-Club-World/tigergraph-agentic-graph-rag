@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { Round2View } from './Round2View'
+import { whyLine } from './r2Format'
 import { ApiError } from './services/http'
 import * as r2Service from './services/r2Service'
 import type { R2Answer } from './types'
@@ -92,8 +93,8 @@ describe('Round2View', () => {
     await ask(record())
     const steps = within(await screen.findByRole('list', { name: 'Agent trace' })).getAllByRole('listitem')
     expect(steps).toHaveLength(3)
-    expect(within(steps[0]).queryByText('TigerGraph')).toBeNull()
-    expect(within(steps[1]).getByText('TigerGraph')).toBeInTheDocument()
+    expect(within(steps[0]).getByText('TigerGraph: no')).toBeInTheDocument()
+    expect(within(steps[1]).getByText('TigerGraph: yes')).toBeInTheDocument()
     expect(within(steps[1]).getByText('r2_find_events')).toBeInTheDocument()
     expect(within(steps[1]).getByText('{"sport":"X"}')).toBeInTheDocument()
     expect(within(steps[1]).getByText('7 rows')).toBeInTheDocument()
@@ -107,5 +108,79 @@ describe('Round2View', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('TigerGraph could not be reached')
     await waitFor(() => expect(screen.queryByLabelText('Answer')).toBeNull())
     expect(screen.getByRole('button', { name: 'Ask' })).toBeEnabled()
+  })
+
+  it('shows the first sentence of the explanation as the reason for the status', async () => {
+    await ask(record({ explanation: 'Used repeat_winners with judo. It returned 6 rows, all shown.' }))
+    const why = await screen.findByText('Why this status:')
+    expect(why.parentElement).toHaveTextContent('Used repeat_winners with judo.')
+    expect(why.parentElement).not.toHaveTextContent('It returned 6 rows')
+  })
+
+  it('caps a very long first sentence in the reason line', () => {
+    const long = 'a'.repeat(400)
+    const line = whyLine(`${long}. Second.`)
+    expect(line.endsWith('…')).toBe(true)
+    expect(line.length).toBeLessThanOrEqual(218)
+    expect(whyLine('   ')).toBe('')
+  })
+
+  it('expands a citation into its corpus excerpt and source link', async () => {
+    mocked.fetchRound2Doc.mockResolvedValue({
+      doc_id: 'E1',
+      title: 'Men’s 100 metres',
+      url: 'https://en.wikipedia.org/wiki/Example',
+      excerpt: 'The final was held on 3 August.',
+    })
+    await ask(record())
+    const toggle = await screen.findByRole('button', { name: /E1/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(await screen.findByText('The final was held on 3 August.')).toBeInTheDocument()
+    expect(screen.getByText('Men’s 100 metres')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Source page' })).toHaveAttribute(
+      'href',
+      'https://en.wikipedia.org/wiki/Example',
+    )
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(mocked.fetchRound2Doc).toHaveBeenCalledWith('E1')
+  })
+
+  it('shows the reason when a citation cannot be loaded', async () => {
+    mocked.fetchRound2Doc.mockRejectedValue(new ApiError('No corpus document has that id', 404))
+    await ask(record())
+    fireEvent.click(await screen.findByRole('button', { name: /E2/ }))
+    expect(await screen.findByText('No corpus document has that id')).toBeInTheDocument()
+  })
+
+  it('serves the submitted public answers without asking the agent', async () => {
+    mocked.loadRound2Submission.mockResolvedValue([
+      record({ qid: 'r2-pub-001' }),
+      record({ qid: 'r2-pub-002', status: 'partial', answer: 'Part only' }),
+    ])
+    render(
+      <MemoryRouter>
+        <Round2View />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Load from submission' }))
+    const select = await screen.findByRole('combobox', { name: 'Submitted question' })
+    expect(within(select).getAllByRole('option')).toHaveLength(2)
+    expect(await screen.findByText('Ann Alpha')).toBeInTheDocument()
+    fireEvent.change(select, { target: { value: 'r2-pub-002' } })
+    expect(await screen.findByText('Part only')).toBeInTheDocument()
+    expect(screen.getByText('Partial').closest('.r2-status')).toHaveClass('r2-status-partial')
+    expect(mocked.askRound2).not.toHaveBeenCalled()
+  })
+
+  it('shows an error when the submitted answers cannot be loaded', async () => {
+    mocked.loadRound2Submission.mockRejectedValue(new ApiError('The public answers are not in this checkout', 404))
+    render(
+      <MemoryRouter>
+        <Round2View />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Load from submission' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The public answers are not in this checkout')
   })
 })

@@ -1,6 +1,14 @@
 import { config } from '../config'
-import { post } from './http'
+import { get, post } from './http'
 import type { R2Answer } from '../types'
+
+/** A corpus document a citation points at: its title, source page (https only) and first part of text. */
+export interface R2Doc {
+  doc_id: string
+  title: string
+  url: string | null
+  excerpt: string
+}
 
 /** POST /r2/ask: one question to the Round-2 agent; the record carries its trace.
  *  Errors (503 TigerGraph/LLM unavailable, 500 agent failure) throw ApiError — never a fake answer. */
@@ -9,4 +17,14 @@ export async function askRound2(question: string): Promise<R2Answer> {
     throw new Error('The Round 2 agent needs the live backend (VITE_USE_MOCK_API is on).')
   }
   return post<R2Answer>('/r2/ask', { question, backend: 'tigergraph' })
+}
+
+/** GET /r2/doc/{id}: read-only; reads the corpus, makes no model or TigerGraph call. */
+export async function fetchRound2Doc(docId: string): Promise<R2Doc> {
+  return get<R2Doc>(`/r2/doc/${encodeURIComponent(docId)}`)
+}
+
+/** GET /r2/submission/public: the committed public answers as submitted, read-only (no agent run). */
+export async function loadRound2Submission(): Promise<R2Answer[]> {
+  return get<R2Answer[]>('/r2/submission/public')
 }

@@ -1612,4 +1612,60 @@ async def r2_status(config: RunConfig = Depends(get_config)) -> dict[str, Any]:
             "error": error}
 
 
+# Provenance helpers for the Round-2 page. Both are read-only and make no LLM or TigerGraph call:
+# the corpus file is read for a citation's excerpt, and the committed public answers are served as
+# they were submitted, so a judge can browse real traces without running the agent.
+_R2_DOC_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_R2_EXCERPT_CHARS = 600
+R2_SUBMISSION_PUBLIC = _REPO_ROOT / "submission" / "round-2" / "answers_public.jsonl"
+_r2_docs_cache: dict[str, dict[str, Any]] | None = None
+
+
+def _r2_doc_index() -> dict[str, dict[str, Any]]:
+    global _r2_docs_cache
+    if _r2_docs_cache is None:
+        docs: dict[str, dict[str, Any]] = {}
+        with R2_LOCAL_CORPUS.open(encoding="utf-8") as fh:
+            for line in fh:
+                if line.strip():
+                    doc = json.loads(line)
+                    docs[str(doc.get("doc_id"))] = doc
+        _r2_docs_cache = docs
+    return _r2_docs_cache
+
+
+@router.get("/r2/doc/{doc_id}")
+async def r2_doc(doc_id: str) -> dict[str, Any]:
+    if not _R2_DOC_ID.match(doc_id):
+        raise HTTPException(status_code=404, detail="No corpus document has that id")
+    try:
+        docs = await asyncio.to_thread(_r2_doc_index)
+    except OSError as e:
+        raise HTTPException(status_code=503, detail="The corpus file is not available") from e
+    doc = docs.get(doc_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="No corpus document has that id")
+    text = str(doc.get("text") or "")
+    excerpt = text[:_R2_EXCERPT_CHARS].rstrip()
+    if len(text) > _R2_EXCERPT_CHARS:
+        excerpt += "…"
+    url = doc.get("url")
+    return {
+        "doc_id": doc_id,
+        "title": doc.get("title") or doc_id,
+        "url": url if isinstance(url, str) and url.startswith("https://") else None,
+        "excerpt": excerpt,
+    }
+
+
+@router.get("/r2/submission/public")
+async def r2_submission_public() -> list[dict[str, Any]]:
+    """The committed public answers (one JSON record per question), read-only."""
+    try:
+        text = await asyncio.to_thread(R2_SUBMISSION_PUBLIC.read_text, encoding="utf-8")
+    except OSError as e:
+        raise HTTPException(status_code=404, detail="The public answers are not in this checkout") from e
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+
 app.include_router(router)

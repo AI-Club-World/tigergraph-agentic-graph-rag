@@ -1,7 +1,13 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Notice } from './components/Notice'
 import { ms, num } from './format'
-import { askRound2 } from './services/r2Service'
+import { whyLine } from './r2Format'
+import {
+  askRound2,
+  fetchRound2Doc,
+  loadRound2Submission,
+  type R2Doc,
+} from './services/r2Service'
 import type { R2Answer, R2Status, R2TraceStep } from './types'
 
 const STATUS_LABEL: Record<R2Status, string> = {
@@ -15,6 +21,8 @@ const STATUS_HELP: Record<R2Status, string> = {
   partial: 'Only some parts are in the corpus',
   not_in_corpus: 'Nothing in the corpus answers this',
 }
+
+type Mode = 'ask' | 'submission'
 
 export function R2StatusBadge({ status }: { status: R2Status }) {
   // The text is the primary signal; colour and the leading mark only reinforce it.
@@ -78,6 +86,52 @@ function params(step: R2TraceStep): string {
   return step.params && Object.keys(step.params).length ? JSON.stringify(step.params) : ''
 }
 
+/** One citation: its id, and on demand the corpus document's title, source link and excerpt. */
+export function CitationItem({ id }: { id: string }) {
+  const [open, setOpen] = useState(false)
+  const [doc, setDoc] = useState<{ state: 'idle' | 'loading' | 'ok' | 'error'; value?: R2Doc; message?: string }>({
+    state: 'idle',
+  })
+
+  async function toggle() {
+    const next = !open
+    setOpen(next)
+    if (next && doc.state === 'idle') {
+      setDoc({ state: 'loading' })
+      try {
+        setDoc({ state: 'ok', value: await fetchRound2Doc(id) })
+      } catch (e) {
+        setDoc({ state: 'error', message: e instanceof Error ? e.message : 'Could not load the document' })
+      }
+    }
+  }
+
+  return (
+    <li className="cite">
+      <button type="button" className="cite-toggle" aria-expanded={open} onClick={() => void toggle()}>
+        <code>{id}</code> <span className="muted small">{open ? 'Hide excerpt' : 'Show excerpt'}</span>
+      </button>
+      {open && (
+        <div className="r2-doc">
+          {doc.state === 'loading' && <p className="muted small">Loading the document…</p>}
+          {doc.state === 'error' && <p className="muted small">{doc.message}</p>}
+          {doc.state === 'ok' && doc.value && (
+            <>
+              <p className="r2-doc-title">{doc.value.title}</p>
+              {doc.value.url && (
+                <p className="small">
+                  <a href={doc.value.url} target="_blank" rel="noopener noreferrer">Source page</a>
+                </p>
+              )}
+              <p className="r2-doc-excerpt">{doc.value.excerpt}</p>
+            </>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
 export function R2Trace({ steps }: { steps: R2TraceStep[] }) {
   return (
     <ol className="r2-trace" aria-label="Agent trace">
@@ -90,10 +144,11 @@ export function R2Trace({ steps }: { steps: R2TraceStep[] }) {
             <div className="r2-step-body">
               <div className="r2-step-head">
                 <code className="tool">{s.tool}</code>
-                {s.tigergraph && <span className="tag tag-gain">TigerGraph</span>}
+                <span className={s.tigergraph ? 'tag tag-gain' : 'tag'}>
+                  {s.tigergraph ? 'TigerGraph: yes' : 'TigerGraph: no'}
+                </span>
                 {s.query && <code className="r2-query">{s.query}</code>}
                 <span className="r2-step-metrics">
-                  {s.rows !== undefined && s.rows !== null && <span>{num(s.rows)} rows</span>}
                   {hasTokens && (
                     <span title={`input ${num(s.input_tokens ?? 0)} / output ${num(s.output_tokens ?? 0)}`}>
                       {num(tokens)} tokens
@@ -103,6 +158,14 @@ export function R2Trace({ steps }: { steps: R2TraceStep[] }) {
                 </span>
               </div>
               {params(s) && <code className="r2-params">{params(s)}</code>}
+              {s.rows !== undefined && s.rows !== null && (
+                <details className="r2-rows">
+                  <summary>{num(s.rows)} rows</summary>
+                  <p className="muted small">
+                    Row contents are not kept per trace step. The rows the answer uses are shown in the answer above.
+                  </p>
+                </details>
+              )}
               {s.note && <p className="step-notes">{s.note}</p>}
             </div>
           </li>
@@ -129,6 +192,12 @@ export function R2Result({ result }: { result: R2Answer }) {
           <h3 className="panel-x-title">Answer</h3>
           <R2StatusBadge status={result.status} />
         </header>
+        {result.explanation && (
+          <p className="r2-why">
+            <span className="muted small">Why this status: </span>
+            {whyLine(result.explanation)}
+          </p>
+        )}
         <AnswerBody answer={result.answer} />
         {result.explanation && (
           <>
@@ -140,9 +209,7 @@ export function R2Result({ result }: { result: R2Answer }) {
         {result.citations.length ? (
           <ul className="citations" aria-label="Citations">
             {result.citations.map((id) => (
-              <li key={id} className="cite">
-                <span className="cite-toggle"><code>{id}</code></span>
-              </li>
+              <CitationItem key={id} id={id} />
             ))}
           </ul>
         ) : (
@@ -174,7 +241,56 @@ export function R2Result({ result }: { result: R2Answer }) {
   )
 }
 
+function SubmissionPanel() {
+  const [records, setRecords] = useState<R2Answer[] | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [selected, setSelected] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    loadRound2Submission().then(
+      (list) => {
+        if (cancelled) return
+        setRecords(list)
+        setSelected(list[0]?.qid ?? '')
+      },
+      (e) => {
+        if (!cancelled) setLoadError(e instanceof Error ? e.message : 'Could not load the submitted answers')
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  if (loadError) return <Notice onClose={() => setLoadError(null)}>{loadError}</Notice>
+  if (!records) {
+    return <p className="muted r2-loading"><span className="spinner" aria-hidden="true" /> Loading the submitted answers…</p>
+  }
+  const chosen = records.find((r) => r.qid === selected) ?? records[0]
+  return (
+    <>
+      <section className="panel-x">
+        <p className="muted small">
+          Recorded public answers from the submitted run. Nothing is run and no model is called: the traces are the
+          ones the agent produced.
+        </p>
+        <label className="query-field">
+          <span className="muted small">Submitted question </span>
+          <select aria-label="Submitted question" value={chosen?.qid ?? ''} onChange={(e) => setSelected(e.target.value)}>
+            {records.map((r) => (
+              <option key={r.qid} value={r.qid}>{r.qid} · {STATUS_LABEL[r.status] ?? r.status}</option>
+            ))}
+          </select>
+        </label>
+      </section>
+      {chosen && <R2Result result={chosen} />}
+    </>
+  )
+}
+
 export function Round2View() {
+  const [mode, setMode] = useState<Mode>('ask')
   const [question, setQuestion] = useState('')
   const [result, setResult] = useState<R2Answer | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -208,37 +324,62 @@ export function Round2View() {
         </div>
       </div>
 
-      <section className="panel-x">
-        <form className="query-input" onSubmit={(e) => void submit(e)}>
-          <div className="query-row">
-            <label className="query-field">
-              <input
-                type="text"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Type a question"
-                aria-label="Question"
-              />
-            </label>
-            <button type="submit" className="btn-primary" disabled={loading || !question.trim()}>
-              {loading ? 'Working…' : 'Ask'}
-            </button>
-          </div>
-        </form>
-      </section>
+      <div className="r2-mode" role="group" aria-label="Source of answers">
+        <button
+          type="button"
+          className={mode === 'ask' ? 'btn-primary' : ''}
+          aria-pressed={mode === 'ask'}
+          onClick={() => setMode('ask')}
+        >
+          Ask live
+        </button>
+        <button
+          type="button"
+          className={mode === 'submission' ? 'btn-primary' : ''}
+          aria-pressed={mode === 'submission'}
+          onClick={() => setMode('submission')}
+        >
+          Load from submission
+        </button>
+      </div>
 
-      <p className="sr-only" role="status" aria-live="polite">
-        {loading ? 'The agent is working.' : result ? `Answer ready: ${STATUS_LABEL[result.status]}.` : ''}
-      </p>
+      {mode === 'ask' && (
+        <>
+          <section className="panel-x">
+            <form className="query-input" onSubmit={(e) => void submit(e)}>
+              <div className="query-row">
+                <label className="query-field">
+                  <input
+                    type="text"
+                    value={question}
+                    onChange={(e) => setQuestion(e.target.value)}
+                    placeholder="Type a question"
+                    aria-label="Question"
+                  />
+                </label>
+                <button type="submit" className="btn-primary" disabled={loading || !question.trim()}>
+                  {loading ? 'Working…' : 'Ask'}
+                </button>
+              </div>
+            </form>
+          </section>
 
-      {loading && (
-        <p className="muted r2-loading">
-          <span className="spinner" aria-hidden="true" /> The agent is querying the graph. This can take a
-          little while.
-        </p>
+          <p className="sr-only" role="status" aria-live="polite">
+            {loading ? 'The agent is working.' : result ? `Answer ready: ${STATUS_LABEL[result.status]}.` : ''}
+          </p>
+
+          {loading && (
+            <p className="muted r2-loading">
+              <span className="spinner" aria-hidden="true" /> The agent is querying the graph. This can take a
+              little while.
+            </p>
+          )}
+          {error && <Notice onClose={() => setError(null)}>{error}</Notice>}
+          {result && <R2Result result={result} />}
+        </>
       )}
-      {error && <Notice onClose={() => setError(null)}>{error}</Notice>}
-      {result && <R2Result result={result} />}
+
+      {mode === 'submission' && <SubmissionPanel />}
     </div>
   )
 }
