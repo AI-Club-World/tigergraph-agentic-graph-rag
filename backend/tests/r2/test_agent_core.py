@@ -262,8 +262,8 @@ def test_default_toolset_is_all_tools(mini, monkeypatch):
 def test_prompt_has_the_source_record_rules():
     from ogr.r2.agent import SYSTEM_PROMPT
 
-    assert "call source_records" in SYSTEM_PROMPT and "not recency" in SYSTEM_PROMPT
-    assert "effective date" in SYSTEM_PROMPT and "partial also covers" in SYSTEM_PROMPT
+    assert "call source_records" in SYSTEM_PROMPT and "authority class first" in SYSTEM_PROMPT
+    assert "effective date" in SYSTEM_PROMPT and "Use partial when" in SYSTEM_PROMPT
 
 
 def test_read_document_defaults_to_a_short_read_and_caps_a_long_request(mini):

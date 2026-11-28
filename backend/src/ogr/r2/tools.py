@@ -89,11 +89,12 @@ _SPECS: list[dict[str, Any]] = [
                     "Use when sources may disagree or change over time; compare authority and time.",
      "parameters": _obj({"event_contains": _STR, "year": _YEAR})},
     {"name": "text_search",
-     "description": "Article text chunks, best match first. A term matches a chunk when ALL its words occur "
-                    "in it (any order, case-insensitive, small words ignored); a chunk is returned when at "
-                    "least one term matches and ranks higher the more terms and words match. Use 2 to 4 "
-                    "short terms of one or two distinctive words, not a long phrase. Use for reasons, "
-                    "background and facts stated only in prose.",
+     "description": "Chunks of article text, best match first. Each term is matched on its words: a term "
+                    "matches a chunk when ALL its words occur in it, in any order, case-insensitive (small "
+                    "words like 'the' are ignored). A chunk is returned when at least one term matches and "
+                    "ranks higher the more terms and words match (terms_matched, words_matched). Use "
+                    "2 to 4 short terms of one or two distinctive words each, not a long phrase (one "
+                    "missing word fails a term). Use for reasons, background and facts stated only in prose.",
      "parameters": _obj({"terms": {"type": "array", "items": _STR}, "limit": {"type": "integer"}},
                         ["terms"])},
     {"name": "read_document",
