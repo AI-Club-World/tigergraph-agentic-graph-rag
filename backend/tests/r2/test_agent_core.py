@@ -264,19 +264,3 @@ def test_prompt_has_the_source_record_rules():
 
     assert "call source_records" in SYSTEM_PROMPT and "authority class first" in SYSTEM_PROMPT
     assert "effective date" in SYSTEM_PROMPT and "Use partial when" in SYSTEM_PROMPT
-
-
-def test_read_document_defaults_to_a_short_read_and_caps_a_long_request(mini):
-    seen = []
-
-    class Spy:
-        def read_document(self, doc_id, max_chars=6000):
-            from ogr.r2.graph_backend import QueryResult
-            seen.append(max_chars)
-            return QueryResult("r2_read_document", {"doc_id": doc_id}, [], 1.0)
-
-    trace = TraceRecorder("q", None)
-    run_tool(Spy(), "read_document", {"doc_id": "d"}, trace)
-    run_tool(Spy(), "read_document", {"doc_id": "d", "max_chars": 50000}, trace)
-    run_tool(Spy(), "read_document", {"doc_id": "d", "max_chars": 2000}, trace)
-    assert seen == [4000, 6000, 2000]

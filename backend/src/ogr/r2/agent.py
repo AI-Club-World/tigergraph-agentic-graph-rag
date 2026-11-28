@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = ["SYSTEM_PROMPT", "PROMPT_VERSION", "answer_question", "default_max_steps"]
 
-PROMPT_VERSION = "r2-agent-v4"
+PROMPT_VERSION = "r2-agent-v3"
 
 SYSTEM_PROMPT = "\n".join([
     "Answer the question using only what the tools return from the corpus. Plan briefly, call tools "
@@ -40,8 +40,6 @@ SYSTEM_PROMPT = "\n".join([
     "within the person, sport and years asked.",
     "- Name nations by the NOC codes the tools return, not by country names, and keep the tools' field "
     "names (athlete, event, year, years, medal, nations, noc).",
-    "- Prefer narrow queries (sport, year, season, event_contains) to listing everything; read a document "
-    "only when a row does not show the detail you need.",
     "- If a question names several years or items, check every one of them. If rows are cut off, use "
     "rank_rows (it sees all rows) or narrower queries; do not conclude from a partial view. A row "
     "without a value has an unknown value, not zero.",

@@ -24,10 +24,9 @@ __all__ = ["TOOL_SPECS", "FINISH_SPEC", "TOOL_NAMES", "ToolContext", "run_tool",
            "MAX_ROWS", "TEXT_CAP", "MAX_CHARS", "active_specs", "active_tool_names", "stop_after_zero",
            "force_after_zero", "RETRIEVAL_TOOLS"]
 
-MAX_ROWS = 40       # rows of one result the model sees (rank_rows sees all)
+MAX_ROWS = 60       # rows of one result the model sees
 TEXT_CAP = 2000     # characters of one text field the model sees
-MAX_CHARS = 16000   # characters of one tool result (about 4k tokens)
-READ_CHARS = 4000   # default characters read_document returns (the model may ask for more, up to 6000)
+MAX_CHARS = 24000   # characters of one tool result (about 6k tokens)
 # Chunk text is long and only a few chunks are ever needed: fewer rows, shorter text.
 SEARCH_ROWS = 8
 SEARCH_TEXT_CAP = 1500
@@ -312,8 +311,6 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
         return _dump({"error": problem})
     if name == "rank_rows":
         return _rank(ctx, params, trace)
-    if name == "read_document":
-        params["max_chars"] = min(int(params.get("max_chars") or READ_CHARS), 6000)
 
     started_at = datetime.now(UTC)
     t0 = time.perf_counter()
