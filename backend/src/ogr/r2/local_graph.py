@@ -9,8 +9,7 @@ for accents and apostrophes in a query, and `TigerGraphR2` straightens the
 apostrophes before the query runs.
 
 Matching rules (all case-insensitive, deterministic):
-- `sport`: the sport named in the event page title, case-insensitive; a sport named exactly wins,
-  otherwise either name may contain the other ("snowboard" finds "Snowboarding"); "" = any.
+- `sport`: exact on the sport named in the event page title; "" = any.
 - `year`: the Games year; 0 = any. `season`: "Summer"/"Winter"; "" = any.
 - `event_contains` / `name_contains` / `value_contains`: substring of the
   normalized text that starts at a word boundary, so "men's 100 metres" does
@@ -35,8 +34,6 @@ from ogr.r2.graph_backend import (
     chunk_rows_within_budget,
     instant_key,
     medallist_rows,
-    search_groups,
-    sport_matches,
     trim_text,
 )
 
@@ -49,7 +46,6 @@ class LocalR2Graph:
     def __init__(self, model: CorpusModel) -> None:
         self.model = model
         self._events = model.event_by_id()
-        self._sports = frozenset(e.sport for e in model.events)
         self._chunks_by_doc: dict[str, list[Any]] = {}
         for chunk in model.chunks:
             self._chunks_by_doc.setdefault(chunk.doc_id, []).append(chunk)
@@ -70,7 +66,7 @@ class LocalR2Graph:
         needle = normalize_answer(event_contains)
         out = []
         for e in self.model.events:
-            if sport and not sport_matches(e.sport, sport, self._sports):
+            if sport and e.sport.lower() != sport.strip().lower():
                 continue
             if year and e.year != year:
                 continue
@@ -283,22 +279,15 @@ class LocalR2Graph:
         params = {"terms": list(terms), "limit": int(limit)}
 
         def body() -> list[dict[str, Any]]:
-            groups = search_groups(terms)
-            if not groups:
+            wanted = [t.lower() for t in terms if t.strip()]
+            if not wanted:
                 return []
-            scored = []
-            for c in self.model.chunks:
-                low = c.text.lower()
-                full = sum(all(w in low for w in g) for g in groups)
-                if not full:
-                    continue
-                words = sum(w in low for g in groups for w in g)
-                scored.append((-full, -words, c.doc_id, c.seq, c, full, words))
-            scored.sort(key=lambda x: x[:4])
+            hits = [c for c in self.model.chunks if all(t in c.text.lower() for t in wanted)]
+            hits.sort(key=lambda c: (c.doc_id, c.seq))
             return [{
                 "doc_id": c.doc_id, "title": self.model.titles.get(c.doc_id, ""), "chunk_id": c.chunk_id,
-                "seq": c.seq, "terms_matched": full, "words_matched": words, "text": trim_text(c.text),
-            } for _, _, _, _, c, full, words in scored[:max(0, int(limit))]]
+                "seq": c.seq, "text": trim_text(c.text),
+            } for c in hits[:max(0, int(limit))]]
 
         return self._run("text_search", params, body)
 

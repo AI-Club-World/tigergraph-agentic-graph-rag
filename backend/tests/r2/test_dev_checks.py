@@ -186,6 +186,6 @@ class TestSourceRecordTools:
 class TestTextTools:
     def test_text_search_finds_the_cocoon_director_and_reads_it(self, real):
         rows = real.text_search(["cocoon", "ron howard"], limit=5).rows
-        assert rows and "cocoon" in rows[0]["text"].lower()
+        assert rows and all("cocoon" in r["text"].lower() for r in rows)
         doc = real.read_document(rows[0]["doc_id"], max_chars=3000).rows
         assert doc and sum(len(r["text"]) for r in doc) <= 3100 and doc[0]["seq"] == 0

@@ -159,8 +159,7 @@ def test_text_search_passes_limit_as_max_rows_trims_and_limits():
             {"doc_id": "A", "title": "a", "chunk_id": "A_c0", "seq": 0, "text": "short"}]
     client = FakeClient({"r2_text_search": rows})
     result = TigerGraphR2(client).text_search(["Ron Howard", " "], limit=2)
-    assert client.calls[0][1] == {"t1": ["ron", "howard"], "t2": [], "t3": [], "t4": [], "t5": [], "t6": [],
-                                  "max_rows": 2}
+    assert client.calls[0][1] == {"terms": ["ron howard"], "max_rows": 2}
     assert [r["chunk_id"] for r in result.rows] == ["A_c0", "A_c1"]
     assert len(TigerGraphR2(client).text_search(["x"], limit=5).rows[-1]["text"]) < 2600
 
@@ -175,35 +174,3 @@ def test_read_document_applies_the_budget_and_drops_the_chunk_overlap():
     assert " ".join(r["text"] for r in result.rows).split() == words
     short = TigerGraphR2(FakeClient({"r2_read_document": raw})).read_document("D", max_chars=50)
     assert len(short.rows) == 1 and short.rows[0]["truncated"]
-
-
-def test_search_groups_split_terms_into_words_and_cap_the_term_count():
-    from ogr.r2.graph_backend import MAX_SEARCH_TERMS, search_groups
-
-    assert search_groups(["The Ron Howard film of 2012", " ", "of the"]) == [["ron", "howard", "film", "2012"]]
-    assert search_groups(["a b", "Eton-Dorney, Hungary"]) == [["eton", "dorney", "hungary"]]
-    many = [f"word{i}" for i in range(9)]
-    groups = search_groups(many)
-    assert len(groups) == MAX_SEARCH_TERMS and groups[-1] == ["word5", "word6", "word7", "word8"]
-
-
-def test_text_search_rows_come_back_ranked_by_terms_then_words():
-    rows = [{"doc_id": "A", "title": "a", "chunk_id": "A_c0", "seq": 0, "terms_matched": 1, "words_matched": 3,
-             "text": "x"},
-            {"doc_id": "B", "title": "b", "chunk_id": "B_c0", "seq": 0, "terms_matched": 2, "words_matched": 2,
-             "text": "x"},
-            {"doc_id": "C", "title": "c", "chunk_id": "C_c0", "seq": 0, "terms_matched": 1, "words_matched": 5,
-             "text": "x"}]
-    result = TigerGraphR2(FakeClient({"r2_text_search": rows})).text_search(["a b", "c d"], limit=3)
-    assert [r["doc_id"] for r in result.rows] == ["B", "C", "A"]
-
-
-def test_sport_filter_is_tolerant_but_an_exact_name_wins():
-    from ogr.r2.graph_backend import sport_matches
-
-    assert sport_matches("Snowboarding", "snowboard") and sport_matches("Snowboarding", " SNOWBOARDING ")
-    assert sport_matches("Snowboard", "snowboarding") and sport_matches("Anything", "")
-    assert not sport_matches("Skiing", "snowboard")
-    known = {"Swimming", "Artistic swimming"}
-    assert sport_matches("Swimming", "swimming", known) and not sport_matches("Artistic swimming", "swimming", known)
-    assert sport_matches("Artistic swimming", "swim", known) and sport_matches("Swimming", "swim", known)
