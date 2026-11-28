@@ -24,3 +24,8 @@ set `R2_QUERY_LOG` to an absolute path and moved the outputs to `out/r2/` (no co
 `cost_usd_total` is 0 because no price variables were set. The graph has no rows for
 `Source`, `Dataset`, `SUPERSEDES`, `CONTRADICTS`, `FROM_SOURCE`, `IN_DATASET` or the
 embedding types: the earlier claim-resolution layer is not used in Round 2.
+
+2026-11-28 — Improvement batch (text_search word matching, tolerant sport filter, source-record prompt
+rules, empty-result stop rule, tool-set switch): three full public runs on TigerGraph scored 92.6, 90.0
+and 90.8 (baseline 88.8) but mean tokens stayed 14.5k-15.2k against the 13.2k limit, so the gate was not
+met and the code was reverted (see `runs/improvement-batch.md`). Queries reinstalled, parity 26/26.
