@@ -10,6 +10,7 @@ deterministic local helper over an earlier result, recorded as a `local` step.
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -20,11 +21,20 @@ from ogr.r2.local_graph import LocalR2Graph
 from ogr.r2.trace import TraceRecorder
 
 __all__ = ["TOOL_SPECS", "FINISH_SPEC", "TOOL_NAMES", "ToolContext", "run_tool", "compact_result",
-           "MAX_ROWS", "TEXT_CAP", "MAX_CHARS"]
+           "MAX_ROWS", "TEXT_CAP", "MAX_CHARS", "active_specs", "active_tool_names", "stop_after_zero",
+           "force_after_zero", "RETRIEVAL_TOOLS"]
 
 MAX_ROWS = 60       # rows of one result the model sees
 TEXT_CAP = 2000     # characters of one text field the model sees
 MAX_CHARS = 24000   # characters of one tool result (about 6k tokens)
+# Chunk text is long and only a few chunks are ever needed: fewer rows, shorter text.
+SEARCH_ROWS = 8
+SEARCH_TEXT_CAP = 1500
+# Tools whose empty results count toward the stop rule (rank_rows and read_document do not search).
+RETRIEVAL_TOOLS = frozenset({"find_events", "medals_by_nation", "event_series", "athlete_medals",
+                             "repeat_winners", "entity_facts", "find_entities", "source_records",
+                             "text_search"})
+TEXT_ONLY_TOOLS = ("text_search", "read_document")
 
 
 def _obj(props: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
@@ -32,6 +42,8 @@ def _obj(props: dict[str, Any], required: list[str] | None = None) -> dict[str, 
 
 
 _STR = {"type": "string"}
+_SPORT = {"type": "string", "description": "sport name, case-insensitive; a partial name such as "
+                                           "'snowboard' also finds 'Snowboarding'; empty for any"}
 _SEASON = {"type": "string", "enum": ["Summer", "Winter", ""],
            "description": "Summer, Winter or empty for both"}
 _YEAR = {"type": "integer", "description": "Games year, 0 for any"}
@@ -44,21 +56,21 @@ _SPECS: list[dict[str, Any]] = [
      "description": "List Olympic events (one row per event): medallists with NOCs, nations, competitors, "
                     "venue, date. Use for the results or details of events or Games, filtered by sport, "
                     "year, season or event-name text. Includes fictional events (synthetic=true).",
-     "parameters": _obj({"sport": _STR, "year": _YEAR, "season": _SEASON, "event_contains": _STR})},
+     "parameters": _obj({"sport": _SPORT, "year": _YEAR, "season": _SEASON, "event_contains": _STR})},
     {"name": "medals_by_nation",
      "description": "Medal counts per nation (NOC), highest first, with the events behind each count. "
                     "Use to compare nations or find who won most or fewest; name nations by their NOC code.",
-     "parameters": _obj({"sport": _STR, "year": _YEAR, "season": _SEASON, "medal": _MEDAL})},
+     "parameters": _obj({"sport": _SPORT, "year": _YEAR, "season": _SEASON, "medal": _MEDAL})},
     {"name": "event_series",
      "description": "One row per edition of an event across Games (year, nations, competitors, gold "
                     "medallists) plus max and min over editions. Use for how something changed over time.",
-     "parameters": _obj({"event_contains": _STR, "sport": _STR, "season": _SEASON}, ["event_contains"])},
+     "parameters": _obj({"event_contains": _STR, "sport": _SPORT, "season": _SEASON}, ["event_contains"])},
     {"name": "athlete_medals",
      "description": "Every medal of one athlete with event, year and doc_id. Use for an athlete's career.",
      "parameters": _obj({"name": _STR}, ["name"])},
     {"name": "repeat_winners",
      "description": "Athletes who won the same event at two or more Games, with years and doc_ids.",
-     "parameters": _obj({"sport": _STR, "medal": _MEDAL, "season": _SEASON})},
+     "parameters": _obj({"sport": _SPORT, "medal": _MEDAL, "season": _SEASON})},
     {"name": "entity_facts",
      "description": "Infobox facts of non-Olympic pages (films, office holders, people, ...) found by name: "
                     "{field: value} per entity.",
@@ -76,9 +88,12 @@ _SPECS: list[dict[str, Any]] = [
                     "Use when sources may disagree or change over time; compare authority and time.",
      "parameters": _obj({"event_contains": _STR, "year": _YEAR})},
     {"name": "text_search",
-     "description": "Chunks of article text containing ALL the given terms (case-insensitive); every extra "
-                    "term narrows the result, so use one to three distinctive terms and retry with fewer "
-                    "when nothing comes back. Use for reasons, background and facts stated only in prose.",
+     "description": "Chunks of article text, best match first. Each term is matched on its words: a term "
+                    "matches a chunk when ALL its words occur in it, in any order, case-insensitive (small "
+                    "words like 'the' are ignored). A chunk is returned when at least one term matches and "
+                    "ranks higher the more terms and words match (terms_matched, words_matched). Use "
+                    "2 to 4 short terms of one or two distinctive words each, not a long phrase (one "
+                    "missing word fails a term). Use for reasons, background and facts stated only in prose.",
      "parameters": _obj({"terms": {"type": "array", "items": _STR}, "limit": {"type": "integer"}},
                         ["terms"])},
     {"name": "read_document",
@@ -111,6 +126,36 @@ TOOL_NAMES = [s["name"] for s in _SPECS]
 _SCHEMAS = {s["name"]: s["parameters"] for s in _SPECS}
 
 
+def active_tool_names() -> list[str]:
+    """Tools the agent exposes. Default: all. R2_TOOLSET=text_only (an off-by-default ablation switch)
+    exposes only text_search and read_document, to compare the graph tools with text search."""
+    if os.environ.get("R2_TOOLSET", "").strip().lower() == "text_only":
+        return [n for n in TOOL_NAMES if n in TEXT_ONLY_TOOLS]
+    return list(TOOL_NAMES)
+
+
+def active_specs() -> list[dict[str, Any]]:
+    names = set(active_tool_names())
+    return [s for s in TOOL_SPECS if s["function"]["name"] in names]
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.environ.get(name) or default))
+    except ValueError:
+        return default
+
+
+def stop_after_zero() -> int:
+    """Consecutive empty retrieval results after which the model is told to finish."""
+    return _env_int("R2_STOP_AFTER_ZERO", 3)
+
+
+def force_after_zero() -> int:
+    """Consecutive empty retrieval results after which the loop forces the final answer."""
+    return max(stop_after_zero() + 1, _env_int("R2_FORCE_AFTER_ZERO", 5))
+
+
 @dataclass
 class ToolContext:
     """What one question's tool calls leave behind: earlier results (for rank_rows) and the doc_ids
@@ -118,6 +163,7 @@ class ToolContext:
 
     results: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     seen_doc_ids: list[str] = field(default_factory=list)
+    zero_streak: int = 0  # consecutive retrieval calls that returned no rows
 
     def next_id(self) -> str:
         return f"r{len(self.results) + 1}"
@@ -146,17 +192,17 @@ _REDUNDANT = (("event_id", None), ("athlete_id", "athlete"), ("title", "event_na
               ("event", "event_name"))
 
 
-def _clean(value: Any, state: dict[str, bool]) -> Any:
+def _clean(value: Any, state: dict[str, bool], text_cap: int = TEXT_CAP) -> Any:
     if isinstance(value, dict):
         value = {k: v for k, v in value.items()
                  if not any(k == drop and (by is None or by in value) for drop, by in _REDUNDANT)}
-        out = {k: _clean(v, state) for k, v in value.items()}
+        out = {k: _clean(v, state, text_cap) for k, v in value.items()}
         return {k: v for k, v in out.items() if v not in (None, "", [], {}, 0, False)}
     if isinstance(value, list):
-        return [_clean(v, state) for v in value]
-    if isinstance(value, str) and len(value) > TEXT_CAP:
+        return [_clean(v, state, text_cap) for v in value]
+    if isinstance(value, str) and len(value) > text_cap:
         state["text"] = True
-        return value[:TEXT_CAP].rstrip() + " ...[cut]"
+        return value[:text_cap].rstrip() + " ...[cut]"
     return value
 
 
@@ -165,11 +211,11 @@ def _dump(obj: Any) -> str:
 
 
 def compact_result(rows: list[dict[str, Any]], result_id: str, extra: dict[str, Any] | None = None,
-                   max_rows: int = MAX_ROWS) -> tuple[str, list[dict[str, Any]]]:
+                   max_rows: int = MAX_ROWS, text_cap: int = TEXT_CAP) -> tuple[str, list[dict[str, Any]]]:
     """(JSON text for the model, the rows it contains). Truncation is stated in the text."""
     state = {"text": False}
     total = len(rows)
-    shown = [_clean(r, state) for r in rows[:max_rows]]
+    shown = [_clean(r, state, text_cap) for r in rows[:max_rows]]
     while True:
         head: dict[str, Any] = {"result_id": result_id, "total_rows": total, "shown_rows": len(shown)}
         if extra:
@@ -179,7 +225,7 @@ def compact_result(rows: list[dict[str, Any]], result_id: str, extra: dict[str, 
             notes.append(f"showing the first {len(shown)} of {total} rows; narrow the query, or use "
                          f"rank_rows on {result_id}, which sees all {total} rows")
         if state["text"]:
-            notes.append(f"long text fields cut at {TEXT_CAP} characters; use read_document for the rest")
+            notes.append(f"long text fields cut at {text_cap} characters; use read_document for the rest")
         if notes:
             head["truncated"] = "; ".join(notes)
         text = _dump({**head, "rows": shown})
@@ -258,8 +304,8 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
              ctx: ToolContext | None = None) -> str:
     """Run one tool call; return the compact JSON string the model sees. Never raises."""
     ctx = ctx if ctx is not None else ToolContext()
-    if name not in _SCHEMAS:
-        return _dump({"error": f"unknown tool {name}", "tools": TOOL_NAMES})
+    if name not in _SCHEMAS or name not in active_tool_names():
+        return _dump({"error": f"unknown tool {name}", "tools": active_tool_names()})
     params, problem = _coerce(name, args if isinstance(args, dict) else {})
     if problem:
         return _dump({"error": problem})
@@ -286,7 +332,18 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
                              "competitors": series_extremes(result.rows, "competitors")}
     if error:
         extra["error"] = error[:300]
-    text, shown = compact_result(result.rows, rid, extra)
+    if name in RETRIEVAL_TOOLS:
+        ctx.zero_streak = ctx.zero_streak + 1 if result.row_count == 0 else 0
+        if ctx.zero_streak >= stop_after_zero():
+            extra["note"] = (f"{ctx.zero_streak} searches in a row returned no rows: the corpus most likely "
+                             "does not hold this. Call finish now with what you have (not_in_corpus or "
+                             "partial) unless you already found evidence.")
+    elif name == "read_document":
+        ctx.zero_streak = 0
+    if name == "text_search":
+        text, shown = compact_result(result.rows, rid, extra, SEARCH_ROWS, SEARCH_TEXT_CAP)
+    else:
+        text, shown = compact_result(result.rows, rid, extra)
     ctx.note_docs(shown)
     return text
 

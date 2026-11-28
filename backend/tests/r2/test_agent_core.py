@@ -212,3 +212,55 @@ def test_truncation_note_points_to_rank_rows_over_all_rows():
 
     text, _ = compact_result([{"n": i, "doc_id": f"D{i}"} for i in range(5)], "r7", max_rows=2)
     assert "rank_rows on r7" in text and "all 5 rows" in text
+
+
+def _empty_search(cid):
+    return msg(call("text_search", cid, terms=["zzzz qqqq"]))
+
+
+def test_stop_note_after_three_empty_retrievals_then_forced_finish(mini):
+    model = FakeModel([_empty_search("a"), _empty_search("b"), _empty_search("c"), _empty_search("d"),
+                       _empty_search("e"), msg(finish("not_in_corpus", answer="", explanation="none"))])
+    rec = answer_question("q", "?", mini, model, CONFIG, max_steps=20)
+    assert rec.status == "not_in_corpus"
+    searches = [s for s in rec.trace if s.get("query")]
+    assert len(searches) == 5  # forced to finish after five empty results, well within the budget
+    tool_texts = [m.content for turn in model.sent[-1:] for m in turn if m.type == "tool"]
+    assert "note" not in tool_texts[0] and "note" not in tool_texts[1]
+    assert "Call finish now" in tool_texts[2] and "Call finish now" in tool_texts[4]
+    assert model.bindings[-1] == (["finish"], "finish")
+    # token accounting stays exact: one llm step per model call (5 loop calls + the forced answer)
+    assert rec.input_tokens == 600 and rec.output_tokens == 60
+    assert [s["tool"] for s in rec.trace].count("llm_answer") == 1
+
+
+def test_a_non_empty_result_resets_the_empty_streak(mini):
+    model = FakeModel([_empty_search("a"), _empty_search("b"),
+                       msg(call("find_events", "c", sport="Athletics", event_contains="800 metres")),
+                       _empty_search("d"), _empty_search("e"), msg(finish(answer="ok"))])
+    rec = answer_question("q", "?", mini, model, CONFIG, max_steps=20)
+    assert len([s for s in rec.trace if s.get("query")]) == 5 and rec.answer == "ok"
+    assert "Call finish now" not in " ".join(m.content for m in model.sent[-1] if m.type == "tool")
+
+
+def test_text_only_toolset_exposes_two_tools_and_rejects_the_others(mini, monkeypatch):
+    monkeypatch.setenv("R2_TOOLSET", "text_only")
+    model = FakeModel([msg(call("find_events", "a", sport="Athletics")), msg(finish(answer="ok"))])
+    rec = answer_question("q", "?", mini, model, CONFIG)
+    assert model.bindings[0][0] == ["text_search", "read_document", "finish"]
+    assert "unknown tool find_events" in model.sent[-1][-1].content
+    assert not [s for s in rec.trace if s.get("query")] and rec.answer == "ok"
+
+
+def test_default_toolset_is_all_tools(mini, monkeypatch):
+    monkeypatch.delenv("R2_TOOLSET", raising=False)
+    model = FakeModel([msg(finish(answer="ok"))])
+    answer_question("q", "?", mini, model, CONFIG)
+    assert len(model.bindings[0][0]) == 12
+
+
+def test_prompt_has_the_source_record_rules():
+    from ogr.r2.agent import SYSTEM_PROMPT
+
+    assert "call source_records" in SYSTEM_PROMPT and "authority class first" in SYSTEM_PROMPT
+    assert "effective date" in SYSTEM_PROMPT and "Use partial when" in SYSTEM_PROMPT
