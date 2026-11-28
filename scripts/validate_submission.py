@@ -359,6 +359,7 @@ def _check_metrics(
     metrics_data: Any,
     records_by_set: dict[str, list[AnswerRecord]],
     errors: list[str],
+    sets: tuple[str, ...] = ("public", "hidden"),
 ) -> dict[str, float | None]:
     run_times: dict[str, float | None] = {"public": None, "hidden": None}
     if not isinstance(metrics_data, dict):
@@ -367,7 +368,7 @@ def _check_metrics(
         return run_times
 
     prices = Prices.from_env()
-    for set_name in ("public", "hidden"):
+    for set_name in sets:
         sec = metrics_data.get(set_name)
         if not isinstance(sec, dict):
             errors.append(f"metrics.json: missing or non-dict '{set_name}' section")
@@ -492,9 +493,13 @@ def validate_submission(
     graph_counts_path: str | Path = "out/r2/graph_counts.json",
     public_questions: str | Path = "docs/round-2/data/questions_public.jsonl",
     hidden_questions: str | Path = "docs/round-2/data/questions_hidden.jsonl",
+    public_only: bool = False,
 ) -> ValidationReport:
+    """Validate the artifacts. With public_only, the hidden set is never opened: its answers, its
+    questions file and its metrics block are skipped, so no hidden-set file is needed."""
     errors: list[str] = []
     warnings: list[str] = []
+    sets: tuple[str, ...] = ("public",) if public_only else ("public", "hidden")
 
     answer_paths = {"public": Path(public_answers), "hidden": Path(hidden_answers)}
     question_paths = {"public": Path(public_questions), "hidden": Path(hidden_questions)}
@@ -506,7 +511,7 @@ def validate_submission(
         "hidden": [],
     }
 
-    for set_name in ("public", "hidden"):
+    for set_name in sets:
         rows = _load_jsonl(answer_paths[set_name], f"{set_name}_answers", errors)
         for lineno, row in rows:
             rec, tg_steps = _validate_answer_row(set_name, lineno, row, errors, warnings)
@@ -520,16 +525,16 @@ def validate_submission(
 
     question_qids = {
         set_name: _load_question_qids(question_paths[set_name], f"{set_name}_questions", errors)
-        for set_name in ("public", "hidden")
+        for set_name in sets
     }
-    for set_name in ("public", "hidden"):
+    for set_name in sets:
         _check_qids(set_name, answer_qids[set_name], question_qids[set_name], errors)
 
     metrics_data = _load_json(Path(metrics_path), "metrics.json", errors)
-    run_times = _check_metrics(metrics_data, records_by_set, errors)
+    run_times = _check_metrics(metrics_data, records_by_set, errors, sets)
 
     log_index, log_count = _parse_query_log(Path(query_log_path), errors)
-    for set_name in ("public", "hidden"):
+    for set_name in sets:
         _check_query_log_and_timestamps(
             set_name,
             parsed_tg_items[set_name],
@@ -545,7 +550,8 @@ def validate_submission(
         "public_answers": len(answer_qids["public"]),
         "hidden_answers": len(answer_qids["hidden"]),
         "public_questions": len(question_qids["public"]),
-        "hidden_questions": len(question_qids["hidden"]),
+        "hidden_questions": len(question_qids.get("hidden", [])),
+        "public_only": public_only,
         "query_log_entries": log_count,
         "errors": len(errors),
         "warnings": len(warnings),
@@ -578,6 +584,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--graph-counts", default="out/r2/graph_counts.json")
     parser.add_argument("--public-questions", default="docs/round-2/data/questions_public.jsonl")
     parser.add_argument("--hidden-questions", default="docs/round-2/data/questions_hidden.jsonl")
+    parser.add_argument(
+        "--public-only",
+        action="store_true",
+        help="validate the public set only; hidden answers, hidden questions and hidden metrics are not read",
+    )
     args = parser.parse_args(argv)
 
     report = validate_submission(
@@ -588,6 +599,7 @@ def main(argv: list[str] | None = None) -> int:
         graph_counts_path=args.graph_counts,
         public_questions=args.public_questions,
         hidden_questions=args.hidden_questions,
+        public_only=args.public_only,
     )
     print(format_report(report))
     return 1 if report.errors else 0

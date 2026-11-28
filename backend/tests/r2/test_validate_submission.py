@@ -429,3 +429,46 @@ def test_check10_qid_mismatch_and_duplicates(tmp_path):
     assert any("duplicate qids" in e for e in report.errors)
     assert any("missing qids" in e for e in report.errors)
     assert any("extra qids" in e for e in report.errors)
+
+
+def _run_public_only(paths: dict[str, Path], **overrides):
+    kwargs = dict(
+        public_answers=paths["public_answers"],
+        hidden_answers=paths["hidden_answers"],
+        metrics_path=paths["metrics"],
+        query_log_path=paths["query_log"],
+        graph_counts_path=paths["graph_counts"],
+        public_questions=paths["public_questions"],
+        hidden_questions=paths["hidden_questions"],
+        public_only=True,
+    )
+    kwargs.update(overrides)
+    return VAL.validate_submission(**kwargs)
+
+
+def test_public_only_needs_no_hidden_files(tmp_path):
+    """Public-only mode validates without the hidden answers, the hidden questions or their metrics."""
+    paths = _make_valid_fixture(tmp_path)
+    paths["hidden_answers"].unlink()
+    paths["hidden_questions"].unlink()
+    report = _run_public_only(paths)
+    assert report.errors == []
+    assert report.summary["public_only"] is True
+    assert report.summary["hidden_answers"] == 0
+    assert report.summary["hidden_questions"] == 0
+
+
+def test_public_only_never_opens_hidden_paths(tmp_path):
+    """Pointing the hidden paths at files that do not exist must not matter in public-only mode."""
+    paths = _make_valid_fixture(tmp_path)
+    missing = tmp_path / "does-not-exist.jsonl"
+    report = _run_public_only(paths, hidden_answers=missing, hidden_questions=missing)
+    assert report.errors == []
+
+
+def test_full_mode_still_requires_the_hidden_files(tmp_path):
+    """The default mode keeps checking both sets: a missing hidden answers file is an error."""
+    paths = _make_valid_fixture(tmp_path)
+    paths["hidden_answers"].unlink()
+    report = _run_validate(paths)
+    assert report.errors

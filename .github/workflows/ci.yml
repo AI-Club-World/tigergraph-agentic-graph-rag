@@ -1,12 +1,13 @@
 name: CI
 
 # ARCHITECTURE-SPEC, "Engineering guards": main is protected and always green. Backend pytest + ruff,
-# frontend build + tests, and the two guard checks that exist specifically
-# because assistants write this code.
+# frontend lint, build + tests, the round-2 public submission check, and two guard checks that
+# keep answers free of question-specific rules and the hidden set unread: the hidden set is
+# referenced only by the batch runner, and test changes need an explicit reason.
 
 on:
   push:
-    branches: [main]
+    branches: [main, round-2]
   pull_request:
 
 jobs:
@@ -57,6 +58,27 @@ jobs:
         run: npm run build
       - if: steps.check.outputs.present == 'true'
         run: npm test
+
+  submission:
+    name: round-2 public submission (validator, hidden set not read)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the backend package (the validator imports its metrics and output modules)
+        run: pip install -e backend
+      # --public-only: the hidden answers, the hidden questions file and the hidden metrics block are
+      # never opened, so this check needs no hidden-set file.
+      - name: Validate the committed public answers
+        run: >
+          python3 scripts/validate_submission.py --public-only
+          --public-answers submission/round-2/answers_public.jsonl
+          --metrics submission/round-2/metrics.json
+          --query-log submission/round-2/tg_query_log.jsonl
+          --graph-counts submission/round-2/graph_counts.json
+          --public-questions docs/round-2/data/questions_public.jsonl
 
   guards:
     name: guard checks (holdout, no-test-modified)
