@@ -33,3 +33,4 @@ met and the code was reverted (see `runs/improvement-batch.md`). Queries reinsta
 2026-11-29 — Improvement batch kept at prompt v5 (owner decision: accuracy 90.0-92.6 against 88.8
 outweighs about 10-16 % more tokens). The reverts of 2026-11-28 were reverted; the agent, tools and GSQL
 equal `1ffb80f` again. The final submission run uses this version.
+- 2026-11-29: queries reinstalled for the v5 code; r2_parity.py 34/34 identical.
