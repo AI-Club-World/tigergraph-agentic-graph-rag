@@ -46,7 +46,8 @@ CASES: list[tuple[str, dict[str, Any]]] = [
     ("source_records", {"event_contains": "canoe", "year": 2012}),
     ("text_search", {"terms": ["Eton Dorney", "Hungary"], "limit": 5}),
     ("text_search", {"terms": ["gold"], "limit": 3}),
-    ("text_search", {"terms": ["which country won the gold medal in canoe sprint at Eton Dorney"], "limit": 8}),
+    ("text_search", {"terms": ["which country won the gold medal in canoe sprint at Eton Dorney"],
+                     "limit": 8}),
     ("text_search", {"terms": ["Ron Howard director", "Hungary gold", "zzzqqq"], "limit": 10}),
     ("text_search", {"terms": ["the", " ", "of"], "limit": 5}),
     ("find_events", {"sport": "swim", "year": 2012, "season": "Summer"}),
@@ -83,7 +84,8 @@ def diff_rows(a: list[dict], b: list[dict]) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--corpus", default=str(Path(__file__).resolve().parents[2] / "docs/round-2/data/corpus.jsonl"))
+    default_corpus = Path(__file__).resolve().parents[2] / "docs/round-2/data/corpus.jsonl"
+    ap.add_argument("--corpus", default=str(default_corpus))
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
     tg = TigerGraphR2(TigerGraphClient(get_default_config()))
