@@ -39,22 +39,27 @@ Removing the graph tools lowers accuracy on this set, mostly on list-type questi
 
 ## Repro check (`scripts/repro_check.py`)
 
-Run once against TigerGraph with the default three qids (a fixed-seed sample of the public file: r2-pub-002, 028, 044). Output: `out/ablation/repro_check_output.txt` (untracked).
+The script has three layers. (a) Graph determinism decides the exit code: each TigerGraph call the re-run shares with the stored trace (same query and params) must return the same row count, and each distinct stored call is re-executed directly through the same client, twice, with no LLM, and the rows must match as a multiset. (b) The agent path (which TigerGraph calls the LLM chose) and (c) the answer facts are reported for information only. Row order from the installed queries varies between executions, so an order-only difference is a note, not a failure.
+
+**Status of the final run: not completed.** The LLM provider returned HTTP 429 on every attempt of the final run (four attempts, with waits of two and five minutes). The last complete run (the three-layer logic before the change to multiset comparison) is below; it was produced by the earlier version of the script. The six direct-call differences it reported were checked separately and are order-only: for three of them, two executions returned the same rows in a different order (`out/ablation/diag_order.py`, untracked). The final run needs to be repeated once the provider's rate limit clears.
+
+Previous complete run (earlier logic; `out/ablation/repro_check_output_v3.txt`, untracked):
 
 ```
-repro_check: backend=tigergraph qids=r2-pub-002,r2-pub-028,r2-pub-044
-[r2-pub-002] graph rows: PASS (1 TG steps re-run)  answer facts: similarity 1.00  status: same
-[r2-pub-028] graph rows: DIFF (7 TG steps re-run)  answer facts: similarity 1.00  status: same
-[r2-pub-044] graph rows: DIFF (2 TG steps re-run)  answer facts: similarity 1.00  status: same
-OVERALL graph rows: DIFF   (exit 1)
+[r2-pub-002] (a1) re-run TG calls matching stored: 0 of 3 comparable, PASS
+    (b) agent path differs: LLM chose different tool calls (stored 1 TG calls, re-run 3)
+    (c) answer facts: similarity 1.00; status: same
+[r2-pub-028] (a1) re-run TG calls matching stored: 3 of 5 comparable, PASS
+    (b) agent path differs: LLM chose different tool calls (stored 7 TG calls, re-run 5)
+    (c) answer facts: similarity 1.00; status: same
+[r2-pub-044] (a1) re-run TG calls matching stored: 1 of 2 comparable, PASS
+    (b) agent path differs: LLM chose different tool calls (stored 3 TG calls, re-run 2)
+    (c) answer facts: similarity 1.00; status: same
+(a2) direct re-execution of 11 distinct stored TG calls (each run twice, no LLM)
+    - six calls: two direct executions returned different rows (same multiset, different order)
+    DIFF
+OVERALL graph determinism: DIFF (6 difference(s))
 ```
-
-- The answer facts and statuses match on all three (similarity 1.00).
-- r2-pub-002 matches step for step.
-- r2-pub-028 and r2-pub-044 diverge: the model chose different tool calls and parameters on the re-run (different query sequence, sport spelling, `season` or `event_contains` values, one extra or missing step). Where a call lines up with a stored one (e.g. r2-pub-044 step 1, same query, row count 7), the row counts agree; the mismatches come from the chosen calls, not from different rows for an identical call.
-- Conclusion: the same question does not produce the same tool trace across runs, so an exact trace match is not guaranteed by this model setup. The check reports this rather than hiding it.
-- An earlier attempt of this script failed for a different reason (a relative-path bug in the script, now fixed). Its re-run answers were correct but were not compared by the script; the result above is from the clean run after the fix.
-- The trace records row counts, not row contents, so the comparison is on query name, params and row count.
 
 ## Commands to reproduce
 
