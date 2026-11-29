@@ -54,6 +54,20 @@ The build took about 800 s. Cost is reported as 0 because no per-token prices we
 
 **Efficiency, honestly.** A question costs about 14k tokens on the public set and 16k on the hidden set, over about three LLM calls and three TigerGraph queries. This is more than the earlier run of the same system (13,153 tokens per question, 88.8% self-scored accuracy): the final version spends roughly 9% more tokens per public question for higher self-scored accuracy (92.2%). All public accuracy figures are self-scored with our own scorer; hidden accuracy was not computed. Tool results are read back into the model, so questions that need many rows (lists, series) cost the most; results are trimmed before they return, but not otherwise reduced. Latency is higher than in the earlier run and includes waits for the model provider's rate limits (HTTP 429, retried inside the agent), so it reflects the provider as much as the system. Runs are sequential (`--workers 1`) for determinism, so latency is the per-question wall-clock time.
 
+### Ablation: does the graph help?
+
+The same public questions, model, prompt and scorer, with only `text_search` and `read_document` exposed (`R2_TOOLSET=text_only`) against the graph tools. Same 41 questions in both columns; public set only, one run each, self-scored.
+
+| | Graph tools | Text-only |
+|---|---:|---:|
+| Accuracy | 90.5% | 64.0% |
+| Status match | 38 / 41 | 29 / 41 |
+| Tokens per question (mean) | 15,035 | 26,307 |
+| TigerGraph calls per question | 2.68 | 5.41 |
+| LLM calls per question | 2.8 | 3.88 |
+
+Coverage is 41 of 50: nine text-only questions failed on provider rate limits (HTTP 429) even after resuming, so both columns use the same 41, and latency is not comparable for the same reason. Details, by-status breakdown and caveats: [`docs/round-2/runs/ablation.md`](docs/round-2/runs/ablation.md).
+
 The development history (build fixes, tool parity, dev and check results) is in [`docs/round-2/RUN-HISTORY.md`](docs/round-2/RUN-HISTORY.md).
 
 ## Round 2: build, run, submit

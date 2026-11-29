@@ -29,7 +29,7 @@ and cost. The submitted copies of items 2-4, 6 and 7 (and `score_public.json`, `
 ## 2. Pre-submission checklist
 
 Ticked items are done and were verified against the files in `submission/round-2/`
-(see its `RUN-INFO.md`). Final run: public accuracy 92.2% (self-scored), 14,340 tokens per question; hidden 50/50 answered (43 answered, 3 partial, 4 not_in_corpus), 16,454 tokens per question; the validator reports 0 errors. Left open: the tag and the package (done by the owner) and the ablation (in progress).
+(see its `RUN-INFO.md`). Final run: public accuracy 92.2% (self-scored), 14,340 tokens per question; hidden 50/50 answered (43 answered, 3 partial, 4 not_in_corpus), 16,454 tokens per question; the validator reports 0 errors. Left open: the tag and the package (done by the owner).
 
 **Environment**
 - [x] TigerGraph workspace running and LLM credentials available; `.env` filled from `.env.example`.
@@ -50,7 +50,7 @@ Ticked items are done and were verified against the files in `submission/round-2
 - [x] `metrics.json` has both blocks with all fields; hidden `accuracy_pct` is `null`.
 - [x] No question-specific rules in `backend/src/ogr/r2/` (no regex on question wording, no qids, no built-in answers).
 - [x] README matches the code; links and commands checked.
-- [ ] Ablation (graph tools against text search only): in progress; it will add `docs/round-2/runs/ablation.md`. Optional extra, not a submission file.
+- [x] Ablation (graph tools against text search only, public set): [`runs/ablation.md`](runs/ablation.md). Optional extra, not a submission file.
 - [ ] Tag `round2-submission` on the committed code, pushed.
 - [ ] Package assembled and sent: repo link, the two answer files, `metrics.json`, the query log and the graph counts.
 
