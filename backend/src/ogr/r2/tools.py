@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from ogr.r2.features import COUNT_ROWS_SPEC, authority_order, count_rows, flag
 from ogr.r2.graph_backend import QueryResult, R2Graph, series_extremes
 from ogr.r2.local_graph import LocalR2Graph
 from ogr.r2.trace import TraceRecorder
@@ -121,9 +122,15 @@ FINISH_SPEC: dict[str, Any] = {
     }, ["status", "explanation"]),
 }
 
+_AS_OF = {"type": "string", "description": "optional ISO date or time: records published after it had not "
+                                             "taken effect yet and are marked after_as_of"}
+
 TOOL_SPECS = [{"type": "function", "function": s} for s in _SPECS]
 TOOL_NAMES = [s["name"] for s in _SPECS]
 _SCHEMAS = {s["name"]: s["parameters"] for s in _SPECS}
+_SCHEMAS["count_rows"] = COUNT_ROWS_SPEC["parameters"]
+_SCHEMAS["source_records"] = {**_SCHEMAS["source_records"], "properties": {
+    **_SCHEMAS["source_records"]["properties"], "as_of": _AS_OF}}
 
 
 def active_tool_names() -> list[str]:
@@ -131,12 +138,18 @@ def active_tool_names() -> list[str]:
     exposes only text_search and read_document, to compare the graph tools with text search."""
     if os.environ.get("R2_TOOLSET", "").strip().lower() == "text_only":
         return [n for n in TOOL_NAMES if n in TEXT_ONLY_TOOLS]
-    return list(TOOL_NAMES)
+    return [*TOOL_NAMES, *(["count_rows"] if flag("R2_COUNT_ROWS") else [])]
 
 
 def active_specs() -> list[dict[str, Any]]:
     names = set(active_tool_names())
-    return [s for s in TOOL_SPECS if s["function"]["name"] in names]
+    specs = [s for s in TOOL_SPECS if s["function"]["name"] in names]
+    if flag("R2_AUTHORITY_ORDER"):  # source_records gains the as_of parameter
+        specs = [{"type": "function", "function": {**s["function"], "parameters": _SCHEMAS["source_records"]}}
+                 if s["function"]["name"] == "source_records" else s for s in specs]
+    if "count_rows" in names:
+        specs.append({"type": "function", "function": COUNT_ROWS_SPEC})
+    return specs
 
 
 def _env_int(name: str, default: int) -> int:
@@ -187,6 +200,8 @@ class ToolContext:
             if d not in out:
                 out.append(d)
         return out
+
+    no_new_streak: int = 0  # consecutive tool turns that showed no new doc_id (R2_NO_NEW_EVIDENCE_STOP)
 
     def next_id(self) -> str:
         return f"r{len(self.results) + 1}"
@@ -325,6 +340,21 @@ def _rank(ctx: ToolContext, args: dict[str, Any], trace: TraceRecorder) -> str:
     return text
 
 
+def _count(ctx: ToolContext, args: dict[str, Any], trace: TraceRecorder) -> str:
+    started = time.perf_counter()
+    rows = args.get("rows")
+    if not isinstance(rows, list) or not rows:
+        rid = args.get("result_id")
+        rows = ctx.results.get(str(rid)) if rid else None
+        if rows is None:
+            return _dump({"error": f"give result_id (known: {sorted(ctx.results)}) or rows"})
+    result = count_rows([r for r in rows if isinstance(r, dict)], args["field"])
+    trace.local("count_rows", int((time.perf_counter() - started) * 1000),
+                note=f"{args.get('result_id') or 'rows'} by {args['field']}: {result['total_rows']} rows, "
+                     f"{result['distinct_values']} distinct, {result['rows_unknown']} unknown")
+    return _dump(result)
+
+
 def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: TraceRecorder,
              ctx: ToolContext | None = None) -> str:
     """Run one tool call; return the compact JSON string the model sees. Never raises."""
@@ -336,6 +366,9 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
         return _dump({"error": problem})
     if name == "rank_rows":
         return _rank(ctx, params, trace)
+    if name == "count_rows":
+        return _count(ctx, params, trace)
+    as_of = str(params.pop("as_of", "") or "") if name == "source_records" else ""
     if name == "read_document":
         params["max_chars"] = min(int(params.get("max_chars") or READ_CHARS), 6000)
 
@@ -352,8 +385,12 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
     _record(graph, trace, name, result.query, result.params, result.row_count, int(round(result.ms)),
             started_at, error)
     rid = ctx.next_id()
-    ctx.results[rid] = result.rows
+    rows = result.rows
     extra: dict[str, Any] = {}
+    if name == "source_records" and flag("R2_AUTHORITY_ORDER"):
+        rows, info = authority_order(rows, as_of)
+        extra.update(info)
+    ctx.results[rid] = rows
     if name == "event_series" and result.rows:
         extra["extremes"] = {"nations": series_extremes(result.rows, "nations"),
                              "competitors": series_extremes(result.rows, "competitors")}
@@ -369,9 +406,9 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
     elif name == "read_document":
         ctx.zero_streak = 0
     if name == "text_search":
-        text, shown = compact_result(result.rows, rid, extra, SEARCH_ROWS, SEARCH_TEXT_CAP)
+        text, shown = compact_result(rows, rid, extra, SEARCH_ROWS, SEARCH_TEXT_CAP)
     else:
-        text, shown = compact_result(result.rows, rid, extra)
+        text, shown = compact_result(rows, rid, extra)
     if error:
         ctx.note_docs(shown)
     else:
