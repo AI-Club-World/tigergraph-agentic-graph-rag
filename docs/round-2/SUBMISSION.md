@@ -29,7 +29,7 @@ and cost. The submitted copies of items 2-4, 6 and 7 (and `score_public.json`, `
 ## 2. Pre-submission checklist
 
 Ticked items are done and were verified against the files in `submission/round-2/`
-(see its `RUN-INFO.md`). Final run: public accuracy 92.2% (self-scored), 14,340 tokens per question; hidden 50/50 answered (43 answered, 3 partial, 4 not_in_corpus), 16,454 tokens per question; the validator reports 0 errors. Left open: the tag and the package (done by the owner).
+(see its `RUN-INFO.md`). Final run (code `39a5c6c`, see `RUN-INFO.md`): public accuracy 94.7% (self-scored), 14,807 tokens per question; hidden 50/50 answered (42 answered, 3 partial, 5 not_in_corpus), 21,314 tokens per question; the validator reports 0 errors, the graph-determinism check passes. The earlier run (92.2% public, 14,340 tokens) is history: its model is retired. Left open: the tag and the package (done by the owner).
 
 **Environment**
 - [x] TigerGraph workspace running and LLM credentials available; `.env` filled from `.env.example`.
@@ -52,6 +52,7 @@ Ticked items are done and were verified against the files in `submission/round-2
 - [x] README matches the code; links and commands checked.
 - [x] Ablation (graph tools against text search only, public set): [`runs/ablation.md`](runs/ablation.md). Optional extra, not a submission file.
 - [x] Tag `round2-submission` on the committed code, pushed (commit d9c1b99).
+- [ ] Tag `round2-submission` still marks the earlier code (d9c1b99); the owner decides whether to move it to the new candidate commit on r2-improve.
 - [ ] Package assembled and sent: repo link, the two answer files, `metrics.json`, the query log and the graph counts.
 
 ## 3. Live judging
