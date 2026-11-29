@@ -110,6 +110,22 @@ def agent_path(stored: list[dict[str, Any]], rerun: list[dict[str, Any]]) -> str
     )
 
 
+def normalised_rows(rows: list[dict[str, Any]]) -> list[str]:
+    """Rows as canonical strings, with the lines of newline-separated string fields sorted.
+
+    The installed queries join lists into newline-separated strings in varying order; the set of lines
+    is what the query returns, so the order of those lines is not compared.
+    """
+    out = []
+    for row in rows:
+        fixed = {
+            k: "\n".join(sorted(v.split("\n"))) if isinstance(v, str) and "\n" in v else v
+            for k, v in row.items()
+        }
+        out.append(canonical(fixed))
+    return sorted(out)
+
+
 def direct_compare(
     client: Any, calls: list[dict[str, Any]], check_counts: bool = False
 ) -> tuple[list[str], list[str], list[str]]:
@@ -141,7 +157,7 @@ def direct_compare(
             if errs:
                 errors.append(f"{query} {canonical(params)}: {'; '.join(errs)}")
                 continue
-        if sorted(canonical(r) for r in first) != sorted(canonical(r) for r in second):
+        if normalised_rows(first) != normalised_rows(second):
             diffs.append(f"{query} {canonical(params)}: two direct executions returned different rows")
         elif canonical(first) != canonical(second):
             order_notes.append(f"{query} {canonical(params)}: same rows, different order")
@@ -233,8 +249,8 @@ def open_client(backend: str) -> Any:
 def graph_only(backend: str, qids: list[str], stored: dict[str, dict[str, Any]]) -> int:
     """Graph determinism only: re-execute every stored TigerGraph call of the qids, twice, with no LLM.
 
-    Rows are compared as multisets between the two executions; the raw row count of each execution is
-    compared with the stored trace count. Errors (including a workspace that does not answer) exit 2.
+    Rows are compared as multisets between the two executions (lines of newline-separated fields
+    sorted first). Errors (including a workspace that does not answer) exit 2.
     """
     calls: list[dict[str, Any]] = []
     for qid in qids:
@@ -249,7 +265,9 @@ def graph_only(backend: str, qids: list[str], stored: dict[str, dict[str, Any]])
     except Exception as e:  # no backend connection is an error
         print(f"could not open the TigerGraph client: {type(e).__name__}: {e}", file=sys.stderr)
         return EXIT_ERROR
-    diffs, errors, order_notes = direct_compare(client, calls, check_counts=True)
+    # Stored trace counts are taken after the tool's post-processing (grouping, one row per edition,
+    # chunking), so raw row counts are not compared with them here; only row content is compared.
+    diffs, errors, order_notes = direct_compare(client, calls, check_counts=False)
     for d in diffs:
         print(f"    - {d}")
     for n in order_notes:
@@ -274,7 +292,7 @@ def graph_only(backend: str, qids: list[str], stored: dict[str, dict[str, Any]])
         return EXIT_DIFF
     print(
         f"\nOVERALL graph determinism: PASS ({len(calls)} stored TG calls, {distinct} distinct, "
-        "all re-executed twice with identical rows and stored row counts)"
+        "all re-executed twice with identical rows)"
     )
     return EXIT_OK
 

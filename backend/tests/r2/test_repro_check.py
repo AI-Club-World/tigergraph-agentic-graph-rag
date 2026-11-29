@@ -209,11 +209,11 @@ def test_graph_only_passes_when_direct_rows_match_stored_counts(rc, tmp_path, mo
     assert code == rc.EXIT_OK
 
 
-def test_graph_only_fails_when_stored_count_differs(rc, tmp_path, monkeypatch):
+def test_graph_only_stored_count_difference_does_not_decide_the_exit_code(rc, tmp_path, monkeypatch):
     answers = _answers_file(tmp_path, {"r2-pub-001": 4})
     monkeypatch.setattr(rc, "open_client", lambda backend: _ConstClient(3))
     code = rc.main(["--graph-only", "--qids", "r2-pub-001", "--answers", str(answers)])
-    assert code == rc.EXIT_DIFF
+    assert code == rc.EXIT_OK
 
 
 def test_graph_only_errors_when_client_cannot_be_opened(rc, tmp_path, monkeypatch):
@@ -250,3 +250,21 @@ def test_direct_compare_check_counts_flags_stored_count_mismatch(rc):
     step = _call("r2_find_events", 2, sport="judo")  # stored says 2 rows, the client returns 1
     diffs, errors, _order = rc.direct_compare(client, [step], check_counts=True)
     assert errors == [] and len(diffs) == 1 and "stored trace has 2 rows" in diffs[0]
+
+
+def test_normalised_rows_ignores_order_of_lines_inside_a_field(rc):
+    a = [{"noc": "GBR", "events": "Men's eight\nWomen's pair\n"}]
+    b = [{"noc": "GBR", "events": "Women's pair\nMen's eight\n"}]
+    assert rc.normalised_rows(a) == rc.normalised_rows(b)
+    assert rc.normalised_rows(a) != rc.normalised_rows([{"noc": "GBR", "events": "Men's eight\n"}])
+
+
+def test_direct_compare_line_order_inside_a_field_is_a_note(rc):
+    client = _FakeClient(
+        [
+            [{"noc": "GBR", "events": "A\nB\n"}],
+            [{"noc": "GBR", "events": "B\nA\n"}],
+        ]
+    )
+    diffs, errors, order = rc.direct_compare(client, [_call("r2_medals_by_nation", 1, sport="rowing")])
+    assert diffs == [] and errors == [] and len(order) == 1
