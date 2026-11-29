@@ -37,22 +37,22 @@ Round 2 adds the `ogr.r2` package, the `r2_*` GSQL queries and the two scripts. 
 
 ## Submitted run
 
-The files of the submitted run are in [`submission/round-2/`](submission/round-2/RUN-INFO.md): both answer files, `metrics.json`, `tg_query_log.jsonl`, `graph_counts.json` and the public score file. One public and one hidden run on the graph of the clean build, with a nemotron-family model served through NVIDIA's hosted API at temperature 0 and the default `R2_MAX_STEPS` (prompt `r2-agent-v5`, code `39a5c6c`). The earlier submitted run (92.2% public, model since retired) is kept as history in `RUN-INFO.md`. The figures below are copied from `submission/round-2/metrics.json`, which is authoritative.
+The files of the submitted run are in [`submission/round-2/`](submission/round-2/RUN-INFO.md): both answer files, `metrics.json`, `tg_query_log.jsonl`, `graph_counts.json` and the public score file. One public and one hidden run on the graph of the clean build, with a nemotron-family model served through NVIDIA's hosted API at temperature 0 and the default `R2_MAX_STEPS` (prompt `r2-agent-v5`, code `ec40c33`). The earlier submitted run (92.2% public, model since retired) is kept as history in `RUN-INFO.md`. The figures below are copied from `submission/round-2/metrics.json`, which is authoritative.
 
 | | Public (50) | Hidden (50) |
 |---|---|---|
-| Accuracy | 94.7%, **self-scored** with our own fact-level scorer (`accuracy_method` in `metrics.json`); the organisers' key may differ | not computed by us |
-| Statuses (`answered` / `partial` / `not_in_corpus`) | 45 / 1 / 4 | 42 / 3 / 5 |
-| Tokens per question (average) | 14,807 | 21,314 |
-| Latency average / p50 / p95 | 13.2 s / 9.1 s / 30.0 s | 16.2 s / 13.5 s / 35.3 s |
-| LLM calls / TigerGraph queries per question | 2.80 / 2.92 | 3.22 / 3.44 |
-| Trace steps per question | 5.96 | 6.84 |
+| Accuracy | 91.3%, **self-scored** with our own fact-level scorer (`accuracy_method` in `metrics.json`); the organisers' key may differ | not computed by us |
+| Statuses (`answered` / `partial` / `not_in_corpus`) | 44 / 2 / 4 | 39 / 4 / 7 |
+| Tokens per question (average) | 12,929 | 19,066 |
+| Latency average / p50 / p95 | 10.1 s / 9.9 s / 18.9 s | 15.7 s / 12.2 s / 41.3 s |
+| LLM calls / TigerGraph queries per question | 2.70 / 2.50 | 3.26 / 3.56 |
+| Trace steps per question | 5.34 | 6.98 |
 | Answers with a TigerGraph step | 50 | 50 |
-| Run time | 670 s | 813 s |
+| Run time | 507 s | 785 s |
 
 The graph is the one from the clean build (about 800 s); it was not rebuilt for this run, and the workspace also holds an experimental extra layer that the code does not read (see `RUN-INFO.md`). Cost is reported as 0 because no per-token prices were configured (`R2_LLM_*_USD_PER_M`); tokens are the efficiency measure we stand behind.
 
-**Efficiency, honestly.** A question costs about 15k tokens on the public set and 21k on the hidden set, over about three LLM calls and three TigerGraph queries. The earlier submitted run (model since retired) used 14,340 and 16,454 tokens per question for 92.2% self-scored public accuracy; this run is about 3% higher on the public set and 30% higher on the hidden set, where five expensive questions (not_in_corpus or partial searches of 5 to 8 TigerGraph calls) make up a third of all tokens. All public accuracy figures are self-scored with our own scorer; hidden accuracy was not computed. Tool results are read back into the model, so questions that need many rows (lists, series) cost the most. Latency is lower than in the earlier run because the current model is faster and no rate-limit waits occurred. Runs use one worker (`--workers 1`, the default) for determinism, so latency is the per-question wall-clock time.
+**Efficiency, honestly.** A question costs about 13k tokens on the public set and 19k on the hidden set, over about three LLM calls and three TigerGraph queries. The earlier submitted run (model since retired) used 14,340 and 16,454 tokens per question for 92.2% self-scored public accuracy: this run is about 10% lower on the public set and 16% higher on the hidden set, where seven not_in_corpus and four partial answers (repeated `find_events` and `text_search` calls) are the costly ones. Public accuracy varies by 1 to 4 points between repeated runs of the same code, so 91.3% here is within the noise of the 92 to 95% seen in the evaluation runs. All public accuracy figures are self-scored with our own scorer; hidden accuracy was not computed. Tool results are read back into the model, so questions that need many rows (lists, series) cost the most. Latency is lower than in the earlier run because the current model is faster and no rate-limit waits occurred. Runs use one worker (`--workers 1`, the default) for determinism, so latency is the per-question wall-clock time.
 
 ### Ablation: does the graph help?
 
@@ -170,9 +170,12 @@ submission explicitly ships one.
 
 The submitted answers were produced by a hosted chat model of the **NVIDIA Nemotron family** through NVIDIA's
 OpenAI-compatible API (`https://integrate.api.nvidia.com/v1`), with native tool calling, temperature 0 and the
-default `R2_MAX_STEPS`; the exact model id and run details are in `submission/round-2/RUN-INFO.md`. The provider
-no longer serves that model (Observed by the evaluation runner on 29 Nov 2026: a chat completion with the configured model id returned HTTP 410 Gone, and the id is absent from the provider's `/models` listing (the same key and base URL worked for other listed models).), so a run today needs a model that is still available, and its answers can differ from
-the submitted ones. See [`docs/round-2/runs/evaluated-not-adopted.md`](docs/round-2/runs/evaluated-not-adopted.md) for the comparison run on a still-served model of the same family. The submitted files remain exactly those of the original run.
+default `R2_MAX_STEPS`; run details are in `submission/round-2/RUN-INFO.md`, and the traces and `metrics.json` record the
+exact model id for reproduction. This model is currently served by the provider. The model of the earlier submission is
+retired (Observed by the evaluation runner on 29 Nov 2026: a chat completion with that id returned HTTP 410 Gone and it
+was absent from the provider's `/models` listing); its figures are kept as history only. A model can be retired again, so
+a later run may need another available model and its answers can differ. See
+[`docs/round-2/runs/evaluated-not-adopted.md`](docs/round-2/runs/evaluated-not-adopted.md) for the comparison on a still-served model.
 
 To run on a model that is available now, set the primary LLM in `.env` (see `.env.example`):
 

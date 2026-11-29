@@ -29,7 +29,7 @@ and cost. The submitted copies of items 2-4, 6 and 7 (and `score_public.json`, `
 ## 2. Pre-submission checklist
 
 Ticked items are done and were verified against the files in `submission/round-2/`
-(see its `RUN-INFO.md`). Final run (code `39a5c6c`, see `RUN-INFO.md`): public accuracy 94.7% (self-scored), 14,807 tokens per question; hidden 50/50 answered (42 answered, 3 partial, 5 not_in_corpus), 21,314 tokens per question; the validator reports 0 errors, the graph-determinism check passes. The earlier run (92.2% public, 14,340 tokens) is history: its model is retired. Left open: the tag and the package (done by the owner).
+(see its `RUN-INFO.md`). Final run (code `ec40c33`, see `RUN-INFO.md`): public accuracy 91.3% (self-scored), 12,929 tokens per question; hidden 50/50 answered (39 answered, 4 partial, 7 not_in_corpus), 19,066 tokens per question; the validator reports 0 errors, the graph-determinism check passes. The earlier run (92.2% public, 14,340 tokens) is history: its model is retired. Left open: the tag and the package (done by the owner).
 
 **Environment**
 - [x] TigerGraph workspace running and LLM credentials available; `.env` filled from `.env.example`.
@@ -62,9 +62,7 @@ answer and trace) is [LIVE-JUDGING.md](LIVE-JUDGING.md).
 
 ## Model used and re-running
 
-The answers were produced with a hosted NVIDIA Nemotron-family chat model (exact id in
-`submission/round-2/RUN-INFO.md`). The provider no longer serves it (Observed by the evaluation runner on 29 Nov 2026: a chat completion with the configured model id returned HTTP 410 Gone, and the id is absent from the provider's `/models` listing (the same key and base URL worked for other listed models).), so a re-run needs a currently available
-model and may answer differently; the submitted files are those of the original run. How to configure the NVIDIA
+The answers were produced with a hosted NVIDIA Nemotron-family chat model that the provider currently serves (the exact id is recorded in the traces and in `metrics.json`; see `submission/round-2/RUN-INFO.md`). The model of the earlier submission was retired (Observed by the evaluation runner on 29 Nov 2026: HTTP 410 Gone, absent from the provider's `/models` listing), so a re-run may need another available model and may answer differently. How to configure the NVIDIA
 hosted API or the Kaggle server, and the exact reproduction commands, are in the README
 ("Which model produced the answers, and how to configure one" and "Reproducing a submitted answer in the judging call").
 

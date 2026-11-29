@@ -54,12 +54,12 @@ model for every arm, paired bootstrap over the questions:
 - **E+SR** = E plus load-time source resolution (`R2_SOURCE_RESOLUTION`: a `resolve_source_records` tool over
   source/supersedes/contradicts data). The graph data and the tool were built on the branch `r2-graph-sources`.
 
-| Arm | Accuracy (mean of 3) | sd | tokens / q |
-|---|---|---|---|
-| BASE | 92.0 | | |
-| D | 92.5 | | |
-| E | 91.5 | 0.99 | 14,855 |
-| E+SR | 91.5 | 3.91 | 14,337 |
+| Arm | Accuracy (mean of 3) | sd | tokens / q | Instability index |
+|---|---|---|---|---|
+| BASE | 92.0 | 2.40 | 13,702 | 7 |
+| D | 92.5 | 2.27 | 14,022 | 6 |
+| E | 91.5 | 0.99 | 14,855 | 8 |
+| E+SR | 91.5 | 3.91 | 14,337 | 9 |
 
 - E against D: -0.010 with a 95% confidence interval of -0.054 to +0.024 (as reported by the evaluation runner);
   the paired intervals of the arms straddle zero, so there is no measurable accuracy gain.

@@ -1,31 +1,26 @@
 # Round 2 submission run info
 
-## Current candidate run (code `39a5c6c`, branch r2-improve)
+## Current run (code `ec40c33`, branch r2-improve-final)
 
-- Provenance note: the answer, metrics and log files in this folder were produced with code `39a5c6c`. The branch `r2-final` adds only changes that do not alter the agent's behaviour with default settings (an LLM record/replay cache that is off by default, the evidence-chain and multi-run analysis scripts, configuration and documentation fixes). If the files are regenerated from `r2-final`, this note is replaced by the new run's commit. Model retirement evidence and the comparison on a still-served model: [`docs/round-2/runs/evaluated-not-adopted.md`](../../docs/round-2/runs/evaluated-not-adopted.md).
-
-- Date (UTC): 2026-11-29, public run 17:21 to 17:32, hidden run 17:32 to 17:46.
-- Code commit: 39a5c6c (branch r2-improve): prompt `r2-agent-v5`, every `R2_*` feature flag off, step token cap off, fixes of the improvement round on (unknown counts are `None`, zeros are kept, errors do not count towards the empty-result streak, citation back-fill, non-JSON TigerGraph reply is a tool error).
-- LLM: a nemotron-family model served through the NVIDIA hosted API (native tool calls, temperature 0). One provider only, `LLM_FALLBACKS` empty. The previous submission's model has been retired and could no longer be reproduced; this run uses a model that is currently available. No model id is recorded in the repository.
-- Reproduction: the traces (`model` and `provider` on each LLM step) and `llm_providers` in `metrics.json` record the exact provider model id, by design, so the answers can be reproduced; the prose in this repository names the model only generically.
-- TigerGraph: graph `OlympicGraphRAG` on the same workspace; the graph was **not rebuilt** for this run (see "Live graph" below).
-- Commands, from the repository root:
+- Date (UTC): 2026-11-29; public run 19:34 to 19:43, hidden run 19:43 to 19:56.
+- Code commit: ec40c33 (branch r2-improve-final): prompt `r2-agent-v5`, every `R2_*` feature flag off, step token cap off, the improvement-round fixes on (unknown counts are `None`, zeros are kept, errors do not count towards the empty-result streak, citation back-fill, non-JSON TigerGraph reply is a tool error). It adds to the behaviour-identical code of `39a5c6c` only an LLM record/replay cache (off by default; every trace step carries `cache: "off"`, except the hidden run, see below), `.env` loading fixes, scripts and documentation. Evaluation record and model-retirement evidence: [`docs/round-2/runs/evaluated-not-adopted.md`](../../docs/round-2/runs/evaluated-not-adopted.md).
+- LLM: a nemotron-family model served through the NVIDIA hosted API (native tool calls, temperature 0), one provider, `LLM_FALLBACKS` empty. The model of the previous submission has been retired by the provider and cannot be reproduced; this run uses a model that is currently served. The prose in this repository names the model only generically; the traces (`model` and `provider` on each LLM step) and `llm_providers` in `metrics.json` record the exact model id by design, so the answers can be reproduced.
+- TigerGraph: graph `OlympicGraphRAG` on the same workspace. The graph was not rebuilt for this run; before it, the workspace was resumed from a stopped state through the Savanna API and the live vertex and edge counts were read (read-only) and found equal to `graph_counts.json`.
+- Commands, from the repository root, with the NVIDIA profile exported as `LLM_*`:
   1. `FRESH=1 ./run.sh docs/round-2/data/questions_public.jsonl submission/round-2/answers_public.jsonl` (exit 0, one worker, default `R2_MAX_STEPS`)
-  2. `FRESH=1 ./run.sh docs/round-2/data/questions_hidden.jsonl submission/round-2/answers_hidden.jsonl` (exit 0, no resume)
-  3. `python3 scripts/repro_check.py --graph-only --qids all`: graph determinism PASS (146 stored TigerGraph calls, 139 distinct, each re-executed twice with identical rows)
-  4. `python3 scripts/validate_submission.py` on the files in this folder, full mode: passed, 0 errors, 0 warnings, 318 query-log entries.
-  - Gates: `ruff check src tests` clean, `pytest` 1049 passed.
-- Public: accuracy 94.7% (own fact-level scorer, see `accuracy_method` in metrics.json; self-scored). Statuses answered 45 / partial 1 / not_in_corpus 4. Tokens per question 14,807. Latency avg / p50 / p95 13.2 s / 9.1 s / 30.0 s. TigerGraph calls per question 2.92, LLM calls 2.80, trace steps 5.96. Run time 670 s.
-- Hidden: 50 of 50 answered in one pass. Statuses answered 42 / partial 3 / not_in_corpus 5. Hidden accuracy: not computed (null). Tokens per question 21,314. Latency avg / p50 / p95 16.2 s / 13.5 s / 35.3 s. TigerGraph calls per question 3.44, LLM calls 3.22, trace steps 6.84. Run time 813 s.
-- Rate limits: no HTTP 429 in either run; three transient HTTP 502 responses were retried inside the agent.
+  2. `R2_LLM_CACHE=record R2_LLM_CACHE_FILE=<out>/llm_cache_hidden.jsonl FRESH=1 ./run.sh docs/round-2/data/questions_hidden.jsonl submission/round-2/answers_hidden.jsonl` (exit 0, no resume). The recorded cache file (132 KB, 50 hidden questions) is a local artifact and is not committed.
+  3. `python3 scripts/repro_check.py --graph-only --qids all`: graph determinism PASS (125 stored TigerGraph calls, 119 distinct, each re-executed twice with identical rows)
+  4. `python3 scripts/validate_submission.py` on the files in this folder, full mode: passed, 0 errors, 0 warnings, 303 query-log entries.
+  - Gates: `ruff check src tests` clean, `pytest` 1073 passed.
+- Public: accuracy 91.3% (own fact-level scorer, see `accuracy_method` in metrics.json; self-scored). Statuses answered 44 / partial 2 / not_in_corpus 4. Tokens per question 12,929. Latency avg / p50 / p95 10.1 s / 9.9 s / 18.9 s. TigerGraph calls per question 2.50, LLM calls 2.70, trace steps 5.34. Run time 507 s.
+- Hidden: 50 of 50 answered in one pass. Statuses answered 39 / partial 4 / not_in_corpus 7. Hidden accuracy: not computed (null). Tokens per question 19,066. Latency avg / p50 / p95 15.7 s / 12.2 s / 41.3 s. TigerGraph calls per question 3.56, LLM calls 3.26, trace steps 6.98. Run time 785 s.
+- Run-to-run noise: repeated public runs of this system on the same model scored between 87.8 and 95.6% (standard deviation 1 to 4 points; see the evaluation record), so 91.3% here and 94.7% in the earlier candidate run of the same agent code are the same system, not an improvement or regression.
+- Rate limits: no HTTP 429 in either run; one transient HTTP 502 per run was retried inside the agent.
 - Cost: `cost_usd_total` is 0.0 because no LLM prices were configured (not tracked, not free).
-- Query log: 318 lines for the two runs, equal to the number of TigerGraph trace steps in the two answer files (public run id `r2-20261129T172140Z`, hidden `r2-20261129T173243Z`); every call `ok`.
+- Query log: 303 lines for the two runs, equal to the number of TigerGraph trace steps in the two answer files (public run id `r2-20261129T193434Z`, hidden `r2-20261129T194301Z`); every call `ok`.
 - Files: answers_public.jsonl, answers_hidden.jsonl, metrics.json, tg_query_log.jsonl, graph_counts.json, score_public.json.
-- Hidden tokens are higher than the previous submission's hidden run (21.3k against 16.5k per question). The five most expensive hidden questions (by status and tool use: three `not_in_corpus`, one `partial`, one `answered`; 5 to 8 TigerGraph calls each, mostly `find_events` and `text_search`) account for 34% of all hidden tokens. Public tokens are about 3% above the previous public run.
-
-### Live graph
-
-`graph_counts.json` is the file produced by this code's build from `corpus.jsonl` (the build and loader code is unchanged between the previously submitted commit and 39a5c6c except for a non-JSON error check in the TigerGraph client; the graph was not reloaded). The live workspace additionally holds an experimental additive layer loaded on 2026-11-29 at about 17:15 UTC from the branch r2-graph-sources: `Source` 37 vertices, `FROM_SOURCE` 39 edges (and its reverse), `RECORD_SUPERSEDES` 20 and `RECORD_CONTRADICTS` 2 edges, plus one extra installed query. The candidate's queries and tools do not read these types, no existing data was modified and the ten `r2_*` queries were not reinstalled (parity 34 of 34 unchanged), so the answers here do not depend on them. The layer will be removed, or adopted through the build, before judging. Both runs started after that data was loaded (about 17:21 and 17:32 UTC); the answers do not use it.
+- Hidden status mix: 7 not_in_corpus and 4 partial answers, which tend to loop on `find_events` and `text_search`; hidden tokens (19.1k per question) are above the previous submission's hidden run (16.5k).
+- Note on the hidden run: it recorded its model responses (`R2_LLM_CACHE=record`), so its trace steps carry `cache: "record"`; this changes no agent behaviour.
 
 ## Previous submission (v5, model since retired)
 
