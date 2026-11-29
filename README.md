@@ -37,22 +37,22 @@ Round 2 adds the `ogr.r2` package, the `r2_*` GSQL queries and the two scripts. 
 
 ## Submitted run
 
-The files of the submitted run are in [`submission/round-2/`](submission/round-2/RUN-INFO.md): both answer files, `metrics.json`, `tg_query_log.jsonl`, `graph_counts.json` and the public score file. One clean build, then one public and one hidden run, with the nemotron model served through NVIDIA's API at temperature 0 and the default `R2_MAX_STEPS` (prompt `r2-agent-v5`). The figures below are copied from `submission/round-2/metrics.json`, which is authoritative.
+The files of the submitted run are in [`submission/round-2/`](submission/round-2/RUN-INFO.md): both answer files, `metrics.json`, `tg_query_log.jsonl`, `graph_counts.json` and the public score file. One public and one hidden run on the graph of the clean build, with a nemotron-family model served through NVIDIA's hosted API at temperature 0 and the default `R2_MAX_STEPS` (prompt `r2-agent-v5`, code `39a5c6c`). The earlier submitted run (92.2% public, model since retired) is kept as history in `RUN-INFO.md`. The figures below are copied from `submission/round-2/metrics.json`, which is authoritative.
 
 | | Public (50) | Hidden (50) |
 |---|---|---|
-| Accuracy | 92.2%, **self-scored** with our own fact-level scorer (`accuracy_method` in `metrics.json`); the organisers' key may differ | not computed by us |
-| Statuses (`answered` / `partial` / `not_in_corpus`) | 43 / 3 / 4 | 43 / 3 / 4 |
-| Tokens per question (average) | 14,340 | 16,454 |
-| Latency average / p50 / p95 | 35.6 s / 22.9 s / 87.9 s | 38.0 s / 19.4 s / 103.6 s |
-| LLM calls / TigerGraph queries per question | 2.80 / 2.64 | 2.90 / 3.10 |
-| Trace steps per question | 5.48 | 6.02 |
+| Accuracy | 94.7%, **self-scored** with our own fact-level scorer (`accuracy_method` in `metrics.json`); the organisers' key may differ | not computed by us |
+| Statuses (`answered` / `partial` / `not_in_corpus`) | 45 / 1 / 4 | 42 / 3 / 5 |
+| Tokens per question (average) | 14,807 | 21,314 |
+| Latency average / p50 / p95 | 13.2 s / 9.1 s / 30.0 s | 16.2 s / 13.5 s / 35.3 s |
+| LLM calls / TigerGraph queries per question | 2.80 / 2.92 | 3.22 / 3.44 |
+| Trace steps per question | 5.96 | 6.84 |
 | Answers with a TigerGraph step | 50 | 50 |
-| Run time | 1,780 s | 2,111 s |
+| Run time | 670 s | 813 s |
 
-The build took about 800 s. Cost is reported as 0 because no per-token prices were configured (`R2_LLM_*_USD_PER_M`); tokens are the efficiency measure we stand behind.
+The graph is the one from the clean build (about 800 s); it was not rebuilt for this run, and the workspace also holds an experimental extra layer that the code does not read (see `RUN-INFO.md`). Cost is reported as 0 because no per-token prices were configured (`R2_LLM_*_USD_PER_M`); tokens are the efficiency measure we stand behind.
 
-**Efficiency, honestly.** A question costs about 14k tokens on the public set and 16k on the hidden set, over about three LLM calls and three TigerGraph queries. This is more than the earlier run of the same system (13,153 tokens per question, 88.8% self-scored accuracy): the final version spends roughly 9% more tokens per public question for higher self-scored accuracy (92.2%). All public accuracy figures are self-scored with our own scorer; hidden accuracy was not computed. Tool results are read back into the model, so questions that need many rows (lists, series) cost the most; results are trimmed before they return, but not otherwise reduced. Latency is higher than in the earlier run and includes waits for the model provider's rate limits (HTTP 429, retried inside the agent), so it reflects the provider as much as the system. Runs are sequential (`--workers 1`) for determinism, so latency is the per-question wall-clock time.
+**Efficiency, honestly.** A question costs about 15k tokens on the public set and 21k on the hidden set, over about three LLM calls and three TigerGraph queries. The earlier submitted run (model since retired) used 14,340 and 16,454 tokens per question for 92.2% self-scored public accuracy; this run is about 3% higher on the public set and 30% higher on the hidden set, where five expensive questions (not_in_corpus or partial searches of 5 to 8 TigerGraph calls) make up a third of all tokens. All public accuracy figures are self-scored with our own scorer; hidden accuracy was not computed. Tool results are read back into the model, so questions that need many rows (lists, series) cost the most. Latency is lower than in the earlier run because the current model is faster and no rate-limit waits occurred. Runs use one worker (`--workers 1`, the default) for determinism, so latency is the per-question wall-clock time.
 
 ### Ablation: does the graph help?
 
@@ -147,8 +147,11 @@ not interchangeable evidence of repeatability.
 `R2_STEP_MAX_TOKENS` are experimental and off by default; the submitted behaviour does not depend on them.
 
 **Evaluated, not adopted.** A revised prompt (`r2-agent-v6`) and the feature options above were compared with the
-`r2-agent-v5` baseline on the public set and did not beat it, so v5 stays. The evaluation figures are recorded in the
-orchestrator's evaluation notes and will be added here when they are published.
+`r2-agent-v5` baseline on the public set and did not beat it, so v5 stays. Because the model behind the first
+submission is retired, v6, the options and the fixes were compared again with one available model: v6 and the
+options did not beat the baseline (87.2 to 90.2% against 92.1% for one run each), and the adopted code (fixes, v5
+prompt, step cap off) matched it over three runs each (92.5% against 92.0%, tokens +2%). Figures:
+[`docs/round-2/runs/evaluated-not-adopted.md`](docs/round-2/runs/evaluated-not-adopted.md).
 
 ### Graph types that are empty by design
 
