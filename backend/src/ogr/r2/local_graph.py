@@ -29,8 +29,8 @@ from typing import Any
 from ogr.common.names import normalize_answer
 from ogr.r2.corpus_model import CorpusModel, Event, contains_norm
 from ogr.r2.graph_backend import (
+    _ALL_QUERY_NAMES,
     MAX_ENTITY_ROWS,
-    QUERY_NAMES,
     QueryResult,
     chunk_rows_within_budget,
     instant_key,
@@ -39,6 +39,7 @@ from ogr.r2.graph_backend import (
     sport_matches,
     trim_text,
 )
+from ogr.r2.resolution import Resolution, derive_resolution, edge_views, resolve_rows
 
 __all__ = ["LocalR2Graph"]
 
@@ -49,6 +50,7 @@ class LocalR2Graph:
     def __init__(self, model: CorpusModel) -> None:
         self.model = model
         self._events = model.event_by_id()
+        self._resolution: Resolution | None = None
         self._sports = frozenset(e.sport for e in model.events)
         self._chunks_by_doc: dict[str, list[Any]] = {}
         for chunk in model.chunks:
@@ -63,7 +65,8 @@ class LocalR2Graph:
              body: Callable[[], list[dict[str, Any]]]) -> QueryResult:
         started = time.perf_counter()
         rows = body()
-        return QueryResult(QUERY_NAMES[tool], params, rows, round((time.perf_counter() - started) * 1000, 1))
+        ms = round((time.perf_counter() - started) * 1000, 1)
+        return QueryResult(_ALL_QUERY_NAMES[tool], params, rows, ms)
 
     def _select(self, sport: str = "", year: int = 0, season: str = "",
                 event_contains: str = "") -> list[Event]:
@@ -278,6 +281,23 @@ class LocalR2Graph:
             return sorted(rows, key=lambda r: (instant_key(r["published_at"]), r["doc_id"]))
 
         return self._run("source_records", params, body)
+
+    def resolve_source_records(self, event_contains: str = "", year: int = 0,
+                               as_of: str = "") -> QueryResult:
+        params = {"event_contains": event_contains, "year": int(year)}
+        if self._resolution is None:
+            self._resolution = derive_resolution(self.model)
+        sup, con = edge_views(self._resolution)
+
+        def body() -> list[dict[str, Any]]:
+            rows = [{**r, "effective_at": self._resolution.effective.get(r["doc_id"], r["published_at"]),
+                     "superseded_by": sup.get(r["doc_id"], []), "contradicts": con.get(r["doc_id"], [])}
+                    for r in self.source_records(event_contains, year).rows]
+            return resolve_rows(rows, as_of)
+
+        result = self._run("resolve_source_records", params, body)
+        result.meta["as_of"] = as_of
+        return result
 
     def text_search(self, terms: list[str], limit: int = 10) -> QueryResult:
         params = {"terms": list(terms), "limit": int(limit)}

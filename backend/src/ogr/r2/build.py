@@ -31,14 +31,21 @@ from pathlib import Path
 from typing import Any
 
 from ogr.datasets.base import ClaimRecord
-from ogr.graph.schema import install_queries, install_r2_answer, install_round2, install_schema
+from ogr.graph.schema import (
+    install_queries,
+    install_r2_answer,
+    install_r2_sources,
+    install_round2,
+    install_schema,
+)
 from ogr.ingest.load import load_graph
 from ogr.ingest.load_claims import _claim_attrs, _upsert_edges, _upsert_vertices
 from ogr.r2.corpus_model import CorpusModel, build_model
+from ogr.r2.resolution import derive_resolution
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["BuildReport", "build", "graph_counts", "load_r2_layer"]
+__all__ = ["BuildReport", "build", "graph_counts", "load_r2_layer", "load_r2_sources"]
 
 CORPUS_DATASET = "corpus"
 CORPUS_SOURCE = "src:corpus"
@@ -156,6 +163,26 @@ def load_r2_layer(client: Any, model: CorpusModel) -> tuple[dict[str, int], dict
     return vertices, edges
 
 
+def load_r2_sources(client: Any, model: CorpusModel) -> tuple[dict[str, int], dict[str, int]]:
+    """Write the source-resolution data (r2/resolution.py): Source vertices, Document -FROM_SOURCE->
+    Source, RECORD_SUPERSEDES and RECORD_CONTRADICTS. Upserts only: it adds, never removes."""
+    conn = client._require_conn()
+    res = derive_resolution(model)
+    sources = [(sid, {"name": name, "source_class": cls, "reliability_prior": 0.0, "has_prior": False,
+                      "reliability_est": 0.0}) for sid, name, cls in res.sources]
+    _upsert_vertices(conn, "Source", sources)
+    _upsert_edges(conn, "Document", "FROM_SOURCE", "Source", [(d, s, {}) for d, s in res.from_source])
+    _upsert_edges(conn, "SourceRecord", "RECORD_SUPERSEDES", "SourceRecord",
+                  [(e.winner, e.loser,
+                    {"reason": e.reason, "field": e.field, "effective_from": e.effective_from})
+                   for e in res.supersedes])
+    _upsert_edges(conn, "SourceRecord", "RECORD_CONTRADICTS", "SourceRecord",
+                  [(e.a, e.b, {"field": e.field}) for e in res.contradicts])
+    return ({"Source": len(sources)},
+            {"FROM_SOURCE": len(res.from_source), "RECORD_SUPERSEDES": len(res.supersedes),
+             "RECORD_CONTRADICTS": len(res.contradicts)})
+
+
 def build(corpus_path: str | Path, client: Any, counts_path: str | Path | None = None) -> BuildReport:
     """Reset the graph, install the Round-2 schema and queries, load the corpus."""
     model = build_model(corpus_path)
@@ -165,6 +192,7 @@ def build(corpus_path: str | Path, client: Any, counts_path: str | Path | None =
     install_schema(client)
     install_round2(client)
     install_r2_answer(client)
+    install_r2_sources(client)
     install_queries(client)
 
     report = load_graph(client, model.documents, model.chunks)
@@ -173,6 +201,9 @@ def build(corpus_path: str | Path, client: Any, counts_path: str | Path | None =
         "Sport": report.sports, "Venue": report.venues, "Chunk": report.chunks,
     }
     extra_vertices, edges = load_r2_layer(client, model)
+    source_vertices, source_edges = load_r2_sources(client, model)
+    extra_vertices.update(source_vertices)
+    edges.update(source_edges)
     result = BuildReport(
         loaded_vertices={**vertices, **extra_vertices},
         loaded_edges={"round1_edges_total": report.edges, **edges},

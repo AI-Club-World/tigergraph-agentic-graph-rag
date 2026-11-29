@@ -35,7 +35,7 @@ SEARCH_TEXT_CAP = 1500
 # Tools whose empty results count toward the stop rule (rank_rows and read_document do not search).
 RETRIEVAL_TOOLS = frozenset({"find_events", "medals_by_nation", "event_series", "athlete_medals",
                              "repeat_winners", "entity_facts", "find_entities", "source_records",
-                             "text_search"})
+                             "resolve_source_records", "text_search"})
 TEXT_ONLY_TOOLS = ("text_search", "read_document")
 
 
@@ -125,10 +125,20 @@ FINISH_SPEC: dict[str, Any] = {
 _AS_OF = {"type": "string", "description": "optional ISO date or time: records published after it had not "
                                              "taken effect yet and are marked after_as_of"}
 
+# Off by default (R2_SOURCE_RESOLUTION): one tool, one description line, no prompt text.
+RESOLVE_SPEC: dict[str, Any] = {
+    "name": "resolve_source_records",
+    "description": "Source records of an event with conflicts already resolved: returns the record that "
+                   "stands in full, and every other record as a short header with the doc_ids that "
+                   "supersede it or contradict it (read one with read_document when needed).",
+    "parameters": _obj({"event_contains": _STR, "year": _YEAR, "as_of": _AS_OF}),
+}
+
 TOOL_SPECS = [{"type": "function", "function": s} for s in _SPECS]
 TOOL_NAMES = [s["name"] for s in _SPECS]
 _SCHEMAS = {s["name"]: s["parameters"] for s in _SPECS}
 _SCHEMAS["count_rows"] = COUNT_ROWS_SPEC["parameters"]
+_SCHEMAS["resolve_source_records"] = RESOLVE_SPEC["parameters"]
 _SCHEMAS["source_records"] = {**_SCHEMAS["source_records"], "properties": {
     **_SCHEMAS["source_records"]["properties"], "as_of": _AS_OF}}
 
@@ -138,7 +148,8 @@ def active_tool_names() -> list[str]:
     exposes only text_search and read_document, to compare the graph tools with text search."""
     if os.environ.get("R2_TOOLSET", "").strip().lower() == "text_only":
         return [n for n in TOOL_NAMES if n in TEXT_ONLY_TOOLS]
-    return [*TOOL_NAMES, *(["count_rows"] if flag("R2_COUNT_ROWS") else [])]
+    return [*TOOL_NAMES, *(["count_rows"] if flag("R2_COUNT_ROWS") else []),
+            *(["resolve_source_records"] if flag("R2_SOURCE_RESOLUTION") else [])]
 
 
 def active_specs() -> list[dict[str, Any]]:
@@ -149,6 +160,8 @@ def active_specs() -> list[dict[str, Any]]:
                  if s["function"]["name"] == "source_records" else s for s in specs]
     if "count_rows" in names:
         specs.append({"type": "function", "function": COUNT_ROWS_SPEC})
+    if "resolve_source_records" in names:
+        specs.append({"type": "function", "function": RESOLVE_SPEC})
     return specs
 
 

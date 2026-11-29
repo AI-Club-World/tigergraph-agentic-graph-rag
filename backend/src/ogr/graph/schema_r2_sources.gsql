@@ -1,0 +1,25 @@
+// Round 2 source-resolution layer (additive; see r2/resolution.py).
+//
+// Adds two edge types between SourceRecord vertices by one local SCHEMA_CHANGE JOB. No vertex or
+// edge type that exists is altered or dropped: the Source vertex and the FROM_SOURCE edge
+// (Document -> Source) of schema_round2.gsql are reused as they are, so only the record-to-record
+// edges are new. SUPERSEDES and CONTRADICTS already exist between Claim vertices, hence the names.
+//
+//   RECORD_SUPERSEDES  winner -> loser: `reason` authority | effective_date | both, `field` the
+//                      fields the two records disagree on ("+"-joined), `effective_from` the time
+//                      the winner takes effect (ISO 8601), which `as_of` is compared with.
+//   RECORD_CONTRADICTS undirected: rival records of the same event stating different values of
+//                      one field, neither of which supersedes the other.
+
+USE GRAPH OlympicGraphRAG
+
+CREATE SCHEMA_CHANGE JOB add_r2_sources FOR GRAPH OlympicGraphRAG {
+  ADD DIRECTED EDGE RECORD_SUPERSEDES (
+    FROM SourceRecord, TO SourceRecord, reason STRING, field STRING, effective_from STRING
+  ) WITH REVERSE_EDGE="reverse_RECORD_SUPERSEDES";
+  ADD UNDIRECTED EDGE RECORD_CONTRADICTS (
+    FROM SourceRecord, TO SourceRecord, field STRING
+  );
+}
+
+RUN SCHEMA_CHANGE JOB add_r2_sources

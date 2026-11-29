@@ -21,6 +21,7 @@ from typing import Any, Protocol
 
 from ogr.common.names import normalize_answer
 from ogr.graph.client import NON_JSON_MESSAGE
+from ogr.r2.resolution import effective_at, parse_con_list, parse_edge_list, resolve_rows
 
 __all__ = [
     "QueryResult", "R2Graph", "TigerGraphR2", "QUERY_NAMES", "TEXT_TRIM", "MAX_ENTITY_ROWS",
@@ -43,6 +44,11 @@ QUERY_NAMES = {
     "text_search": "r2_text_search",
     "read_document": "r2_read_document",
 }
+
+
+# The optional eleventh tool (R2_SOURCE_RESOLUTION) has its own query, outside the ten.
+RESOLVE_QUERY_NAME = "r2_event_resolution"
+_ALL_QUERY_NAMES = {**QUERY_NAMES, "resolve_source_records": RESOLVE_QUERY_NAME}
 
 
 @dataclass
@@ -81,6 +87,9 @@ class R2Graph(Protocol):
                       value_contains: str = "") -> QueryResult: ...
 
     def source_records(self, event_contains: str = "", year: int = 0) -> QueryResult: ...
+
+    def resolve_source_records(self, event_contains: str = "", year: int = 0,
+                               as_of: str = "") -> QueryResult: ...
 
     def text_search(self, terms: list[str], limit: int = 10) -> QueryResult: ...
 
@@ -251,7 +260,7 @@ class TigerGraphR2:
 
     def _call(self, tool: str, params: dict[str, Any], mapper: Callable[[dict[str, Any]], Any],
               post: Callable[[list[Any]], list[Any]] | None = None) -> QueryResult:
-        query = QUERY_NAMES[tool]
+        query = _ALL_QUERY_NAMES[tool]
         started = time.perf_counter()
         raw = self.client._run_query(query, params)
         ms = round((time.perf_counter() - started) * 1000, 1)
@@ -392,6 +401,28 @@ class TigerGraphR2:
             return sorted(rows, key=lambda r: (instant_key(r["published_at"]), r["doc_id"]))
 
         return self._call("source_records", params, row, ordered)
+
+    def resolve_source_records(self, event_contains: str = "", year: int = 0,
+                               as_of: str = "") -> QueryResult:
+        params = {"event_contains": _q(event_contains), "year": int(year)}
+
+        def row(r: dict[str, Any]) -> dict[str, Any]:
+            text = r.get("text") or ""
+            published = r.get("published_at") or ""
+            return {
+                "doc_id": r.get("doc_id") or "", "title": r.get("title") or "",
+                "source_name": r.get("source_name") or "", "authority": r.get("authority") or "",
+                "published_at": published, "published_text": r.get("published_text") or "", "text": text,
+                "effective_at": effective_at(text, published),
+                "events": sorted(e for e in str(r.get("events") or "").split(_RS) if e),
+                "superseded_by": parse_edge_list(r.get("sup") or ""),
+                "contradicts": parse_con_list(r.get("con") or ""),
+            }
+
+        result = self._call("resolve_source_records", params, row,
+                            lambda rows: resolve_rows(rows, as_of))
+        result.meta["as_of"] = as_of
+        return result
 
     def text_search(self, terms: list[str], limit: int = 10) -> QueryResult:
         # The tool's `limit` is the query's `max_rows` (LIMIT is a GSQL keyword); the word groups
