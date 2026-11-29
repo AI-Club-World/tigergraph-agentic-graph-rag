@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from ogr.r2.blocks import AGGREGATE_TOOLS, select_blocks, split_windows, words
 from ogr.r2.graph_backend import QueryResult, R2Graph, series_extremes
 from ogr.r2.local_graph import LocalR2Graph
 from ogr.r2.trace import TraceRecorder
@@ -171,6 +172,7 @@ class ToolContext:
     zero_streak: int = 0  # consecutive retrieval calls that returned no rows
     calls: dict[str, tuple[int, str]] = field(default_factory=dict)  # call key -> (step, result_id)
     step: int = 0
+    question: str = ""  # the question being answered (R2_BLOCK_SELECT scores blocks against it)
     stubs: dict[str, str] = field(default_factory=dict)  # result_id -> compact stub (observation masking)
 
     def next_id(self) -> str:
@@ -246,17 +248,21 @@ def _render(head: dict[str, Any], shown: list[dict[str, Any]]) -> str:
 
 
 def compact_result(rows: list[dict[str, Any]], result_id: str, extra: dict[str, Any] | None = None,
-                   max_rows: int = MAX_ROWS, text_cap: int = TEXT_CAP) -> tuple[str, list[dict[str, Any]]]:
-    """(JSON text for the model, the rows it contains). Truncation is stated in the text."""
+                   max_rows: int = MAX_ROWS, text_cap: int = TEXT_CAP, footer: str = "",
+                   total_rows: int | None = None) -> tuple[str, list[dict[str, Any]]]:
+    """(JSON text for the model, the rows it contains). Truncation is stated in the text; `footer`
+    replaces the generic 'first N of M' note when the rows were chosen by block selection."""
     state = {"text": False}
-    total = len(rows)
+    total = total_rows if total_rows is not None else len(rows)
     shown = [_clean(r, state, text_cap) for r in rows[:max_rows]]
     while True:
         head: dict[str, Any] = {"result_id": result_id, "total_rows": total, "shown_rows": len(shown)}
         if extra:
             head.update(extra)
         notes = []
-        if len(shown) < total:
+        if footer:
+            notes.append(footer)
+        elif len(shown) < total:
             notes.append(f"showing the first {len(shown)} of {total} rows; narrow the query, or use "
                          f"rank_rows on {result_id}, which sees all {total} rows")
         if state["text"]:
@@ -406,10 +412,19 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
                              "partial) unless you already found evidence.")
     elif name == "read_document":
         ctx.zero_streak = 0
+    rows, footer = result.rows, ""
+    if flag("R2_BLOCK_SELECT") and name not in AGGREGATE_TOOLS:
+        query = words(ctx.question) + words(" ".join(str(v) for v in params.values()))
+        if name in ("text_search", "read_document"):
+            rows = [{**r, "text": split_windows(r["text"], query)} if isinstance(r.get("text"), str) else r
+                    for r in rows]
+        else:
+            rows, footer = select_blocks(rows, ctx.question, params)
     if name == "text_search":
-        text, shown = compact_result(result.rows, rid, extra, SEARCH_ROWS, SEARCH_TEXT_CAP)
+        text, shown = compact_result(rows, rid, extra, SEARCH_ROWS, SEARCH_TEXT_CAP, footer,
+                                     len(result.rows))
     else:
-        text, shown = compact_result(result.rows, rid, extra)
+        text, shown = compact_result(rows, rid, extra, footer=footer, total_rows=len(result.rows))
     ctx.note_docs(shown)
     return text
 

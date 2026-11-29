@@ -22,7 +22,7 @@ from ogr.common.llm import invoke_and_count
 from ogr.r2.graph_backend import R2Graph
 from ogr.r2.output import STATUSES, AnswerRecord
 from ogr.r2.querylog import QueryLog
-from ogr.r2.tools import FINISH_SPEC, ToolContext, active_specs, force_after_zero, run_tool
+from ogr.r2.tools import FINISH_SPEC, ToolContext, active_specs, flag, force_after_zero, run_tool
 from ogr.r2.trace import TraceRecorder
 
 logger = logging.getLogger(__name__)
@@ -198,7 +198,14 @@ def answer_question(qid: str, question: str, graph: R2Graph, model: Any, config:
 
             finish = run_text_loop(question, graph, model, config, trace, ctx, budget, _call, SYSTEM_PROMPT)
             return _finalize(qid, finish, ctx, trace, started)
-        messages: list[Any] = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=question)]
+        ctx.question = question
+        first = question
+        if flag("R2_NGRAM_INDEX") and getattr(graph, "model", None) is not None:
+            from ogr.r2.ngram_index import index_hits
+
+            hits = index_hits(graph.model, question)
+            first = question + ("\n\n" + hits if hits else "")
+        messages: list[Any] = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=first)]
         bound = _bind(model, [*active_specs(), {"type": "function", "function": FINISH_SPEC}])
         force_at = force_after_zero()
         used = 0

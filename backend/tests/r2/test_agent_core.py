@@ -310,3 +310,42 @@ def test_dedup_and_masking(mini, monkeypatch):
     msgs = [ToolMessage(content=first + " " * 800, tool_call_id="a"), ToolMessage(content="{}", tool_call_id="b")]
     _mask_old(msgs, 1, ctx)
     assert msgs[0].content.startswith("[earlier result r1 of medals_by_nation") and msgs[1].content == "{}"
+
+
+def test_block_select_keeps_best_blocks_in_order_and_says_so():
+    from ogr.r2.blocks import select_blocks
+
+    rows = [{"event_name": f"E{i}", "athlete": "Zed" if i in (11, 12) else f"A{i}", "doc_id": f"D{i}"}
+            for i in range(30)]
+    shown, footer = select_blocks(rows, "what did Zed win", {})
+    assert len(shown) == 15 and {"Zed"} <= {r["athlete"] for r in shown}
+    assert [r["doc_id"] for r in shown] == sorted((r["doc_id"] for r in shown), key=lambda d: int(d[1:]))
+    assert "15 of 30 rows omitted" in footer and "rank_rows" in footer
+    assert select_blocks(rows[:12], "x", {}) == (rows[:12], "")
+
+
+def test_block_select_in_run_tool_exempts_aggregates_and_flags_footer(mini, monkeypatch):
+    import json as _json
+    monkeypatch.setenv("R2_BLOCK_SELECT", "1")
+    trace, ctx = TraceRecorder("q"), ToolContext()
+    out = _json.loads(run_tool(mini, "medals_by_nation", {"year": 2024}, trace, ctx))
+    assert "blocks shown" not in _json.dumps(out)
+
+
+def test_split_windows_marks_omissions():
+    from ogr.r2.blocks import split_windows, words
+
+    text = " ".join(f"Sentence number {i} is filler text about nothing." for i in range(40)) + \
+        " The quorum figure of 42 was stated here."
+    out = split_windows(text, words("quorum figure"))
+    assert "quorum" in out and " ... " in out and len(out) < len(text)
+
+
+def test_ngram_index_finds_names_from_the_corpus_only(mini):
+    from ogr.r2.ngram_index import index_hits
+
+    model = mini.model
+    ev = model.events[0]
+    hits = index_hits(model, f"Tell me about {ev.event_name} please")
+    assert ev.event_name in hits and hits.startswith("Index hits")
+    assert index_hits(model, "zzqq nothing matches xxyy") == ""
