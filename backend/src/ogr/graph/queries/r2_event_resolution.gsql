@@ -1,0 +1,64 @@
+USE GRAPH OlympicGraphRAG
+
+// r2_event_resolution(event_contains, year): the records r2_source_records finds for an event
+// (same event matching), each with the record-to-record edges that point at it, for the Python
+// side to turn into one resolved record plus headers (r2/resolution.py resolve_rows):
+//   sup  one line per RECORD_SUPERSEDES edge into the record: winner doc_id|reason|field|effective_from
+//   con  one line per RECORD_CONTRADICTS edge: other doc_id|field
+// `as_of` is applied by the caller. Read only: no vertex or edge is written.
+
+CREATE OR REPLACE QUERY r2_event_resolution(
+  STRING event_contains = "", INT year = 0
+) FOR GRAPH OlympicGraphRAG SYNTAX V2 {
+
+  TYPEDEF TUPLE<
+    STRING doc_id, STRING title, STRING source_name, STRING authority, STRING published_at,
+    STRING published_text, STRING text, STRING events, STRING sup, STRING con
+  > RecordRow;
+  ListAccum<RecordRow> @@rows;
+  SumAccum<STRING> @events;
+  SumAccum<STRING> @sup;
+  SumAccum<STRING> @con;
+  MaxAccum<STRING> @doc;
+  STRING pStart = lower(event_contains) + "%";
+  STRING pWord = "% " + lower(event_contains) + "%";
+  STRING needle = "%" + lower(event_contains) + "%";
+
+  Events = {OlympicEvent.*};
+  IF year != 0 THEN
+    Events = SELECT e FROM Events:e -(AT_GAMES>)- Games:g WHERE (year == 0 OR g.year == year);
+  END;
+  IF event_contains != "" THEN
+    Events = SELECT e FROM Events:e -(reverse_OG_DESCRIBES>)- Document:d
+      WHERE lower(e.event_name) LIKE pStart OR lower(e.event_name) LIKE pWord
+         OR lower(d.title) LIKE pWord;
+  END;
+
+  Decor1 = SELECT e FROM Events:e -(reverse_OG_DESCRIBES>)- Document:d ACCUM e.@doc += d.doc_id;
+  Linked = SELECT r FROM Events:e -(reverse_REPORTS_ON>)- SourceRecord:r ACCUM r.@events += e.@doc + "\n";
+
+  Everything = {SourceRecord.*};
+  Found = Linked;
+  IF event_contains == "" AND year == 0 THEN
+    Found = Everything;
+  ELSE IF event_contains != "" AND year == 0 THEN
+    Textual = SELECT r FROM Everything:r
+      WHERE lower(r.title) LIKE needle OR lower(r.text) LIKE needle;
+    Found = Linked UNION Textual;
+  END;
+
+  Wins = SELECT r FROM Found:r -(reverse_RECORD_SUPERSEDES>:s)- SourceRecord:w
+    ACCUM r.@sup += w.doc_id + "|" + s.reason + "|" + s.field + "|" + s.effective_from + "\n";
+  Rivals = SELECT r FROM Found:r -(RECORD_CONTRADICTS:c)- SourceRecord:o
+    ACCUM r.@con += o.doc_id + "|" + c.field + "\n";
+
+  Rows = SELECT r FROM Found:r
+    ACCUM @@rows += RecordRow(
+      r.doc_id, r.title, r.source_name, r.authority, r.published_at, r.published_text, r.text,
+      r.@events, r.@sup, r.@con
+    );
+
+  PRINT @@rows AS results;
+}
+
+INSTALL QUERY r2_event_resolution
