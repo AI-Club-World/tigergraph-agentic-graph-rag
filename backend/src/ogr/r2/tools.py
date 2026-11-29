@@ -164,6 +164,29 @@ class ToolContext:
     results: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     seen_doc_ids: list[str] = field(default_factory=list)
     zero_streak: int = 0  # consecutive retrieval calls that returned no rows
+    last_docs: list[str] = field(default_factory=list)  # doc_ids of the last successful result shown
+
+    def backfill_citations(self, cap: int = 5) -> list[str]:
+        """Deterministic fallback when the model cites nothing valid: the doc_ids (first `cap`, in
+        row order) of the last successful tool result the model was shown."""
+        return list(self.last_docs[:cap])
+
+    def note_shown(self, shown: list[dict[str, Any]]) -> None:
+        """Record the shown rows of one successful result: all seen doc_ids, and the last result's."""
+        self.note_docs(shown)
+        ids = self._doc_ids(shown)
+        if ids:
+            self.last_docs = ids
+
+    @staticmethod
+    def _doc_ids(value: Any) -> list[str]:
+        out: list[str] = []
+        probe = ToolContext()
+        probe.note_docs(value)
+        for d in probe.seen_doc_ids:
+            if d not in out:
+                out.append(d)
+        return out
 
     def next_id(self) -> str:
         return f"r{len(self.results) + 1}"
@@ -197,7 +220,9 @@ def _clean(value: Any, state: dict[str, bool], text_cap: int = TEXT_CAP) -> Any:
         value = {k: v for k, v in value.items()
                  if not any(k == drop and (by is None or by in value) for drop, by in _REDUNDANT)}
         out = {k: _clean(v, state, text_cap) for k, v in value.items()}
-        return {k: v for k, v in out.items() if v not in (None, "", [], {}, 0, False)}
+        # Keep a real 0 (a count of zero is data); drop empties and False flags (the default, token noise).
+        return {k: v for k, v in out.items()
+                if v is not False and (isinstance(v, int | float) or v not in (None, "", [], {}))}
     if isinstance(value, list):
         return [_clean(v, state, text_cap) for v in value]
     if isinstance(value, str) and len(value) > text_cap:
@@ -294,7 +319,7 @@ def _rank(ctx: ToolContext, args: dict[str, Any], trace: TraceRecorder) -> str:
     info = {"ranked_by": field_name, "order": "desc" if desc else "asc",
             "rows_without_field": len(rows) - len(ranked)}
     text, shown = compact_result(ranked[:max(1, top)], new_id, info)
-    ctx.note_docs(shown)
+    ctx.note_shown(shown)
     trace.local("rank_rows", int((time.perf_counter() - started) * 1000),
                 note=f"{rid} by {field_name} {'desc' if desc else 'asc'}, top {top} of {len(ranked)}")
     return text
@@ -335,8 +360,9 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
     if error:
         extra["error"] = error[:300]
     if name in RETRIEVAL_TOOLS:
-        ctx.zero_streak = ctx.zero_streak + 1 if result.row_count == 0 else 0
-        if ctx.zero_streak >= stop_after_zero():
+        if not error:  # a failed call says nothing about the corpus: leave the streak alone
+            ctx.zero_streak = ctx.zero_streak + 1 if result.row_count == 0 else 0
+        if not error and ctx.zero_streak >= stop_after_zero():
             extra["note"] = (f"{ctx.zero_streak} searches in a row returned no rows: the corpus most likely "
                              "does not hold this. Call finish now with what you have (not_in_corpus or "
                              "partial) unless you already found evidence.")
@@ -346,7 +372,10 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
         text, shown = compact_result(result.rows, rid, extra, SEARCH_ROWS, SEARCH_TEXT_CAP)
     else:
         text, shown = compact_result(result.rows, rid, extra)
-    ctx.note_docs(shown)
+    if error:
+        ctx.note_docs(shown)
+    else:
+        ctx.note_shown(shown)
     return text
 
 

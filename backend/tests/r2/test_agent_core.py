@@ -117,7 +117,8 @@ def test_forced_finish_at_max_steps(mini):
     ])
     rec = answer_question("q", "?", mini, model, CONFIG, max_steps=2)
     assert rec.answer == "done"
-    assert [s["tool"] for s in rec.trace] == ["plan", "find_events", "llm_step", "find_events", "llm_answer"]
+    assert [s["tool"] for s in rec.trace] == ["plan", "find_events", "llm_step", "find_events", "llm_answer",
+                                                "citations_backfilled"]
     assert model.bindings[-1] == (["finish"], "finish")
     assert "budget" in str(model.sent[-1][-1].content)
 
@@ -168,7 +169,8 @@ def test_compact_output_caps_rows_and_states_truncation():
     ctx = ToolContext()
     out = json.loads(run_tool(Big(), "find_events", {}, TraceRecorder("q"), ctx))
     assert out["total_rows"] == 200 and out["shown_rows"] < MAX_ROWS + 1 and "truncated" in out
-    assert "empty" not in out["rows"][0] and "none" not in out["rows"][0] and "n" not in out["rows"][0]
+    assert "empty" not in out["rows"][0] and "none" not in out["rows"][0]
+    assert out["rows"][0]["n"] == 0  # a real zero is data, not an empty field
     assert len(ctx.seen_doc_ids) == out["shown_rows"]  # only shown rows count as seen
 
 

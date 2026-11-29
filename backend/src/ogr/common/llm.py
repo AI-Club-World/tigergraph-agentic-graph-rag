@@ -62,12 +62,56 @@ def get_chat_model(config: RunConfig) -> Any:
         config.seed,
         config.llm_requests_per_minute,
         config.llm_thinking,
+        tuple(config.llm_fallbacks),
+        config.llm_fallback_cooldown_s,
     )
     with _MODEL_CACHE_LOCK:
         if key not in _MODEL_CACHE:
-            _MODEL_CACHE[key] = _build_chat_model(config)
-            _MODEL_LABELS[id(_MODEL_CACHE[key])] = f"{config.llm_provider}/{config.llm_model}"
+            primary = _build_chat_model(config)
+            _MODEL_LABELS[id(primary)] = f"{config.llm_provider}/{config.llm_model}"
+            _MODEL_CACHE[key] = _with_fallbacks(primary, config) if config.llm_fallbacks else primary
         return _MODEL_CACHE[key]
+
+
+_PROFILE_FIELDS = {
+    "BASE_URL": "llm_base_url", "API_KEY": "llm_api_key", "MODEL": "llm_model",
+    "PROVIDER": "llm_provider", "MAX_TOKENS": "llm_max_tokens",
+    "REQUESTS_PER_MINUTE": "llm_requests_per_minute", "THINKING": "llm_thinking",
+}
+
+
+def fallback_profile_config(config: RunConfig, name: str) -> tuple[RunConfig, bool]:
+    """The RunConfig of fallback profile `name` (unset variables inherit the primary) and whether it
+    supports tool calling (`LLM_<NAME>_SUPPORTS_TOOL_CALLING`, default true)."""
+    from ogr.common.config import _env
+
+    prefix = f"LLM_{name.strip().upper()}_"
+    update: dict[str, Any] = {}
+    for suffix, field in _PROFILE_FIELDS.items():
+        value = _env(prefix + suffix)
+        if value not in (None, ""):
+            update[field] = {"llm_max_tokens": int, "llm_requests_per_minute": float}.get(field, str)(value)
+    if "llm_thinking" in update:
+        update["llm_thinking"] = update["llm_thinking"].lower()
+    tools = (_env(prefix + "SUPPORTS_TOOL_CALLING", "true") or "true").strip().lower() != "false"
+    return config.model_copy(update={**update, "llm_fallbacks": []}), tools
+
+
+def _with_fallbacks(primary: Any, config: RunConfig) -> Any:
+    from ogr.common.llm_fallback import (
+        PRIMARY_NAME,
+        FallbackChain,
+        FallbackChatModel,
+        ProviderEntry,
+    )
+
+    entries = [ProviderEntry(PRIMARY_NAME, primary, config.llm_model)]
+    for name in config.llm_fallbacks:
+        profile, tools = fallback_profile_config(config, name)
+        model = _build_chat_model(profile)
+        _MODEL_LABELS[id(model)] = f"{profile.llm_provider}/{profile.llm_model}"
+        entries.append(ProviderEntry(name.strip().lower(), model, profile.llm_model, tools))
+    return FallbackChatModel(FallbackChain(entries, config.llm_fallback_cooldown_s))
 
 
 # LLM_PROVIDER -> native LangChain integration. Anything not listed here is
@@ -434,7 +478,12 @@ def invoke_and_count(
     # Rate-limit and transient errors are retried with exponential backoff
     # (a 429 storm mid-run is the likeliest cause of a partial run); only the
     # successful call's usage is counted.
-    response = _invoke_with_backoff(model, messages, max_retries, backoff_base_s)
+    # A provider chain does the backoff per provider, then fails over to the next one.
+    if getattr(type(model), "invoke_with_failover", None) is not None:
+        response = model.invoke_with_failover(
+            messages, lambda m: _invoke_with_backoff(m, messages, max_retries, backoff_base_s))
+    else:
+        response = _invoke_with_backoff(model, messages, max_retries, backoff_base_s)
     latency_ms = (time.perf_counter() - t0) * 1000.0
 
     raw_text = _response_text(response)

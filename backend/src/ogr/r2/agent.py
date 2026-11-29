@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = ["SYSTEM_PROMPT", "PROMPT_VERSION", "answer_question", "default_max_steps"]
 
-PROMPT_VERSION = "r2-agent-v5"
+PROMPT_VERSION = "r2-agent-v6"
 
 SYSTEM_PROMPT = "\n".join([
     "Answer the question using only what the tools return from the corpus. Plan briefly, call tools "
@@ -64,10 +64,12 @@ SYSTEM_PROMPT = "\n".join([
     "operational > secondary > unreliable), not recency; provisional displays and drafts are not final. "
     "Separate when something took effect or happened from when it was published; for 'as of' questions "
     "use what had taken effect by then. State the basis in the explanation: source, authority class, "
-    "effective date. Registered is not competed.",
+    "effective date. A count of entries or registrations is not a count of starters or results "
+    "unless the source says so.",
     "- partial also covers claims supported only by lower-authority or unverified records, or records "
     "that conflict with no official resolution (give each claim with source and authority).",
-    "- For lists and records prefer a JSON answer; otherwise short plain text.",
+    "- For lists and records prefer a JSON answer; otherwise short plain text. For each listed item "
+    "include the field names and labels the tool rows give (e.g. year, event, medal).",
     "- finish: status, answer, short explanation, citations = doc_ids that support each fact.",
 ])
 
@@ -82,7 +84,22 @@ def default_max_steps() -> int:
         return 8
 
 
-def _bind(model: Any, specs: list[dict[str, Any]], choice: str | None = None) -> Any:
+def step_max_tokens() -> int:
+    """Output-token cap for the loop turns before the final answer (R2_STEP_MAX_TOKENS, default
+    1500; 0 disables). The forced finish turn keeps LLM_MAX_TOKENS."""
+    try:
+        return max(0, int(os.environ.get("R2_STEP_MAX_TOKENS") or 1500))
+    except ValueError:
+        return 1500
+
+
+def _bind(model: Any, specs: list[dict[str, Any]], choice: str | None = None,
+          max_tokens: int = 0) -> Any:
+    if max_tokens:
+        try:
+            return model.bind_tools(specs, max_tokens=max_tokens)
+        except Exception:
+            logger.debug("per-call max_tokens not supported; using the model default")
     if choice:
         try:
             return model.bind_tools(specs, tool_choice=choice)
@@ -97,7 +114,12 @@ def _call(bound: Any, messages: list, trace: TraceRecorder, config: RunConfig, l
     response, tokens, source, latency_ms = invoke_and_count(
         bound, messages, max_retries=config.llm_max_retries, backoff_base_s=config.llm_backoff_base_s)
     note = None if source == "provider" else f"tokens {source}: provider reported none"
-    trace.llm(label, tokens.input, tokens.output, int(round(latency_ms)), note=note)
+    served = (getattr(response, "response_metadata", None) or {}).get("served_by") or {}
+    if served.get("failed_over_from"):
+        note = (note + "; " if note else "") + f"failed over from {served['failed_over_from']}"
+    trace.llm(label, tokens.input, tokens.output, int(round(latency_ms)), note=note,
+              provider=served.get("provider") or "primary",
+              model=served.get("model") or config.llm_model)
     return response
 
 
@@ -127,6 +149,7 @@ def _finalize(qid: str, args: dict[str, Any], ctx: ToolContext, trace: TraceReco
     if status == "not_in_corpus":
         answer = None
     elif _empty(answer):
+        trace.local("status_rewritten", 0, note=f"{status} with an empty answer -> not_in_corpus")
         status, answer = "not_in_corpus", None
         explanation = (explanation + " (no answer was given)").strip()
     raw = args.get("citations") or []
@@ -135,6 +158,11 @@ def _finalize(qid: str, args: dict[str, Any], ctx: ToolContext, trace: TraceReco
     for c in raw if isinstance(raw, list) else []:
         if isinstance(c, str) and c in seen and c not in citations:
             citations.append(c)
+    if not citations and status != "not_in_corpus":
+        citations = ctx.backfill_citations()
+        if citations:
+            trace.local("citations_backfilled", 0,
+                        note=f"no valid citation given; used {len(citations)} doc_id(s) of the last result")
     totals = trace.totals()
     return AnswerRecord(qid=qid, status=status, answer=answer, explanation=explanation,
                         citations=citations, input_tokens=totals["input_tokens"],
@@ -172,6 +200,9 @@ def answer_question(qid: str, question: str, graph: R2Graph, model: Any, config:
     started = time.perf_counter()
     trace = TraceRecorder(qid, querylog)
     ctx = ToolContext()
+    begin = getattr(type(model), "begin_question", None)
+    if begin is not None:  # provider fallback chain: re-probe the primary only between questions
+        model.begin_question()
     try:
         if os.environ.get("R2_TOOL_MODE", "native").strip().lower() == "text":
             from ogr.r2.text_tools import run_text_loop
@@ -179,7 +210,8 @@ def answer_question(qid: str, question: str, graph: R2Graph, model: Any, config:
             finish = run_text_loop(question, graph, model, config, trace, ctx, budget, _call, SYSTEM_PROMPT)
             return _finalize(qid, finish, ctx, trace, started)
         messages: list[Any] = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=question)]
-        bound = _bind(model, [*active_specs(), {"type": "function", "function": FINISH_SPEC}])
+        bound = _bind(model, [*active_specs(), {"type": "function", "function": FINISH_SPEC}],
+                      max_tokens=step_max_tokens())
         force_at = force_after_zero()
         used = 0
         finish: dict[str, Any] | None = None

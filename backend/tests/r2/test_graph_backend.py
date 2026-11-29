@@ -54,7 +54,7 @@ def test_find_events_maps_missing_values_and_decodes_medallists(mini):
            "medallists": "bronze\tMax Nu\tJPN\t2\nbronze\tLee Mu\tJPN\t1\ngold\tJon Kappa\tJPN\t1\n",
            "synthetic": False}
     [row] = TigerGraphR2(FakeClient({"r2_find_events": [raw]})).find_events().rows
-    assert row["venue"] == "" and row["competitors"] == 0 and row["nations"] == 30
+    assert row["venue"] == "" and row["competitors"] is None and row["nations"] == 30
     assert row["gold"] == [{"name": "Jon Kappa", "noc": "JPN"}]
     assert row["bronze"] == [{"name": "Lee Mu", "noc": "JPN"}, {"name": "Max Nu", "noc": "JPN"}]  # by place
     assert row["silver"] == [] and row["games"] == "2020-Summer"

@@ -57,9 +57,15 @@ class TraceRecorder:
             self.sink(dict(step))
         return step
 
-    def llm(self, tool: str, input_tokens: int, output_tokens: int, ms: int, note: str | None = None) -> dict:
-        return self._add({"tool": tool, "tigergraph": False, "input_tokens": int(input_tokens),
-                          "output_tokens": int(output_tokens), "ms": int(ms), "note": note})
+    def llm(self, tool: str, input_tokens: int, output_tokens: int, ms: int, note: str | None = None,
+            provider: str | None = None, model: str | None = None) -> dict:
+        step = {"tool": tool, "tigergraph": False, "input_tokens": int(input_tokens),
+                "output_tokens": int(output_tokens), "ms": int(ms), "note": note}
+        if provider:  # which provider profile and model served this call (fallback chain)
+            step["provider"] = provider
+        if model:
+            step["model"] = model
+        return self._add(step)
 
     def tg(self, tool: str, query: str, params: Any, rows: int, ms: int, note: str | None = None, *,
            ok: bool = True, error: str | None = None, started_at: datetime | None = None) -> dict:
