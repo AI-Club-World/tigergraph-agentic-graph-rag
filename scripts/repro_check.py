@@ -110,7 +110,9 @@ def agent_path(stored: list[dict[str, Any]], rerun: list[dict[str, Any]]) -> str
     )
 
 
-def direct_compare(client: Any, calls: list[dict[str, Any]]) -> tuple[list[str], list[str], list[str]]:
+def direct_compare(
+    client: Any, calls: list[dict[str, Any]], check_counts: bool = False
+) -> tuple[list[str], list[str], list[str]]:
     """a2: run each distinct call twice through the client.
 
     Returns (content differences, errors, order-only notes). Content is compared as a multiset of rows
@@ -143,6 +145,11 @@ def direct_compare(client: Any, calls: list[dict[str, Any]]) -> tuple[list[str],
             diffs.append(f"{query} {canonical(params)}: two direct executions returned different rows")
         elif canonical(first) != canonical(second):
             order_notes.append(f"{query} {canonical(params)}: same rows, different order")
+        if check_counts and len(first) != step.get("rows"):
+            diffs.append(
+                f"{query} {canonical(params)}: stored trace has {step.get('rows')} rows,"
+                f" direct execution returned {len(first)}"
+            )
     return diffs, errors, order_notes
 
 
@@ -223,11 +230,67 @@ def open_client(backend: str) -> Any:
     return graph.client
 
 
+def graph_only(backend: str, qids: list[str], stored: dict[str, dict[str, Any]]) -> int:
+    """Graph determinism only: re-execute every stored TigerGraph call of the qids, twice, with no LLM.
+
+    Rows are compared as multisets between the two executions; the raw row count of each execution is
+    compared with the stored trace count. Errors (including a workspace that does not answer) exit 2.
+    """
+    calls: list[dict[str, Any]] = []
+    for qid in qids:
+        calls.extend(tg_steps(stored[qid].get("trace", [])))
+    distinct = len({call_key(c) for c in calls})
+    print(
+        f"repro_check --graph-only: backend={backend} qids={len(qids)} "
+        f"stored TG calls={len(calls)} distinct={distinct}"
+    )
+    try:
+        client = open_client(backend)
+    except Exception as e:  # no backend connection is an error
+        print(f"could not open the TigerGraph client: {type(e).__name__}: {e}", file=sys.stderr)
+        return EXIT_ERROR
+    diffs, errors, order_notes = direct_compare(client, calls, check_counts=True)
+    for d in diffs:
+        print(f"    - {d}")
+    for n in order_notes:
+        print(f"    note (order only, not a failure): {n}")
+    if errors:
+        for e in errors:
+            print(f"    error: {e}", file=sys.stderr)
+        print(f"\nOVERALL: ERROR ({len(errors)} direct call(s) failed)")
+        return EXIT_ERROR
+    failing = {d.rsplit(": ", 1)[0] for d in diffs}
+    distinct_calls = {call_key(c): c for c in calls}
+    clean = sum(
+        1
+        for c in distinct_calls.values()
+        if f"{c['query']} {canonical(c.get('params') or {})}" not in failing
+    )
+    if diffs:
+        print(
+            f"\nOVERALL graph determinism: DIFF ({len(diffs)} difference(s); "
+            f"{clean} of {distinct} distinct calls clean)"
+        )
+        return EXIT_DIFF
+    print(
+        f"\nOVERALL graph determinism: PASS ({len(calls)} stored TG calls, {distinct} distinct, "
+        "all re-executed twice with identical rows and stored row counts)"
+    )
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--qids", help="comma-separated public qids (default: fixed-seed sample of 3)")
+    parser.add_argument(
+        "--qids", help="comma-separated public qids, or 'all' (default: fixed-seed sample of 3)"
+    )
+    parser.add_argument(
+        "--graph-only",
+        action="store_true",
+        help="skip the agent re-run: re-execute every stored TigerGraph call of the selected qids directly",
+    )
     parser.add_argument("--backend", choices=["tigergraph"], default="tigergraph")
     parser.add_argument("--questions", type=Path, default=DEFAULT_QUESTIONS)
     parser.add_argument("--answers", type=Path, default=DEFAULT_ANSWERS, help="stored submission answers")
@@ -240,11 +303,19 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_ERROR
     questions = load_jsonl(args.questions)
     stored = {r["qid"]: r for r in load_jsonl(args.answers)}
-    qids = [q.strip() for q in args.qids.split(",") if q.strip()] if args.qids else default_qids(questions)
+    if args.qids == "all":
+        qids = sorted(stored)
+    elif args.qids:
+        qids = [q.strip() for q in args.qids.split(",") if q.strip()]
+    else:
+        qids = default_qids(questions)
     unknown = [q for q in qids if q not in stored]
     if unknown:
         print(f"qids not in stored answers: {unknown}", file=sys.stderr)
         return EXIT_ERROR
+
+    if args.graph_only:
+        return graph_only(args.backend, qids, stored)
 
     workdir = (args.workdir or Path(tempfile.mkdtemp(prefix="repro_check_"))).resolve()
     workdir.mkdir(parents=True, exist_ok=True)

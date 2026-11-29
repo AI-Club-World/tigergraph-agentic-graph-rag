@@ -161,3 +161,92 @@ def test_default_qids_is_fixed_seed_sample_of_public_questions(rc):
     assert first == rc.default_qids(questions)
     assert len(first) == rc.SAMPLE_SIZE
     assert set(first) <= {q["qid"] for q in questions}
+
+
+def _answers_file(tmp_path, rows_by_qid: dict[str, int]) -> Path:
+    import json
+
+    path = tmp_path / "answers.jsonl"
+    with path.open("w", encoding="utf-8") as fh:
+        for qid, rows in rows_by_qid.items():
+            record = {
+                "qid": qid,
+                "status": "answered",
+                "answer": {"x": 1},
+                "trace": [
+                    {
+                        "step": 1,
+                        "tool": "find_events",
+                        "tigergraph": True,
+                        "query": "r2_find_events",
+                        "params": {"sport": "judo"},
+                        "rows": rows,
+                        "ms": 5,
+                    },
+                ],
+            }
+            fh.write(json.dumps(record) + "\n")
+    return path
+
+
+class _ConstClient:
+    """Fake client: every query returns the same rows, twice, in the same order."""
+
+    def __init__(self, n_rows: int) -> None:
+        self.rows = [{"n": i} for i in range(n_rows)]
+
+    def _run_query(self, query, params):
+        return list(self.rows)
+
+    def drain_errors(self):
+        return []
+
+
+def test_graph_only_passes_when_direct_rows_match_stored_counts(rc, tmp_path, monkeypatch):
+    answers = _answers_file(tmp_path, {"r2-pub-001": 3, "r2-pub-002": 3})
+    monkeypatch.setattr(rc, "open_client", lambda backend: _ConstClient(3))
+    code = rc.main(["--graph-only", "--qids", "all", "--answers", str(answers)])
+    assert code == rc.EXIT_OK
+
+
+def test_graph_only_fails_when_stored_count_differs(rc, tmp_path, monkeypatch):
+    answers = _answers_file(tmp_path, {"r2-pub-001": 4})
+    monkeypatch.setattr(rc, "open_client", lambda backend: _ConstClient(3))
+    code = rc.main(["--graph-only", "--qids", "r2-pub-001", "--answers", str(answers)])
+    assert code == rc.EXIT_DIFF
+
+
+def test_graph_only_errors_when_client_cannot_be_opened(rc, tmp_path, monkeypatch):
+    answers = _answers_file(tmp_path, {"r2-pub-001": 3})
+
+    def boom(backend):
+        raise RuntimeError("no workspace")
+
+    monkeypatch.setattr(rc, "open_client", boom)
+    code = rc.main(["--graph-only", "--qids", "r2-pub-001", "--answers", str(answers)])
+    assert code == rc.EXIT_ERROR
+
+
+def test_graph_only_errors_when_the_client_buffers_an_error(rc, tmp_path, monkeypatch):
+    class Erroring(_ConstClient):
+        def drain_errors(self):
+            return ["Cannot parse json: <!DOCTYPE html>"]
+
+    answers = _answers_file(tmp_path, {"r2-pub-001": 3})
+    monkeypatch.setattr(rc, "open_client", lambda backend: Erroring(3))
+    code = rc.main(["--graph-only", "--qids", "r2-pub-001", "--answers", str(answers)])
+    assert code == rc.EXIT_ERROR
+
+
+def test_qids_all_selects_every_stored_answer(rc, tmp_path, monkeypatch, capsys):
+    answers = _answers_file(tmp_path, {"r2-pub-001": 3, "r2-pub-002": 3, "r2-pub-003": 3})
+    monkeypatch.setattr(rc, "open_client", lambda backend: _ConstClient(3))
+    rc.main(["--graph-only", "--qids", "all", "--answers", str(answers)])
+    assert "qids=3" in capsys.readouterr().out
+
+
+def test_direct_compare_check_counts_flags_stored_count_mismatch(rc):
+    client = _FakeClient([[{"n": 1}], [{"n": 1}]])
+    step = _call("r2_find_events", 2, sport="judo")  # stored says 2 rows, the client returns 1
+    diffs, errors, _order = rc.direct_compare(client, [step], check_counts=True)
+    assert errors == [] and len(diffs) == 1 and "stored trace has 2 rows" in diffs[0]

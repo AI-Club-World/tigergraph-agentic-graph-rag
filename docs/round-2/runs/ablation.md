@@ -43,6 +43,10 @@ The script has three layers. (a) Graph determinism decides the exit code: each T
 
 **Status of the final run: not completed.** The LLM provider returned HTTP 429 on every attempt of the final run (four attempts, with waits of two and five minutes). The last complete run (the three-layer logic before the change to multiset comparison) is below; it was produced by the earlier version of the script. The six direct-call differences it reported were checked separately and are order-only: for three of them, two executions returned the same rows in a different order (`out/ablation/diag_order.py`, untracked). The final run needs to be repeated once the provider's rate limit clears.
 
+**Graph-only mode (`--graph-only`, added after the final attempts).** This mode skips the agent and the LLM. It re-executes every stored TigerGraph call of the selected qids (`--qids all` covers all 50 public answers) twice through the client, compares the two executions as multisets, and compares each raw row count with the stored trace count. Exit code: 0 if all match, 1 if any differs, 2 on errors (including a workspace that does not answer). Order-only differences are notes.
+
+**Status of the `--qids all` run: not completed.** On the day of the change, the TigerGraph workspace returned its Cloud Workspace HTML page instead of query results (repeated checks over about 15 minutes), so no query could be run. A workspace that answers queries is needed; the run is `python3 scripts/repro_check.py --graph-only --qids all` from the repository root. An error here is reported as exit 2, not as a determinism result.
+
 Previous complete run (earlier logic; `out/ablation/repro_check_output_v3.txt`, untracked):
 
 ```
