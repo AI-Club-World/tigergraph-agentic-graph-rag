@@ -76,3 +76,34 @@ Questions that moved by more than 0.15: 003 1.0 -> 0.67, 013 0.99 -> 0.82, 020 1
 
 Do not merge. No combination met the token bar on the full set, and the accuracy differences are inside
 run-to-run noise. The flags are off by default and can stay on the side branch.
+
+## Same-model A/B (Kaggle lightning, development only)
+
+Local backend, 1 worker, full public set, same code except `R2_NGRAM_INDEX` (baseline = index off, which equals the
+submitted v5 behaviour). Tokens are provider-reported. Scored on the 49 questions both arms completed; this model
+is much weaker than the one used for the submission (baseline 41.8% here), so the numbers are context, not a
+prediction for the submission model. Single run per arm.
+
+| Metric | Baseline (index off) | Index on |
+|---|---:|---:|
+| Accuracy | 41.8 | 61.1 (+19.3) |
+| Mean tokens / question | 36,996 | 44,939 (+21%) |
+| Median tokens | 30,926 | 34,532 |
+| Input / output tokens (total) | 1,782,079 / 30,729 | 2,172,930 / 29,058 |
+| LLM calls / question | 5.20 | 6.33 |
+| Tool steps / question | 3.82 | 5.35 |
+| Status match | 23/49 | 32/49 |
+| Empty text_search calls | 11/46 | 15/46 |
+| Accuracy, gold answered (43) / not_in_corpus (4) / partial (2) | 40.0 / 75.0 / 13.6 | 64.5 / 50.0 / 9.1 |
+| Statuses returned | answered 21, partial 15, not_in_corpus 13 | answered 35, partial 11, not_in_corpus 4 |
+
+Notes and caveats:
+- The baseline gives up on many questions (13 `not_in_corpus`); the index hints send the model to the right
+  tools, which is where the accuracy comes from, at the price of about 21% more tokens and 1.5 more tool
+  steps per question.
+- Gold-`not_in_corpus` accuracy fell (75 to 50, 4 questions).
+- r2-pub-004: the baseline never completed it; the served model's tool-call output failed to parse server-side
+  (HTTP 500, "expected element type function but have parameter") on every retry. The index arm completed it, so
+  the table uses the 49 common questions.
+- Not measured: the index alone on the full set with the submission model (rate limits). On a 14-question
+  subset with that model it gave +1.7 points and no token change, within noise.
