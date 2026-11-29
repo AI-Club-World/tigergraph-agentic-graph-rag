@@ -11,8 +11,10 @@ from typing import Any
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
-# Load .env from workspace root or current directory
-load_dotenv()
+# Load .env from workspace root or current directory. OGR_SKIP_DOTENV=1 skips it (the test suite
+# sets it so a committed or local .env cannot change what the tests expect to be unset).
+if os.environ.get("OGR_SKIP_DOTENV", "").strip() != "1":
+    load_dotenv()
 
 # TECHNICAL-SPEC §14.1: committed, secret-free structure. Precedence per
 # setting: environment (.env) > config/server_config.json > code default.
