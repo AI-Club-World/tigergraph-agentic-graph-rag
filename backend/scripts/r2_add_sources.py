@@ -23,7 +23,8 @@ from ogr.r2.build import load_r2_sources, settled_graph_counts
 from ogr.r2.corpus_model import build_model
 from ogr.r2.resolution import derive_resolution
 
-NEW_OR_GROWING = {"vertices": {"Source"}, "edges": {"FROM_SOURCE", "RECORD_SUPERSEDES", "RECORD_CONTRADICTS"}}
+NEW_OR_GROWING = {"vertices": {"Source"}, "edges": {"FROM_SOURCE", "reverse_FROM_SOURCE", "RECORD_SUPERSEDES",
+                                      "reverse_RECORD_SUPERSEDES", "RECORD_CONTRADICTS"}}
 
 
 def main() -> int:

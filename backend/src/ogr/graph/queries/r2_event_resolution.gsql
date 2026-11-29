@@ -49,7 +49,7 @@ CREATE OR REPLACE QUERY r2_event_resolution(
 
   Wins = SELECT r FROM Found:r -(reverse_RECORD_SUPERSEDES>:s)- SourceRecord:w
     ACCUM r.@sup += w.doc_id + "|" + s.reason + "|" + s.field + "|" + s.effective_from + "\n";
-  Rivals = SELECT r FROM Found:r -(RECORD_CONTRADICTS>:c)- SourceRecord:o
+  Rivals = SELECT r FROM Found:r -(RECORD_CONTRADICTS:c)- SourceRecord:o
     ACCUM r.@con += o.doc_id + "|" + c.field + "\n";
 
   Rows = SELECT r FROM Found:r
