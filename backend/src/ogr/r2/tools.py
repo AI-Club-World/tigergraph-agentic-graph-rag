@@ -19,6 +19,7 @@ from typing import Any
 from ogr.r2.features import COUNT_ROWS_SPEC, authority_order, count_rows, flag
 from ogr.r2.graph_backend import QueryResult, R2Graph, instant_key, series_extremes
 from ogr.r2.local_graph import LocalR2Graph
+from ogr.r2.resolution import AUTH_RANK, _instant
 from ogr.r2.trace import TraceRecorder
 
 __all__ = ["TOOL_SPECS", "FINISH_SPEC", "TOOL_NAMES", "ToolContext", "run_tool", "compact_result",
@@ -327,10 +328,20 @@ _ORDER_KEYS: dict[str, Any] = {
     "text_search": lambda r: (-r.get("terms_matched", 0), -r.get("words_matched", 0),
                               str(r.get("doc_id", "")), r.get("seq", 0)),
     "read_document": lambda r: (r.get("seq", 0),),
+    # The resolved record first (its position is the result), then the rest by the resolution's own
+    # order: authority class, latest effective time, doc_id.
+    "resolve_source_records": lambda r: (
+        0 if r.get("resolved") else 1, AUTH_RANK.get(str(r.get("authority") or ""), 4),
+        _neg_instant(str(r.get("effective_at") or "")), str(r.get("doc_id", ""))),
 }
 # Set-like list fields (order carries no meaning); parallel lists such as repeat_winners' years/doc_ids
 # are deliberately not here.
-_SET_LIKE_FIELDS = ("events",)
+_SET_LIKE_FIELDS = ("events", "supersedes", "contradicts", "superseded_by")
+
+
+def _neg_instant(iso: str) -> float:
+    when = _instant(iso)
+    return 0.0 if when == float("inf") else -when
 
 
 def _canon(value: Any) -> str:
