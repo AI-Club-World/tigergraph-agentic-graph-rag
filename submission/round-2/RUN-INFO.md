@@ -36,5 +36,5 @@
   predate the per-step `provider`/`model` fields, so `metrics.json` has no `llm_providers`. Runs made
   with the fallback chain record them (see README, "LLM provider fallback").
 - Model family and availability: a hosted NVIDIA Nemotron-family chat model via NVIDIA's OpenAI-compatible API. The
-  provider no longer serves the model of this run (see the README, "Which model produced the answers, and how to
+  provider no longer serves the model of this run (Observed by the evaluation runner on 29 Nov 2026: a chat completion with the configured model id returned HTTP 410 Gone, and the id is absent from the provider's `/models` listing (the same key and base URL worked for other listed models).) (see the README, "Which model produced the answers, and how to
   configure one"); the files in this folder are those of the original run and are not regenerated.
