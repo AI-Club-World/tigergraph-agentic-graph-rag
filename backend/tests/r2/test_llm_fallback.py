@@ -165,9 +165,46 @@ def test_profiles_inherit_unset_values_and_are_generic(monkeypatch):
     acme, tools = fallback_profile_config(cfg, "Acme")
     assert (acme.llm_base_url, acme.llm_model, acme.llm_max_tokens) == ("http://127.0.0.1:2/v1", "acme-model", 777)
     assert tools is False
+    monkeypatch.setenv("LLM_OTHER_BASE_URL", "http://127.0.0.1:3/v1")
+    monkeypatch.setenv("LLM_OTHER_MODEL", "other-model")
     other, tools = fallback_profile_config(cfg, "other")
-    assert (other.llm_base_url, other.llm_model, other.llm_max_tokens) == ("http://127.0.0.1:1", "prim", 100)
-    assert tools is True
+    # base URL and model are the profile's own; unset max tokens and key inherit the primary
+    assert (other.llm_base_url, other.llm_model, other.llm_max_tokens) == ("http://127.0.0.1:3/v1", "other-model", 100)
+    assert other.llm_api_key == "k" and tools is True
     model = get_chat_model(cfg)
     assert isinstance(model, FallbackChatModel)
     assert [e.name for e in model.chain.entries] == ["primary", "acme", "other"]
+
+
+def test_real_openai_connection_error_subclass_fails_over():
+    import httpx
+    import openai
+    from langchain_openai.chat_models.base import OpenAIConnectionError
+
+    request = httpx.Request("POST", "http://127.0.0.1:1/v1/chat/completions")
+    assert should_fail_over(OpenAIConnectionError(request=request))
+    assert should_fail_over(openai.APITimeoutError(request=request))
+    assert should_fail_over(httpx.ConnectError("refused"))
+    assert not should_fail_over(openai.BadRequestError(
+        "bad", response=httpx.Response(400, request=request), body=None))
+
+
+def test_profile_without_own_base_url_or_model_is_skipped(monkeypatch, caplog):
+    monkeypatch.setattr(llm_mod, "_MODEL_CACHE", {})
+    monkeypatch.setenv("LLM_FALLBACKS", "nourl,nomodel,good")
+    monkeypatch.setenv("LLM_NOURL_MODEL", "m")
+    monkeypatch.setenv("LLM_NOMODEL_BASE_URL", "http://127.0.0.1:4/v1")
+    monkeypatch.setenv("LLM_GOOD_BASE_URL", "http://127.0.0.1:5/v1")
+    monkeypatch.setenv("LLM_GOOD_MODEL", "m")
+    cfg = RunConfig(llm_provider="openai_compatible", llm_base_url="http://127.0.0.1:1", llm_api_key="k")
+    with caplog.at_level("WARNING"):
+        model = get_chat_model(cfg)
+    assert [e.name for e in model.chain.entries] == ["primary", "good"]
+    assert "LLM_NOURL_BASE_URL" in caplog.text and "LLM_NOMODEL_MODEL" in caplog.text
+
+
+def test_all_profiles_skipped_returns_the_plain_model(monkeypatch):
+    monkeypatch.setattr(llm_mod, "_MODEL_CACHE", {})
+    monkeypatch.setenv("LLM_FALLBACKS", "ghost")
+    cfg = RunConfig(llm_provider="openai_compatible", llm_base_url="http://127.0.0.1:1", llm_api_key="k")
+    assert not isinstance(get_chat_model(cfg), FallbackChatModel)

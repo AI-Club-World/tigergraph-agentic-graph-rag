@@ -31,6 +31,7 @@ _CONNECTION_NAMES = {
     "APIConnectionError", "APITimeoutError", "ConnectError", "ConnectTimeout", "ReadTimeout",
     "ReadError", "RemoteProtocolError", "ConnectionError", "TimeoutError", "Timeout",
     "ServiceUnavailable", "DeadlineExceeded", "InternalServerError", "ServerError", "OverloadedError",
+    "TransportError",
 }
 
 
@@ -42,17 +43,22 @@ def _status(error: BaseException) -> int | None:
     return status if isinstance(status, int) else None
 
 
+def _class_names(error: BaseException) -> set[str]:
+    """Names of the exception's class and all its base classes (provider wrappers subclass the SDK's)."""
+    return {c.__name__ for c in type(error).__mro__}
+
+
 def should_fail_over(error: BaseException) -> bool:
     """True for errors that say the provider (not the request) is the problem."""
-    name = type(error).__name__
-    if name == "LLMRateLimitError" or "RateLimit" in name:
+    names = _class_names(error)
+    if "LLMRateLimitError" in names or any("RateLimit" in n for n in names):
         return True
     status = _status(error)
     if status is not None:
         return status == 429 or status >= 500
     if isinstance(error, ConnectionError | TimeoutError):
         return True
-    return name in _CONNECTION_NAMES
+    return bool(names & _CONNECTION_NAMES)
 
 
 @dataclass

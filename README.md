@@ -129,7 +129,7 @@ cd frontend && npm ci && npm run dev
 The generic `LLM_*` variables are the primary provider (the Kaggle server of `tools/kaggle/README.md`, a hosted API, or
 anything OpenAI-compatible). `LLM_FALLBACKS=nvidia,gemini` adds ordered fallback profiles; profile `NAME` reads
 `LLM_<NAME>_BASE_URL`, `LLM_<NAME>_API_KEY`, `LLM_<NAME>_MODEL` and, optionally, `_PROVIDER`, `_MAX_TOKENS`,
-`_REQUESTS_PER_MINUTE`, `_THINKING`, `_SUPPORTS_TOOL_CALLING`; unset values inherit the primary. Names are arbitrary.
+`_REQUESTS_PER_MINUTE`, `_THINKING`, `_SUPPORTS_TOOL_CALLING`; unset optional values inherit the primary. `_BASE_URL` and `_MODEL` are required and never inherited: a profile missing either is skipped with a startup warning (inheriting would only hit the same dead endpoint). Names are arbitrary.
 `.env.example` carries placeholders for two profiles. Empty `LLM_FALLBACKS` (the default) means no fallback.
 
 A call fails over only when the provider is the problem: connection errors, timeouts, HTTP 5xx (including 502/524 from

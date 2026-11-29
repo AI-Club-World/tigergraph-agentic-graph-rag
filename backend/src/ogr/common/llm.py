@@ -97,6 +97,14 @@ def fallback_profile_config(config: RunConfig, name: str) -> tuple[RunConfig, bo
     return config.model_copy(update={**update, "llm_fallbacks": []}), tools
 
 
+def missing_profile_settings(name: str) -> list[str]:
+    """The settings a fallback profile must carry itself (never inherited): its base URL and model."""
+    from ogr.common.config import _env
+
+    prefix = f"LLM_{name.strip().upper()}_"
+    return [prefix + k for k in ("BASE_URL", "MODEL") if not (_env(prefix + k) or "").strip()]
+
+
 def _with_fallbacks(primary: Any, config: RunConfig) -> Any:
     from ogr.common.llm_fallback import (
         PRIMARY_NAME,
@@ -107,10 +115,16 @@ def _with_fallbacks(primary: Any, config: RunConfig) -> Any:
 
     entries = [ProviderEntry(PRIMARY_NAME, primary, config.llm_model)]
     for name in config.llm_fallbacks:
+        missing = missing_profile_settings(name)
+        if missing:  # inheriting the primary's endpoint would only hit the same dead server
+            logger.warning("LLM fallback profile %r skipped: %s not set", name, " and ".join(missing))
+            continue
         profile, tools = fallback_profile_config(config, name)
         model = _build_chat_model(profile)
         _MODEL_LABELS[id(model)] = f"{profile.llm_provider}/{profile.llm_model}"
         entries.append(ProviderEntry(name.strip().lower(), model, profile.llm_model, tools))
+    if len(entries) == 1:  # every profile was skipped: behave as if no fallback were configured
+        return primary
     return FallbackChatModel(FallbackChain(entries, config.llm_fallback_cooldown_s))
 
 
