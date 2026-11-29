@@ -178,7 +178,14 @@ def answer_question(qid: str, question: str, graph: R2Graph, model: Any, config:
 
             finish = run_text_loop(question, graph, model, config, trace, ctx, budget, _call, SYSTEM_PROMPT)
             return _finalize(qid, finish, ctx, trace, started)
-        messages: list[Any] = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=question)]
+        first = question
+        index_model = getattr(graph, "ngram_model", None)
+        if index_model is not None:
+            from ogr.r2.ngram_index import enabled, index_hits
+
+            hits = index_hits(index_model, question) if enabled() else ""
+            first = question + ("\n\n" + hits if hits else "")
+        messages: list[Any] = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=first)]
         bound = _bind(model, [*active_specs(), {"type": "function", "function": FINISH_SPEC}])
         force_at = force_after_zero()
         used = 0
