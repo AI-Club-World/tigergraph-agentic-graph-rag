@@ -349,3 +349,39 @@ def test_ngram_index_finds_names_from_the_corpus_only(mini):
     hits = index_hits(model, f"Tell me about {ev.event_name} please")
     assert ev.event_name in hits and hits.startswith("Index hits")
     assert index_hits(model, "zzqq nothing matches xxyy") == ""
+
+
+def test_ngram_hits_identical_for_local_and_tigergraph_style_graphs(mini, mini_corpus, monkeypatch):
+    from ogr.r2.agent import answer_question
+    from ogr.r2.run import attach_ngram_model
+
+    monkeypatch.setenv("R2_NGRAM_INDEX", "1")
+
+    class NoModelGraph:  # stands in for TigerGraphR2: no in-memory model of its own
+        def __getattr__(self, name):
+            raise AttributeError(name)
+
+    tg = attach_ngram_model(NoModelGraph(), mini_corpus)
+    assert tg.ngram_model is not mini.model  # built from the corpus file, not borrowed
+    local = attach_ngram_model(mini, mini_corpus)
+    question = f"Tell me about {mini.model.events[0].event_name}"
+    from ogr.r2.ngram_index import index_hits
+    assert index_hits(tg.ngram_model, question) == index_hits(local.ngram_model, question) != ""
+
+    seen = []
+
+    class Stub:
+        def bind_tools(self, *a, **k):
+            return self
+
+        def bind(self, **k):
+            return self
+
+        def invoke(self, messages, **k):
+            seen.append(messages[1].content)
+            from langchain_core.messages import AIMessage
+            return AIMessage(content="", tool_calls=[{"name": "finish", "id": "1", "args": {
+                "status": "answered", "answer": "x", "explanation": "e"}}])
+
+    answer_question("q", question, tg, Stub())
+    assert "Index hits" in seen[0]

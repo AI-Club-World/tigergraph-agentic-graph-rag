@@ -3,8 +3,9 @@ an n-gram embedding table): 1-3 word n-grams of athlete, event, sport, venue, na
 names map to (type, id, label). At question time the question's own n-grams are looked up and a short
 "Index hits" block is added to the first prompt, so the model can go straight to the right tool.
 Built from the corpus model only (never from questions). Flag R2_NGRAM_INDEX, default off.
-Local-backend only for now: the table is built in memory from the same CorpusModel; a TigerGraph-side
-copy (term vertices + installed lookup query) is not implemented.
+Backend-agnostic: built in memory from the corpus model (run.attach_ngram_model), so local and
+TigerGraph runs get the same hits. A TigerGraph-side copy (term vertices + an installed lookup
+query) is not implemented.
 """
 
 from __future__ import annotations

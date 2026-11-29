@@ -200,10 +200,11 @@ def answer_question(qid: str, question: str, graph: R2Graph, model: Any, config:
             return _finalize(qid, finish, ctx, trace, started)
         ctx.question = question
         first = question
-        if flag("R2_NGRAM_INDEX") and getattr(graph, "model", None) is not None:
+        index_model = getattr(graph, "ngram_model", None) or getattr(graph, "model", None)
+        if flag("R2_NGRAM_INDEX") and index_model is not None:
             from ogr.r2.ngram_index import index_hits
 
-            hits = index_hits(graph.model, question)
+            hits = index_hits(index_model, question)
             first = question + ("\n\n" + hits if hits else "")
         messages: list[Any] = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=first)]
         bound = _bind(model, [*active_specs(), {"type": "function", "function": FINISH_SPEC}])
