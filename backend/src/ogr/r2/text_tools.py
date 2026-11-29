@@ -11,7 +11,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from ogr.common.config import RunConfig
 from ogr.r2.graph_backend import R2Graph
-from ogr.r2.tools import FINISH_SPEC, TOOL_SPECS, ToolContext, run_tool
+from ogr.r2.tools import FINISH_SPEC, ToolContext, active_specs, run_tool
 from ogr.r2.trace import TraceRecorder
 
 __all__ = [
@@ -56,7 +56,7 @@ def _format_param(name: str, spec: dict[str, Any], required: set[str]) -> str:
 
 
 def render_tools_prompt(
-    tool_specs: list[dict[str, Any]] = TOOL_SPECS,
+    tool_specs: list[dict[str, Any]] | None = None,
     finish_spec: dict[str, Any] = FINISH_SPEC,
 ) -> str:
     """Render tool schemas and JSON-call instructions for text-only models."""
@@ -67,7 +67,7 @@ def render_tools_prompt(
         '"citations": [...]}}',
         "",
     ]
-    for raw in [*tool_specs, finish_spec]:
+    for raw in [*(active_specs() if tool_specs is None else tool_specs), finish_spec]:
         fn = raw["function"] if "function" in raw else raw
         params = fn.get("parameters") or {}
         props = params.get("properties") or {}

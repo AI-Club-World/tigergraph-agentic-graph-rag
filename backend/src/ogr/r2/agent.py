@@ -22,14 +22,14 @@ from ogr.common.llm import invoke_and_count
 from ogr.r2.graph_backend import R2Graph
 from ogr.r2.output import STATUSES, AnswerRecord
 from ogr.r2.querylog import QueryLog
-from ogr.r2.tools import FINISH_SPEC, TOOL_SPECS, ToolContext, run_tool
+from ogr.r2.tools import FINISH_SPEC, ToolContext, active_specs, force_after_zero, run_tool
 from ogr.r2.trace import TraceRecorder
 
 logger = logging.getLogger(__name__)
 
 __all__ = ["SYSTEM_PROMPT", "PROMPT_VERSION", "answer_question", "default_max_steps"]
 
-PROMPT_VERSION = "r2-agent-v2"
+PROMPT_VERSION = "r2-agent-v3"
 
 SYSTEM_PROMPT = "\n".join([
     "Answer the question using only what the tools return from the corpus. Plan briefly, call tools "
@@ -57,6 +57,17 @@ SYSTEM_PROMPT = "\n".join([
     "is authoritative or which dated record takes effect, and what each figure counts (e.g. registered "
     "vs competed, with each figure). Search with few, distinctive terms.",
     "- Unknown is not negative: a missing record does not prove something did not happen.",
+    "- When a question is about reported, announced, official, provisional or final results, schedules, "
+    "changes, corrections, cancellations or dates of an event, call source_records for that event, even "
+    "when find_events already shows a result: the dated records can revise or contradict the article. "
+    "Compare every record that concerns it.",
+    "- Choose between records by authority class first (official > operational > secondary > "
+    "unreliable), not by recency; a newer lower-authority record does not override an official one. "
+    "Separate the time something takes effect or happened from the time the record was published, and "
+    "when the question asks 'as of' a time, use what had taken effect by then. In the explanation state "
+    "the basis: the source name, its authority class and the effective date.",
+    "- Use partial when the only support for a claim is lower-authority or unverified, or when records "
+    "conflict and no official record resolves it; give each claim with its source and authority.",
     "- Sources differ in authority: official > operational > secondary > unreliable. A later publication "
     "does not override a more authoritative one. Provisional displays are not final results; drafts are "
     "not final. Separate when something took effect from when it was published or happened. Registered "
@@ -65,7 +76,8 @@ SYSTEM_PROMPT = "\n".join([
     "- finish: status, answer, short explanation, citations = doc_ids that support each fact.",
 ])
 
-FORCE_MESSAGE = "The tool budget is used up. Call finish now with the best answer the evidence supports."
+FORCE_MESSAGE = ("The tool budget is used up, or repeated searches found nothing. Call finish now with the "
+                 "best answer the evidence supports.")
 
 
 def default_max_steps() -> int:
@@ -172,10 +184,11 @@ def answer_question(qid: str, question: str, graph: R2Graph, model: Any, config:
             finish = run_text_loop(question, graph, model, config, trace, ctx, budget, _call, SYSTEM_PROMPT)
             return _finalize(qid, finish, ctx, trace, started)
         messages: list[Any] = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=question)]
-        bound = _bind(model, [*TOOL_SPECS, {"type": "function", "function": FINISH_SPEC}])
+        bound = _bind(model, [*active_specs(), {"type": "function", "function": FINISH_SPEC}])
+        force_at = force_after_zero()
         used = 0
         finish: dict[str, Any] | None = None
-        while finish is None and used < budget:
+        while finish is None and used < budget and ctx.zero_streak < force_at:
             response = _call(bound, messages, trace, config, "plan" if used == 0 else "llm_step")
             finish = _finish_args(response)
             calls = getattr(response, "tool_calls", None) or []
