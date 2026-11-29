@@ -164,12 +164,24 @@ class TestSourceRecords:
 
 
 class TestTextTools:
-    def test_all_terms_must_occur_case_insensitively(self, mini):
+    def test_a_term_matches_on_its_words_in_any_order_case_insensitively(self, mini):
         rows = mini.text_search(["ron howard"]).rows
         assert [(r["doc_id"], r["chunk_id"]) for r in rows] == [("F1", "F1_c0")]
+        assert [r["doc_id"] for r in mini.text_search(["Howard RON"]).rows] == ["F1"]
         assert mini.text_search(["Rae SIGMA", "lakeside"]).rows[0]["doc_id"] == "L1"
-        assert mini.text_search(["ron howard", "zzzz"]).rows == []
-        assert mini.text_search([]).rows == []
+        assert mini.text_search(["ron howard zzzz"]).rows == []  # one word missing: the term fails
+        assert mini.text_search([]).rows == [] and mini.text_search(["the of", " "]).rows == []
+
+    def test_long_phrase_with_stop_words_matches_on_its_content_words(self, mini):
+        rows = mini.text_search(["what did Ron Howard direct"]).rows  # "direct" is in "director"
+        assert [r["doc_id"] for r in rows] == ["F1"] and rows[0]["words_matched"] == 3
+
+    def test_chunks_rank_by_terms_then_words_matched(self, mini):
+        both = mini.text_search(["ron howard", "zzzz"]).rows  # one term matches, one does not
+        assert [r["doc_id"] for r in both] == ["F1"] and both[0]["terms_matched"] == 1
+        rows = mini.text_search(["event", "ron howard"], limit=100).rows
+        assert rows[0]["terms_matched"] >= rows[-1]["terms_matched"]
+        assert [r["terms_matched"] for r in rows] == sorted((r["terms_matched"] for r in rows), reverse=True)
 
     def test_results_sort_by_doc_then_chunk_and_respect_limit(self, mini):
         all_rows = mini.text_search(["event"], limit=100).rows
