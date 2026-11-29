@@ -66,4 +66,4 @@ The answers were produced with a hosted NVIDIA Nemotron-family chat model that t
 hosted API or the Kaggle server, and the exact reproduction commands, are in the README
 ("Which model produced the answers, and how to configure one" and "Reproducing a submitted answer in the judging call").
 
-Comparison on a still-served model of the same family (BASE against the improvement arms): [runs/evaluated-not-adopted.md](runs/evaluated-not-adopted.md).
+Comparison on the model of the current run (BASE against the improvement arms): [runs/evaluated-not-adopted.md](runs/evaluated-not-adopted.md).

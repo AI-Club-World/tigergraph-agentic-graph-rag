@@ -84,9 +84,10 @@ Say so plainly: replay reproduces the recorded model outputs and token counts, i
 
 ## 3d. Model and configuration for the call
 
-The submitted answers came from a hosted NVIDIA Nemotron-family model (exact id in `submission/round-2/RUN-INFO.md`),
-which the provider no longer serves. For the call, point the primary LLM at a model that is available
-(NVIDIA hosted API or the Kaggle server) as described in the README section "Which model produced the answers, and how to
+The submitted answers came from a hosted NVIDIA Nemotron-family model; the exact id is recorded in the traces and in
+`metrics.json` (`llm_providers`), and the provider currently serves it. Exact reproduction needs that NVIDIA hosted model.
+The Kaggle server is an alternative backend that serves a different model: it is suitable for demos, not for reproducing the
+submitted answers. For the call, point the primary LLM at the NVIDIA hosted model (or, for a demo, the Kaggle server) as described in the README section "Which model produced the answers, and how to
 configure one", and say which one is in use. The live and replay commands are in the README section "Reproducing a
 submitted answer in the judging call".
 

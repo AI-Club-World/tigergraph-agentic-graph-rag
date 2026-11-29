@@ -183,7 +183,8 @@ To run on a model that is available now, set the primary LLM in `.env` (see `.en
   `LLM_API_KEY=<your NVIDIA key>`, `LLM_MODEL=<a model id from NVIDIA's catalogue that supports tool calling>`,
   `LLM_SUPPORTS_TOOL_CALLING=true`.
 - **Kaggle server:** `LLM_BASE_URL=<tunnel url>/v1`, `LLM_MODEL=<the served model name>` and the other settings in
-  `tools/kaggle/README.md`.
+  `tools/kaggle/README.md`. It serves a different model from the one that produced the submitted answers: use it for
+  demos, not for exact reproduction (that needs the NVIDIA hosted model recorded in `metrics.json` and the traces).
 - **Either, with a fallback:** `LLM_FALLBACKS=nvidia,gemini` and the matching `LLM_<NAME>_*` variables (see "LLM provider
   fallback"). A submission run should name the provider(s) that served it (`llm_providers` in `metrics.json`).
 

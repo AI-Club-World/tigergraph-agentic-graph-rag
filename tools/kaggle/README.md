@@ -64,7 +64,7 @@ add fallback profiles: `LLM_FALLBACKS=nvidia,gemini` plus `LLM_NVIDIA_*` / `LLM_
 `.env.example`, behaviour in the README section "LLM provider fallback"). The run then records the serving provider
 per step; name the provider(s) used in `RUN-INFO.md`.
 
-The submitted Round-2 answers did not come from this server (they came from a hosted NVIDIA Nemotron-family model).
+The submitted Round-2 answers did not come from this server: they came from a hosted NVIDIA Nemotron-family model (the exact id is recorded in the traces and `metrics.json`), which is a different model from the one served here. This server is for demos and development, not for exact reproduction of the submitted answers.
 To run the agent on the Kaggle server instead, use the settings above as the primary LLM, set `LLM_MODEL` to the served
 model name (`SERVE_MODEL`, default `r2-chat`) and confirm the startup line `/v1 tool-call self-test (the agent's path): PASS`.
 Answers will differ from the submitted ones, so name the provider and model in `RUN-INFO.md` for any run you submit.
