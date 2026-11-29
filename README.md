@@ -141,6 +141,15 @@ again only at the start of a question, never mid-question. Each LLM trace step r
 provider(s) served it** (`llm_providers` in `metrics.json` and `RUN-INFO.md`); answers produced by different models are
 not interchangeable evidence of repeatability.
 
+### Experimental options and what was evaluated
+
+`R2_COUNT_ROWS`, `R2_NO_NEW_EVIDENCE_STOP`, `R2_STATUS_VERIFY`, `R2_AUTHORITY_ORDER`, `R2_NGRAM_INDEX` and
+`R2_STEP_MAX_TOKENS` are experimental and off by default; the submitted behaviour does not depend on them.
+
+**Evaluated, not adopted.** A revised prompt (`r2-agent-v6`) and the feature options above were compared with the
+`r2-agent-v5` baseline on the public set and did not beat it, so v5 stays. The evaluation figures are recorded in the
+orchestrator's evaluation notes and will be added here when they are published.
+
 ### Graph types that are empty by design
 
 `out/r2/graph_counts.json` lists some types with count 0: `Source`, `Dataset`, `SUPERSEDES`,
@@ -157,7 +166,7 @@ They are kept so one schema serves both rounds.
 
 **Tools** (`ogr.r2.tools`). Ten read tools, each one installed GSQL query: `find_events`, `medals_by_nation`, `event_series`, `athlete_medals`, `repeat_winners`, `entity_facts`, `find_entities`, `source_records`, `text_search`, `read_document`. Two local helpers are recorded as non-TigerGraph steps: `rank_rows` (sorts an earlier result) and `finish`. Parameters and row shapes: [`docs/round-2/TECHNICAL-SPEC.md`](docs/round-2/TECHNICAL-SPEC.md) section 2.
 
-**How the agent decides** (`ogr.r2.agent`). A short general system prompt and the question go to the chat model with native tool calling at temperature 0 (`R2_TOOL_MODE=text` switches to prompt-based JSON tool calls for models without it). The model picks tools, sees the results, and calls `finish` with `status`, `answer` (text or JSON), `explanation` and `citations`. There is no hand-written router. After `R2_MAX_STEPS` tool calls (default 8) a final `finish` is forced. Tool-calling turns before the final answer are capped at `R2_STEP_MAX_TOKENS` output tokens (default 1500, `0` disables); the final `finish` keeps `LLM_MAX_TOKENS`. Counts of 0 (nations, competitors) mean "not recorded" and are reported as unknown, never ranked as zero. Fixed guards then apply: citations are limited to `doc_id`s the tools actually returned; `not_in_corpus` always has a `null` answer; an empty answer becomes `not_in_corpus`; an unknown status becomes `partial`; a JSON-looking answer string is parsed. A question whose run fails (after bounded retries on rate limits) is not written to the answers file: the run continues, `r2-run` exits 1 naming the failed questions, and rerunning the same command retries only those.
+**How the agent decides** (`ogr.r2.agent`). A short general system prompt and the question go to the chat model with native tool calling at temperature 0 (`R2_TOOL_MODE=text` switches to prompt-based JSON tool calls for models without it). The model picks tools, sees the results, and calls `finish` with `status`, `answer` (text or JSON), `explanation` and `citations`. There is no hand-written router. After `R2_MAX_STEPS` tool calls (default 8) a final `finish` is forced. The system prompt is `r2-agent-v5`. `R2_STEP_MAX_TOKENS` (experimental, default `0` = off) caps the output tokens of tool-calling turns before the final answer; the final `finish` keeps `LLM_MAX_TOKENS`. Counts of 0 (nations, competitors) mean "not recorded" and are reported as unknown, never ranked as zero. Fixed guards then apply: citations are limited to `doc_id`s the tools actually returned; `not_in_corpus` always has a `null` answer; an empty answer becomes `not_in_corpus`; an unknown status becomes `partial`; a JSON-looking answer string is parsed. A question whose run fails (after bounded retries on rate limits) is not written to the answers file: the run continues, `r2-run` exits 1 naming the failed questions, and rerunning the same command retries only those.
 
 **Statuses.** `answered`: fully supported. `partial`: some requested parts are not in the corpus (the answer says which). `not_in_corpus`: nothing in the corpus answers it.
 

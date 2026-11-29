@@ -20,6 +20,7 @@ from datetime import datetime
 from typing import Any, Protocol
 
 from ogr.common.names import normalize_answer
+from ogr.graph.client import NON_JSON_MESSAGE
 
 __all__ = [
     "QueryResult", "R2Graph", "TigerGraphR2", "QUERY_NAMES", "TEXT_TRIM", "MAX_ENTITY_ROWS",
@@ -258,6 +259,9 @@ class TigerGraphR2:
         drain = getattr(self.client, "drain_errors", None)
         if callable(drain):
             errors = [e for e in drain() if isinstance(e, str)]
+        for e in errors:
+            if NON_JSON_MESSAGE in e:  # a paused workspace is a tool error, never "zero rows"
+                raise RuntimeError(e)
         rows = [mapper(r) for r in raw if isinstance(r, dict)]
         if post:
             rows = post(rows)

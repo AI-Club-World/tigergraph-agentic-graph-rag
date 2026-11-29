@@ -50,6 +50,16 @@ def _read_with_retry(call, *args, **kwargs):
     raise AssertionError("unreachable")
 
 
+NON_JSON_MESSAGE = "TigerGraph returned non-JSON; is the workspace paused?"
+
+
+def _looks_non_json(error: Exception) -> bool:
+    """A JSON decode failure or an HTML body in the error: the server answered with a web page."""
+    text = str(error).lower()
+    return (isinstance(error, ValueError) and "json" in (type(error).__name__ + text).lower()) \
+        or "<html" in text or "<!doctype" in text or "expecting value" in text
+
+
 def graph_error_detail(errors: list[str]) -> str | None:
     return GRAPH_ERROR_PREFIX + "; ".join(errors) if errors else None
 
@@ -427,6 +437,8 @@ class TigerGraphClient:
 
         try:
             raw = _read_with_retry(self.conn.runInstalledQuery, query_name, params)
+            if isinstance(raw, str | bytes):  # an HTML page (e.g. a paused Savanna workspace), not a result
+                raise ValueError(NON_JSON_MESSAGE)
             if not raw:
                 return []
             # Unwrap the first result block if it contains a list key
@@ -436,6 +448,8 @@ class TigerGraphClient:
                         return [_missing_as_none(_flatten_vertex(item)) for item in v]
             return raw if isinstance(raw, list) else []
         except Exception as e:
+            if _looks_non_json(e):
+                e = ValueError(NON_JSON_MESSAGE)
             logger.error("Error running query '%s': %s", query_name, e)
             self._note_error(f"{query_name}: {e}")
             return []

@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = ["SYSTEM_PROMPT", "PROMPT_VERSION", "answer_question", "default_max_steps"]
 
-PROMPT_VERSION = "r2-agent-v6"
+PROMPT_VERSION = "r2-agent-v5"
 
 SYSTEM_PROMPT = "\n".join([
     "Answer the question using only what the tools return from the corpus. Plan briefly, call tools "
@@ -71,12 +71,10 @@ SYSTEM_PROMPT = "\n".join([
     "operational > secondary > unreliable), not recency; provisional displays and drafts are not final. "
     "Separate when something took effect or happened from when it was published; for 'as of' questions "
     "use what had taken effect by then. State the basis in the explanation: source, authority class, "
-    "effective date. A count of entries or registrations is not a count of starters or results "
-    "unless the source says so.",
+    "effective date. Registered is not competed.",
     "- partial also covers claims supported only by lower-authority or unverified records, or records "
     "that conflict with no official resolution (give each claim with source and authority).",
-    "- For lists and records prefer a JSON answer; otherwise short plain text. For each listed item "
-    "include the field names and labels the tool rows give (e.g. year, event, medal).",
+    "- For lists and records prefer a JSON answer; otherwise short plain text.",
     "- finish: status, answer, short explanation, citations = doc_ids that support each fact.",
 ])
 
@@ -129,12 +127,12 @@ def default_max_steps() -> int:
 
 
 def step_max_tokens() -> int:
-    """Output-token cap for the loop turns before the final answer (R2_STEP_MAX_TOKENS, default
-    1500; 0 disables). The forced finish turn keeps LLM_MAX_TOKENS."""
+    """EXPERIMENTAL output-token cap for the loop turns before the final answer (R2_STEP_MAX_TOKENS;
+    default 0 = off). The forced finish turn keeps LLM_MAX_TOKENS."""
     try:
-        return max(0, int(os.environ.get("R2_STEP_MAX_TOKENS") or 1500))
+        return max(0, int(os.environ.get("R2_STEP_MAX_TOKENS") or 0))
     except ValueError:
-        return 1500
+        return 0
 
 
 def _bind(model: Any, specs: list[dict[str, Any]], choice: str | None = None,
