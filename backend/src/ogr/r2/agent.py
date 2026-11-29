@@ -114,7 +114,12 @@ def _call(bound: Any, messages: list, trace: TraceRecorder, config: RunConfig, l
     response, tokens, source, latency_ms = invoke_and_count(
         bound, messages, max_retries=config.llm_max_retries, backoff_base_s=config.llm_backoff_base_s)
     note = None if source == "provider" else f"tokens {source}: provider reported none"
-    trace.llm(label, tokens.input, tokens.output, int(round(latency_ms)), note=note)
+    served = (getattr(response, "response_metadata", None) or {}).get("served_by") or {}
+    if served.get("failed_over_from"):
+        note = (note + "; " if note else "") + f"failed over from {served['failed_over_from']}"
+    trace.llm(label, tokens.input, tokens.output, int(round(latency_ms)), note=note,
+              provider=served.get("provider") or "primary",
+              model=served.get("model") or config.llm_model)
     return response
 
 
@@ -195,6 +200,9 @@ def answer_question(qid: str, question: str, graph: R2Graph, model: Any, config:
     started = time.perf_counter()
     trace = TraceRecorder(qid, querylog)
     ctx = ToolContext()
+    begin = getattr(type(model), "begin_question", None)
+    if begin is not None:  # provider fallback chain: re-probe the primary only between questions
+        model.begin_question()
     try:
         if os.environ.get("R2_TOOL_MODE", "native").strip().lower() == "text":
             from ogr.r2.text_tools import run_text_loop

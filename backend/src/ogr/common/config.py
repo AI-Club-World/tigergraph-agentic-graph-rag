@@ -137,6 +137,14 @@ class RunConfig(BaseModel):
     llm_requests_per_minute: float = Field(
         default_factory=lambda: float(_env("LLM_REQUESTS_PER_MINUTE", "0"))
     )
+    # Provider fallback chain (common/llm_fallback.py): names of fallback profiles, in order, each read
+    # from LLM_<NAME>_BASE_URL / _API_KEY / _MODEL (+ optional overrides). Empty = no fallback.
+    llm_fallbacks: list[str] = Field(
+        default_factory=lambda: [n.strip() for n in (_env("LLM_FALLBACKS", "") or "").split(",") if n.strip()]
+    )
+    llm_fallback_cooldown_s: float = Field(
+        default_factory=lambda: float(_env("LLM_FALLBACK_COOLDOWN_S", "300"))
+    )
     llm_backoff_base_s: float = Field(default_factory=lambda: float(_env("LLM_BACKOFF_BASE_S", "2")))
     llm_max_retries: int = Field(default_factory=lambda: int(_env("LLM_MAX_RETRIES", "5")))
 

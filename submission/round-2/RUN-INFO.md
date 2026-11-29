@@ -32,3 +32,6 @@
   0 (unset): no per-token price was configured for the run, so 0.0 means "cost not tracked", not "free". Token totals
   in `metrics.json` are the cost basis; setting the prices recomputes cost with
   `ogr.cli r2-metrics` (not done here, so the submitted file stays as produced).
+- Providers: the submitted run used one provider (the one named under "LLM model" above); its traces
+  predate the per-step `provider`/`model` fields, so `metrics.json` has no `llm_providers`. Runs made
+  with the fallback chain record them (see README, "LLM provider fallback").

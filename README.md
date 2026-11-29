@@ -124,6 +124,23 @@ python3 -m uvicorn ogr.api.main:app --app-dir backend/src --host 127.0.0.1 --por
 cd frontend && npm ci && npm run dev
 ```
 
+### LLM provider fallback
+
+The generic `LLM_*` variables are the primary provider (the Kaggle server of `tools/kaggle/README.md`, a hosted API, or
+anything OpenAI-compatible). `LLM_FALLBACKS=nvidia,gemini` adds ordered fallback profiles; profile `NAME` reads
+`LLM_<NAME>_BASE_URL`, `LLM_<NAME>_API_KEY`, `LLM_<NAME>_MODEL` and, optionally, `_PROVIDER`, `_MAX_TOKENS`,
+`_REQUESTS_PER_MINUTE`, `_THINKING`, `_SUPPORTS_TOOL_CALLING`; unset values inherit the primary. Names are arbitrary.
+`.env.example` carries placeholders for two profiles. Empty `LLM_FALLBACKS` (the default) means no fallback.
+
+A call fails over only when the provider is the problem: connection errors, timeouts, HTTP 5xx (including 502/524 from
+tunnels) and 429 once the normal retries are used up; other 4xx errors are not retried on another provider. Failover is
+sticky: the fallback keeps serving until `LLM_FALLBACK_COOLDOWN_S` (default 300) has passed, and the primary is probed
+again only at the start of a question, never mid-question. Each LLM trace step records `provider` (profile name, or
+`primary`) and `model`; a call that failed over says so in its `note`; and `metrics.json` gets `llm_providers`
+(models, LLM steps and questions per provider) whenever the traces name one. **A submission run should state which
+provider(s) served it** (`llm_providers` in `metrics.json` and `RUN-INFO.md`); answers produced by different models are
+not interchangeable evidence of repeatability.
+
 ### Graph types that are empty by design
 
 `out/r2/graph_counts.json` lists some types with count 0: `Source`, `Dataset`, `SUPERSEDES`,

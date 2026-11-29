@@ -56,3 +56,10 @@ LLM_MAX_TOKENS=4096
 ```
 
 `<public url>` is the tunnel address the notebook log prints; do not commit it.
+
+### As the primary LLM, with fallbacks
+
+These settings are the primary provider. To keep a run alive when the tunnel drops (HTTP 502/524, timeouts),
+add fallback profiles: `LLM_FALLBACKS=nvidia,gemini` plus `LLM_NVIDIA_*` / `LLM_GEMINI_*` (placeholders in
+`.env.example`, behaviour in the README section "LLM provider fallback"). The run then records the serving provider
+per step; name the provider(s) used in `RUN-INFO.md`.
