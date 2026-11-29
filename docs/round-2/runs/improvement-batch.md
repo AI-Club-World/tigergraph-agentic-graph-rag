@@ -1,4 +1,4 @@
-# Improvement batch (public set, TigerGraph) — gate not met, changes reverted
+# Improvement batch (public set, TigerGraph) — kept at prompt v5
 
 Baseline: the submitted public run (`submission/round-2/answers_public.jsonl`, 88.8 % self-scored,
 mean 13,153 tokens/question). Gate: accuracy >= 88.8 and mean tokens < 13.2k. Each variant was run
@@ -46,13 +46,13 @@ Per failure kind:
 
 ## Decision
 
-No variant met both gate conditions (tokens stayed 10-16 % above the baseline limit in all three
-runs), and the rule allowed two further iterations only. The four code commits were reverted on
-`round-2` (history kept; the changes can be re-applied by reverting the reverts):
-`7b5ef97` (1, 2), `32f0561` (3, 4, 5), `06f670b` (caps, narrow-query rule), `1ffb80f` (condensed
-prompt). The installed queries were reinstalled from the reverted files and tool parity was checked
-again: 26 of 26 identical. `submission/round-2/` is untouched.
+No variant met the token condition of the gate (mean tokens stayed 10-16 % above 13.2k in all three
+runs); the accuracy condition was met in all three (90.0-92.6 against 88.8). The four code commits
+were first reverted on `round-2`, then re-applied by reverting the reverts, on the owner's decision:
+the accuracy gain outweighs the extra tokens (accuracy weighs 40, efficiency 10 in the scoring). The
+batch is kept at its latest version, prompt v5 (the code equals `1ffb80f`: `7b5ef97`, `32f0561`,
+`06f670b`, `1ffb80f`), and the final submission run uses it. `submission/round-2/` is untouched
+until that run replaces it.
 
-Observation for the reviewer: accuracy was at or above the baseline in all three runs (90.0-92.6),
-and the empty-search defect is fixed; only the token condition fails. A decision to keep items 1, 2
-and 5 and drop the prompt and cap changes would need its own gate run.
+Accuracy was at or above the baseline in all three runs and the empty-search defect is fixed; the
+cost is about 10-16 % more tokens per question.

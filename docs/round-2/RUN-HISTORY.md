@@ -29,3 +29,7 @@ embedding types: the earlier claim-resolution layer is not used in Round 2.
 rules, empty-result stop rule, tool-set switch): three full public runs on TigerGraph scored 92.6, 90.0
 and 90.8 (baseline 88.8) but mean tokens stayed 14.5k-15.2k against the 13.2k limit, so the gate was not
 met and the code was reverted (see `runs/improvement-batch.md`). Queries reinstalled, parity 26/26.
+
+2026-11-29 — Improvement batch kept at prompt v5 (owner decision: accuracy 90.0-92.6 against 88.8
+outweighs about 10-16 % more tokens). The reverts of 2026-11-28 were reverted; the agent, tools and GSQL
+equal `1ffb80f` again. The final submission run uses this version.
