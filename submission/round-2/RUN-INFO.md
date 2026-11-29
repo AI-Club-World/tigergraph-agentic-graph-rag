@@ -2,6 +2,8 @@
 
 ## Current candidate run (code `39a5c6c`, branch r2-improve)
 
+- Provenance note: the files in this folder were produced with code `39a5c6c`, not with the later `r2-improve-3` code (which adds the canonical tool-result order, the citation-support filter, the LLM record/replay cache, the provider fallback chain, source resolution behind a flag, and configuration fixes). They will be regenerated from the final code; until then the code that produced them is `39a5c6c`. Evidence for the model change and the comparison on a still-served model: [`docs/round-2/runs/evaluated-not-adopted.md`](../../docs/round-2/runs/evaluated-not-adopted.md).
+
 - Date (UTC): 2026-11-29, public run 17:21 to 17:32, hidden run 17:32 to 17:46.
 - Code commit: 39a5c6c (branch r2-improve): prompt `r2-agent-v5`, every `R2_*` feature flag off, step token cap off, fixes of the improvement round on (unknown counts are `None`, zeros are kept, errors do not count towards the empty-result streak, citation back-fill, non-JSON TigerGraph reply is a tool error).
 - LLM: a nemotron-family model served through the NVIDIA hosted API (native tool calls, temperature 0). One provider only, `LLM_FALLBACKS` empty. The previous submission's model has been retired and could no longer be reproduced; this run uses a model that is currently available. No model id is recorded in the repository.
@@ -65,5 +67,5 @@ The figures below describe the earlier submitted run (code `a9b91f2`, prompt `r2
   predate the per-step `provider`/`model` fields, so `metrics.json` has no `llm_providers`. Runs made
   with the fallback chain record them (see README, "LLM provider fallback").
 - Model family and availability: a hosted NVIDIA Nemotron-family chat model via NVIDIA's OpenAI-compatible API. The
-  provider no longer serves the model of this run (Observed by the evaluation runner on 29 Nov 2026: a chat completion with the configured model id returned HTTP 410 Gone, and the id is absent from the provider's `/models` listing (the same key and base URL worked for other listed models).) (see the README, "Which model produced the answers, and how to
+  provider no longer serves the model of this run (see [`evaluated-not-adopted.md`](../../docs/round-2/runs/evaluated-not-adopted.md); observed by the evaluation runner on 29 Nov 2026: a chat completion with the configured model id returned HTTP 410 Gone, and the id is absent from the provider's `/models` listing (the same key and base URL worked for other listed models).) (see the README, "Which model produced the answers, and how to
   configure one"); the files in this folder are those of the original run and are not regenerated.

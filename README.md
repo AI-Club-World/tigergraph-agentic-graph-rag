@@ -170,7 +170,7 @@ The submitted answers were produced by a hosted chat model of the **NVIDIA Nemot
 OpenAI-compatible API (`https://integrate.api.nvidia.com/v1`), with native tool calling, temperature 0 and the
 default `R2_MAX_STEPS`; the exact model id and run details are in `submission/round-2/RUN-INFO.md`. The provider
 no longer serves that model (Observed by the evaluation runner on 29 Nov 2026: a chat completion with the configured model id returned HTTP 410 Gone, and the id is absent from the provider's `/models` listing (the same key and base URL worked for other listed models).), so a run today needs a model that is still available, and its answers can differ from
-the submitted ones. The submitted files remain exactly those of the original run.
+the submitted ones. See [`docs/round-2/runs/evaluated-not-adopted.md`](docs/round-2/runs/evaluated-not-adopted.md) for the comparison run on a still-served model of the same family. The submitted files remain exactly those of the original run.
 
 To run on a model that is available now, set the primary LLM in `.env` (see `.env.example`):
 
