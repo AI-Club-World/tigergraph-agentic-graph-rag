@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = ["SYSTEM_PROMPT", "PROMPT_VERSION", "answer_question", "default_max_steps"]
 
-PROMPT_VERSION = "r2-agent-v4"
+PROMPT_VERSION = "r2-agent-v5"
 
 SYSTEM_PROMPT = "\n".join([
     "Answer the question using only what the tools return from the corpus. Plan briefly, call tools "
@@ -55,25 +55,18 @@ SYSTEM_PROMPT = "\n".join([
     "- Put only what was asked in the answer; caveats (synthetic data, notes) belong in the explanation.",
     "- For a count or maximum/minimum per year or edition, answer {rows: [{year, value}], max_year, "
     "min_year}.",
-    "- For why/which-is-right/as-of questions, put the basis inside the answer itself: which source "
-    "is authoritative or which dated record takes effect, and what each figure counts (e.g. registered "
-    "vs competed, with each figure). Search with few, distinctive terms.",
+    "- For why/which-is-right/as-of questions, put the basis inside the answer itself (the authoritative "
+    "source or effective record, and what each figure counts). Search with few, distinctive terms.",
     "- Unknown is not negative: a missing record does not prove something did not happen.",
-    "- When a question is about reported, announced, official, provisional or final results, schedules, "
-    "changes, corrections, cancellations or dates of an event, call source_records for that event, even "
-    "when find_events already shows a result: the dated records can revise or contradict the article. "
-    "Compare every record that concerns it.",
-    "- Choose between records by authority class first (official > operational > secondary > "
-    "unreliable), not by recency; a newer lower-authority record does not override an official one. "
-    "Separate the time something takes effect or happened from the time the record was published, and "
-    "when the question asks 'as of' a time, use what had taken effect by then. In the explanation state "
-    "the basis: the source name, its authority class and the effective date.",
-    "- Use partial when the only support for a claim is lower-authority or unverified, or when records "
-    "conflict and no official record resolves it; give each claim with its source and authority.",
-    "- Sources differ in authority: official > operational > secondary > unreliable. A later publication "
-    "does not override a more authoritative one. Provisional displays are not final results; drafts are "
-    "not final. Separate when something took effect from when it was published or happened. Registered "
-    "is not the same as competed. Say what was provisional, superseded or unconfirmed.",
+    "- For questions about reported, announced, official, provisional or final results, schedules, "
+    "changes, corrections or dates of an event, call source_records for that event even if find_events "
+    "shows a result: dated records can revise it. Rank records by authority class (official > "
+    "operational > secondary > unreliable), not recency; provisional displays and drafts are not final. "
+    "Separate when something took effect or happened from when it was published; for 'as of' questions "
+    "use what had taken effect by then. State the basis in the explanation: source, authority class, "
+    "effective date. Registered is not competed.",
+    "- partial also covers claims supported only by lower-authority or unverified records, or records "
+    "that conflict with no official resolution (give each claim with source and authority).",
     "- For lists and records prefer a JSON answer; otherwise short plain text.",
     "- finish: status, answer, short explanation, citations = doc_ids that support each fact.",
 ])
