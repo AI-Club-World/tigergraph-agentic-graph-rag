@@ -82,7 +82,27 @@ def default_max_steps() -> int:
         return 8
 
 
+def _mask_old(messages: list, keep: int, ctx: ToolContext) -> None:
+    """Observation masking: tool results older than the newest `keep` are replaced by their stub.
+    Applied after the model has seen them once; the full rows stay in ctx.results for rank_rows."""
+    tool_idx = [i for i, m in enumerate(messages) if isinstance(m, ToolMessage)]
+    for i in tool_idx[: max(0, len(tool_idx) - keep)]:
+        m = messages[i]
+        try:
+            rid = json.loads(m.content.split("\n", 1)[0])["result_id"]
+        except Exception:
+            continue
+        stub = ctx.stubs.get(rid)
+        if stub and len(stub) < len(m.content):
+            messages[i] = ToolMessage(content=stub, tool_call_id=m.tool_call_id)
+
+
 def _bind(model: Any, specs: list[dict[str, Any]], choice: str | None = None) -> Any:
+    if os.environ.get("R2_THINKING", "").strip().lower() in ("off", "0", "false"):
+        try:  # provider switch that turns the model's reasoning off (reasoning tokens count as output)
+            model = model.bind(extra_body={"chat_template_kwargs": {"enable_thinking": False}})
+        except Exception:
+            logger.debug("could not bind the thinking switch")
     if choice:
         try:
             return model.bind_tools(specs, tool_choice=choice)
@@ -197,6 +217,9 @@ def answer_question(qid: str, question: str, graph: R2Graph, model: Any, config:
                     used += 1
                     out = run_tool(graph, call.get("name", ""), call.get("args"), trace, ctx)
                 messages.append(ToolMessage(content=out, tool_call_id=call.get("id") or call.get("name", "")))
+            keep = int(os.environ.get("R2_MASK_K") or 0)
+            if keep > 0:
+                _mask_old(messages, max(keep, len(calls)), ctx)
         if finish is None:
             forced = _bind(model, [{"type": "function", "function": FINISH_SPEC}], "finish")
             response = _call(forced, [*messages, HumanMessage(content=FORCE_MESSAGE)], trace, config,

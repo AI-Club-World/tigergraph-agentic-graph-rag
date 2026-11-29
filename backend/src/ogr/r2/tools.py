@@ -22,7 +22,7 @@ from ogr.r2.trace import TraceRecorder
 
 __all__ = ["TOOL_SPECS", "FINISH_SPEC", "TOOL_NAMES", "ToolContext", "run_tool", "compact_result",
            "MAX_ROWS", "TEXT_CAP", "MAX_CHARS", "active_specs", "active_tool_names", "stop_after_zero",
-           "force_after_zero", "RETRIEVAL_TOOLS"]
+           "force_after_zero", "RETRIEVAL_TOOLS", "flag"]
 
 MAX_ROWS = 40       # rows of one result the model sees (rank_rows sees all)
 TEXT_CAP = 2000     # characters of one text field the model sees
@@ -156,6 +156,11 @@ def force_after_zero() -> int:
     return max(stop_after_zero() + 1, _env_int("R2_FORCE_AFTER_ZERO", 5))
 
 
+def flag(name: str) -> bool:
+    """Optional token-saving mechanisms (default off): R2_COMPACT, R2_DEDUP."""
+    return (os.environ.get(name) or "").strip().lower() in ("1", "true", "yes", "on")
+
+
 @dataclass
 class ToolContext:
     """What one question's tool calls leave behind: earlier results (for rank_rows) and the doc_ids
@@ -164,6 +169,9 @@ class ToolContext:
     results: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     seen_doc_ids: list[str] = field(default_factory=list)
     zero_streak: int = 0  # consecutive retrieval calls that returned no rows
+    calls: dict[str, tuple[int, str]] = field(default_factory=dict)  # call key -> (step, result_id)
+    step: int = 0
+    stubs: dict[str, str] = field(default_factory=dict)  # result_id -> compact stub (observation masking)
 
     def next_id(self) -> str:
         return f"r{len(self.results) + 1}"
@@ -210,6 +218,33 @@ def _dump(obj: Any) -> str:
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":"), default=str)
 
 
+def _cell(v: Any) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, str):
+        return v.replace("|", "/").replace("\n", " ")
+    return _dump(v)
+
+
+def _table(shown: list[dict[str, Any]]) -> str:
+    """Header once, then one line per row: `col|col` / `v|v`. Nested values stay compact JSON."""
+    cols: list[str] = []
+    for r in shown:
+        for k in r:
+            if k not in cols:
+                cols.append(k)
+    lines = ["|".join(cols)]
+    lines += ["|".join(_cell(r.get(c)) for c in cols) for r in shown]
+    return "\n".join(lines)
+
+
+def _render(head: dict[str, Any], shown: list[dict[str, Any]]) -> str:
+    if flag("R2_COMPACT") and shown and all(isinstance(r, dict) for r in shown):
+        note = "rows, | separated, header first (empty = no value):"
+        return _dump(head) + "\n" + note + "\n" + _table(shown)
+    return _dump({**head, "rows": shown})
+
+
 def compact_result(rows: list[dict[str, Any]], result_id: str, extra: dict[str, Any] | None = None,
                    max_rows: int = MAX_ROWS, text_cap: int = TEXT_CAP) -> tuple[str, list[dict[str, Any]]]:
     """(JSON text for the model, the rows it contains). Truncation is stated in the text."""
@@ -228,10 +263,29 @@ def compact_result(rows: list[dict[str, Any]], result_id: str, extra: dict[str, 
             notes.append(f"long text fields cut at {text_cap} characters; use read_document for the rest")
         if notes:
             head["truncated"] = "; ".join(notes)
-        text = _dump({**head, "rows": shown})
+        text = _render(head, shown)
         if len(text) <= MAX_CHARS or len(shown) <= 1:
             return text, shown
         shown = shown[: max(1, int(len(shown) * 0.7))]
+
+
+_STUB_KEYS = ("event_name", "athlete", "name", "noc", "year", "years", "medal", "nations", "competitors",
+              "source", "source_name", "authority", "entity", "value")
+
+
+def _stub(name: str, params: dict[str, Any], rid: str, rows: list[dict[str, Any]]) -> str:
+    """What stays in the history once a result is masked: call, size, doc_ids and a few key values."""
+    ids: list[str] = []
+    ctx = ToolContext()
+    ctx.note_docs(rows[:20])
+    ids = ctx.seen_doc_ids[:10]
+    keys: list[str] = []
+    for r in rows[:6]:
+        if isinstance(r, dict):
+            vals = [str(r[k]) for k in _STUB_KEYS if isinstance(r.get(k), str | int | float)]
+            keys.append(",".join(vals)[:90])
+    return (f"[earlier result {rid} of {name}{_dump(params)}: {len(rows)} rows; doc_ids {ids}; first "
+            f"rows: {keys}. Full rows dropped to save tokens: use rank_rows on {rid}, or repeat the call.]")
 
 
 # --- executor ------------------------------------------------------------------
@@ -310,9 +364,17 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
     if problem:
         return _dump({"error": problem})
     if name == "rank_rows":
+        ctx.step += 1
         return _rank(ctx, params, trace)
     if name == "read_document":
         params["max_chars"] = min(int(params.get("max_chars") or READ_CHARS), 6000)
+    ctx.step += 1
+    same = {k: v for k, v in params.items() if not (name == "read_document" and k == "max_chars")}
+    key = name + _dump(same)
+    if flag("R2_DEDUP") and key in ctx.calls:
+        at, rid0 = ctx.calls[key]
+        return _dump({"result_id": rid0, "repeat": f"identical call already returned at step {at} as "
+                      f"{rid0}; use that result (rank_rows works on it) or change the query"})
 
     started_at = datetime.now(UTC)
     t0 = time.perf_counter()
@@ -328,6 +390,8 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
             started_at, error)
     rid = ctx.next_id()
     ctx.results[rid] = result.rows
+    ctx.calls.setdefault(key, (ctx.step, rid))
+    ctx.stubs[rid] = _stub(name, params, rid, result.rows)
     extra: dict[str, Any] = {}
     if name == "event_series" and result.rows:
         extra["extremes"] = {"nations": series_extremes(result.rows, "nations"),

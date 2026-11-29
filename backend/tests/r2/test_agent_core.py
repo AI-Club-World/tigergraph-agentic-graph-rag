@@ -280,3 +280,33 @@ def test_read_document_defaults_to_a_short_read_and_caps_a_long_request(mini):
     run_tool(Spy(), "read_document", {"doc_id": "d", "max_chars": 50000}, trace)
     run_tool(Spy(), "read_document", {"doc_id": "d", "max_chars": 2000}, trace)
     assert seen == [4000, 6000, 2000]
+
+
+def test_token_flags_default_off_and_compact_table(monkeypatch):
+    from ogr.r2.tools import compact_result
+
+    rows = [{"athlete": "A", "year": 2000, "gold": [{"name": "x", "noc": "FRA"}]}, {"athlete": "B", "year": 2004}]
+    rows += [{"athlete": f"C{i}", "year": 2008} for i in range(8)]
+    plain, _ = compact_result(rows, "r1")
+    assert plain.startswith("{") and '"rows":[' in plain
+    monkeypatch.setenv("R2_COMPACT", "1")
+    table, shown = compact_result(rows, "r1")
+    head, body = table.split("\n", 1)
+    assert '"result_id":"r1"' in head and "athlete|year|gold" in body and "B|2004|" in body
+    assert len(table) < len(plain) and shown == rows
+
+
+def test_dedup_and_masking(mini, monkeypatch):
+    import json as _json
+
+    from langchain_core.messages import ToolMessage
+
+    from ogr.r2.agent import _mask_old
+    monkeypatch.setenv("R2_DEDUP", "1")
+    trace, ctx = TraceRecorder("q"), ToolContext()
+    first = run_tool(mini, "medals_by_nation", {"year": 2024}, trace, ctx)
+    again = _json.loads(run_tool(mini, "medals_by_nation", {"year": 2024}, trace, ctx))
+    assert "identical call already returned at step 1" in again["repeat"] and len(trace.to_list()) == 1
+    msgs = [ToolMessage(content=first + " " * 800, tool_call_id="a"), ToolMessage(content="{}", tool_call_id="b")]
+    _mask_old(msgs, 1, ctx)
+    assert msgs[0].content.startswith("[earlier result r1 of medals_by_nation") and msgs[1].content == "{}"
