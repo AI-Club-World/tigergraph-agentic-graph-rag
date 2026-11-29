@@ -39,7 +39,7 @@ export PYTHONPATH="$ROOT/backend/src${PYTHONPATH:+:$PYTHONPATH}"
 # submission run start clean: FRESH=1 removes the answers file first.
 if [ -f "$ANSWERS" ]; then
   if [ "${FRESH:-0}" = 1 ]; then
-    rm -f "$ANSWERS"
+    rm -f "$ANSWERS" "$ANSWERS.runtime"
   else
     echo "run.sh: resuming $ANSWERS ($(wc -l < "$ANSWERS") answers already present; FRESH=1 to start over)" >&2
   fi
@@ -47,6 +47,16 @@ fi
 START=$(date +%s.%N)
 python3 -m ogr.cli r2-run --questions "$QUESTIONS" --out "$ANSWERS"
 ELAPSED=$(python3 -c "import sys; print(round(float(sys.argv[1]) - float(sys.argv[2]), 1))" "$(date +%s.%N)" "$START")
+# total_run_time_s must cover the whole set: a resume adds its seconds to the earlier ones kept in
+# "<answers>.runtime" (FRESH=1 starts over). RUN_TIME_S=<seconds> overrides the figure explicitly.
+if [ -n "${RUN_TIME_S:-}" ]; then
+  ELAPSED="$RUN_TIME_S"
+else
+  PREV=0
+  if [ -f "$ANSWERS.runtime" ]; then PREV=$(cat "$ANSWERS.runtime"); fi
+  ELAPSED=$(python3 -c "import sys; print(round(float(sys.argv[1]) + float(sys.argv[2]), 1))" "$PREV" "$ELAPSED")
+  echo "$ELAPSED" > "$ANSWERS.runtime"
+fi
 
 if [ "$HAS_GOLD" = 1 ]; then
   python3 -m ogr.cli r2-score --questions "$QUESTIONS" --answers "$ANSWERS" --out "$ROOT/out/r2/score_$SET.json"

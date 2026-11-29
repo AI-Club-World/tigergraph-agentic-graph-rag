@@ -214,6 +214,12 @@ def _int(value: Any) -> int:
         return 0
 
 
+def _known(value: Any) -> int | None:
+    """A count that is real data: 0 and missing both mean "not recorded" (an event with no
+    nations or competitors does not exist), so the tools report None, never a zero to rank."""
+    return _int(value) or None
+
+
 def _year(value: Any) -> int:
     """A Games year; 0 when the event has no AT_GAMES edge (MinAccum<INT> then
     still holds its initial INT_MAX)."""
@@ -268,8 +274,8 @@ class TigerGraphR2:
                 "title": r.get("title") or "", "event_name": r.get("event_name") or "",
                 "sport": r.get("sport") or "", "games": r.get("games") or "", "year": _year(r.get("year")),
                 "season": r.get("season") or "", "date_text": r.get("date_text") or "",
-                "venue": r.get("venue") or "", "competitors": _int(r.get("competitors")),
-                "nations": _int(r.get("nations")), **_medal_lists(r.get("medallists")),
+                "venue": r.get("venue") or "", "competitors": _known(r.get("competitors")),
+                "nations": _known(r.get("nations")), **_medal_lists(r.get("medallists")),
                 "synthetic": bool(r.get("synthetic")),
             }
 
@@ -298,8 +304,8 @@ class TigerGraphR2:
                 "year": _year(r.get("year")), "season": r.get("season") or "",
                 "event_id": r.get("event_id") or "",
                 "title": r.get("title") or "", "doc_id": r.get("doc_id") or "",
-                "event_name": r.get("event_name") or "", "nations": _int(r.get("nations")),
-                "competitors": _int(r.get("competitors")), "rank": _int(r.get("rank")),
+                "event_name": r.get("event_name") or "", "nations": _known(r.get("nations")),
+                "competitors": _known(r.get("competitors")), "rank": _int(r.get("rank")),
                 "gold": _medal_lists(r.get("medallists"))["gold"],
             }
 

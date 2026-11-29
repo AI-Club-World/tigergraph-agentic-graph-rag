@@ -97,8 +97,8 @@ class LocalR2Graph:
                 rows.append({
                     "event_id": e.event_id, "doc_id": e.doc_id, "title": e.title, "event_name": e.event_name,
                     "sport": e.sport, "games": e.games_id, "year": e.year, "season": e.season,
-                    "date_text": e.date_text, "venue": e.venue, "competitors": e.competitors,
-                    "nations": e.nations, **medallist_rows(sorted(
+                    "date_text": e.date_text, "venue": e.venue, "competitors": e.competitors or None,
+                    "nations": e.nations or None, **medallist_rows(sorted(
                         e.medallists, key=lambda m: (m.medal, m.place, m.name))),
                     "synthetic": e.synthetic,
                 })
@@ -146,8 +146,8 @@ class LocalR2Graph:
                     by_edition[key] = e
             return [{
                 "year": e.year, "season": e.season, "event_id": e.event_id, "title": e.title,
-                "doc_id": e.doc_id, "event_name": e.event_name, "nations": e.nations,
-                "competitors": e.competitors, "gold": medallist_rows(sorted(
+                "doc_id": e.doc_id, "event_name": e.event_name, "nations": e.nations or None,
+                "competitors": e.competitors or None, "gold": medallist_rows(sorted(
                     e.medallists, key=lambda m: (m.medal, m.place, m.name)))["gold"],
             } for _, e in sorted(by_edition.items())]
 

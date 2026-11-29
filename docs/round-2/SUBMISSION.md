@@ -51,7 +51,7 @@ Ticked items are done and were verified against the files in `submission/round-2
 - [x] No question-specific rules in `backend/src/ogr/r2/` (no regex on question wording, no qids, no built-in answers).
 - [x] README matches the code; links and commands checked.
 - [x] Ablation (graph tools against text search only, public set): [`runs/ablation.md`](runs/ablation.md). Optional extra, not a submission file.
-- [ ] Tag `round2-submission` on the committed code, pushed.
+- [x] Tag `round2-submission` on the committed code, pushed (commit d9c1b99).
 - [ ] Package assembled and sent: repo link, the two answer files, `metrics.json`, the query log and the graph counts.
 
 ## 3. Live judging

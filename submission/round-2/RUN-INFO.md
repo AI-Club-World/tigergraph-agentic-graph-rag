@@ -18,3 +18,17 @@
 - Cost: cost_usd_total is 0.0 because no LLM prices were configured (R2_LLM_INPUT_USD_PER_M and R2_LLM_OUTPUT_USD_PER_M not set).
 - Rate limits: the provider returned HTTP 429 during both runs; the runs retried within the agent and the public run completed without a resume. The latency percentiles include the retry waits.
 - Files: answers_public.jsonl, answers_hidden.jsonl, metrics.json, tg_query_log.jsonl (both runs), graph_counts.json, score_public.json (public score file).
+
+## Notes added after the run (no answer, metric or log file was changed)
+
+- Query log vs traces: `tg_query_log.jsonl` has 5 more lines than the answer traces list. They are the
+  TigerGraph calls of the failed first attempts of r2-012 (2 lines) and r2-016 (3 lines) in the hidden
+  run (run id `r2-20261129T023235Z`); those attempts hit LLM rate limits, were never written to
+  `answers_hidden.jsonl`, and the questions were answered by the resume (run id `r2-20261129T030715Z`).
+- Hidden run time: `total_run_time_s` 2111 s is end to end (2067 s first pass plus 31 s resume).
+  Newer `run.sh` versions accumulate the time across a resume in `<answers>.runtime` (or take
+  `RUN_TIME_S=<seconds>`), so the figure can be re-derived by re-running.
+- Cost: `cost_usd_total` is 0.0 because `R2_LLM_INPUT_USD_PER_M` and `R2_LLM_OUTPUT_USD_PER_M` were
+  0 (unset): no per-token price was configured for the run, so 0.0 means "cost not tracked", not "free". Token totals
+  in `metrics.json` are the cost basis; setting the prices recomputes cost with
+  `ogr.cli r2-metrics` (not done here, so the submitted file stays as produced).
