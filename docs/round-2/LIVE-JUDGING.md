@@ -65,6 +65,15 @@ python3 scripts/repro_check.py --qids <qid>              # full agent re-run for
 Check the submission files at any time:
 `python3 scripts/validate_submission.py` (see `--help` for paths).
 
+## 3b. Show your evidence
+
+After an answer, `python3 scripts/evidence_chain.py --answers <answers.jsonl> --qid <QID> --query-log out/r2/tg_query_log.jsonl --corpus docs/round-2/data/corpus.jsonl`
+prints, offline, the chain from question to answer as Markdown: each tool call (tool, parameters, rows,
+TigerGraph query name and timestamp, latency, serving provider), each cited document with its title and, for
+dated source records, authority, publication time and any "effective" statement, then status and answer.
+`--questions` (a public questions file only) adds the question text; `--out chain.md` writes a file. A hidden
+questions file is refused.
+
 ## 4. Notes
 
 - `--backend local` (in-process copy of the corpus) is development only: its steps carry

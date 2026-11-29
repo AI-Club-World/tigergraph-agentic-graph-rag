@@ -141,6 +141,8 @@ again only at the start of a question, never mid-question. Each LLM trace step r
 provider(s) served it** (`llm_providers` in `metrics.json` and `RUN-INFO.md`); answers produced by different models are
 not interchangeable evidence of repeatability.
 
+**Evidence chain.** `python3 scripts/evidence_chain.py --answers answers_public.jsonl --qid <QID>` renders, offline, the path from question to answer: every tool call (parameters, rows, TigerGraph query and timestamp from `out/r2/tg_query_log.jsonl`, latency), the cited documents (title, and authority/publication time for source records with `--corpus`) and the final status and answer. Tool results are shown to the model in a canonical order, and a cited document must share a number or a distinctive word with the answer (`citations_filtered` in the trace says when one was dropped).
+
 ### Experimental options and what was evaluated
 
 `R2_COUNT_ROWS`, `R2_NO_NEW_EVIDENCE_STOP`, `R2_STATUS_VERIFY`, `R2_AUTHORITY_ORDER`, `R2_NGRAM_INDEX` and

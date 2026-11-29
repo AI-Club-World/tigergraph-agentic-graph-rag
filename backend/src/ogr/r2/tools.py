@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from ogr.r2.features import COUNT_ROWS_SPEC, authority_order, count_rows, flag
-from ogr.r2.graph_backend import QueryResult, R2Graph, series_extremes
+from ogr.r2.graph_backend import QueryResult, R2Graph, instant_key, series_extremes
 from ogr.r2.local_graph import LocalR2Graph
 from ogr.r2.trace import TraceRecorder
 
@@ -178,6 +178,7 @@ class ToolContext:
     seen_doc_ids: list[str] = field(default_factory=list)
     zero_streak: int = 0  # consecutive retrieval calls that returned no rows
     last_docs: list[str] = field(default_factory=list)  # doc_ids of the last successful result shown
+    doc_text: dict[str, str] = field(default_factory=dict)  # doc_id -> text of the rows shown for it
 
     def backfill_citations(self, cap: int = 5) -> list[str]:
         """Deterministic fallback when the model cites nothing valid: the doc_ids (first `cap`, in
@@ -187,9 +188,28 @@ class ToolContext:
     def note_shown(self, shown: list[dict[str, Any]]) -> None:
         """Record the shown rows of one successful result: all seen doc_ids, and the last result's."""
         self.note_docs(shown)
+        self._note_text(shown)
         ids = self._doc_ids(shown)
         if ids:
             self.last_docs = ids
+
+    def _note_text(self, value: Any) -> None:
+        """Keep, per doc_id, the text of the shown rows that carry it (for the citation-support check)."""
+        if isinstance(value, list):
+            for item in value:
+                self._note_text(item)
+        elif isinstance(value, dict):
+            ids = ([value["doc_id"]] if isinstance(value.get("doc_id"), str) else []) + \
+                [d for d in (value.get("doc_ids") or []) if isinstance(d, str)]
+            if ids:
+                text = json.dumps({k: v for k, v in value.items() if k not in ("doc_id", "doc_ids")},
+                                  ensure_ascii=False, default=str)
+                for d in ids:
+                    if d:
+                        self.doc_text[d] = (self.doc_text.get(d, "") + " " + text)[:40000]
+            else:
+                for item in value.values():
+                    self._note_text(item)
 
     @staticmethod
     def _doc_ids(value: Any) -> list[str]:
@@ -273,6 +293,57 @@ def compact_result(rows: list[dict[str, Any]], result_id: str, extra: dict[str, 
             return text, shown
         shown = shown[: max(1, int(len(shown) * 0.7))]
 
+
+
+# --- canonical row order --------------------------------------------------------
+# The installed queries return rows in a varying order between identical executions, and the model's
+# prompt (hence its answer) should not depend on that. Every tool below has an INTENDED order (its key
+# here, the same one the R2Graph implementation sorts by); the canonical order is that key with the
+# canonical JSON of the row as the final tie-break, so equal-key rows no longer depend on arrival
+# order. Not canonicalised: rank_rows (its order IS the result; it never goes through this path).
+_ORDER_KEYS: dict[str, Any] = {
+    "find_events": lambda r: (r.get("year", 0), str(r.get("sport", "")).lower(), str(r.get("title", ""))),
+    "medals_by_nation": lambda r: (-r.get("count", 0), str(r.get("noc", ""))),
+    "event_series": lambda r: (r.get("year", 0),),
+    "athlete_medals": lambda r: (r.get("year", 0), str(r.get("event", "")), str(r.get("medal", ""))),
+    "repeat_winners": lambda r: (str(r.get("athlete", "")), str(r.get("sport", "")),
+                                 str(r.get("event_name", "")), str(r.get("medal", ""))),
+    "entity_facts": lambda r: (str(r.get("name", "")), str(r.get("doc_id", ""))),
+    "find_entities": lambda r: (str(r.get("name", "")), str(r.get("doc_id", ""))),
+    "source_records": lambda r: (instant_key(str(r.get("published_at", ""))), str(r.get("doc_id", ""))),
+    "text_search": lambda r: (-r.get("terms_matched", 0), -r.get("words_matched", 0),
+                              str(r.get("doc_id", "")), r.get("seq", 0)),
+    "read_document": lambda r: (r.get("seq", 0),),
+}
+# Set-like list fields (order carries no meaning); parallel lists such as repeat_winners' years/doc_ids
+# are deliberately not here.
+_SET_LIKE_FIELDS = ("events",)
+
+
+def _canon(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, default=str)
+
+
+def _normalise_sets(row: Any) -> Any:
+    if not isinstance(row, dict):
+        return row
+    out = dict(row)
+    for key in _SET_LIKE_FIELDS:
+        if isinstance(out.get(key), list):
+            out[key] = sorted(out[key], key=_canon)
+    return out
+
+
+def canonical_rows(tool: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows of one tool result in canonical order (see above); unknown tools are returned as is."""
+    key = _ORDER_KEYS.get(tool)
+    if key is None:
+        return rows
+    normal = [_normalise_sets(r) for r in rows]
+    try:
+        return sorted(normal, key=lambda r: (key(r), _canon(r)))
+    except TypeError:  # a malformed row (mixed types) must never break the run: keep the arrival order
+        return normal
 
 # --- executor ------------------------------------------------------------------
 
@@ -385,7 +456,7 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
     _record(graph, trace, name, result.query, result.params, result.row_count, int(round(result.ms)),
             started_at, error)
     rid = ctx.next_id()
-    rows = result.rows
+    rows = canonical_rows(name, result.rows)
     extra: dict[str, Any] = {}
     if name == "source_records" and flag("R2_AUTHORITY_ORDER"):
         rows, info = authority_order(rows, as_of)

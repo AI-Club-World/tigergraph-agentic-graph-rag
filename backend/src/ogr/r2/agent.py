@@ -19,6 +19,7 @@ from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 
 from ogr.common.config import RunConfig, get_default_config
 from ogr.common.llm import invoke_and_count
+from ogr.r2.citations import filter_citations
 from ogr.r2.features import (
     COUNT_ROWS_PROMPT,
     STATUS_VERIFY_PROMPT,
@@ -200,11 +201,23 @@ def _finalize(qid: str, args: dict[str, Any], ctx: ToolContext, trace: TraceReco
     for c in raw if isinstance(raw, list) else []:
         if isinstance(c, str) and c in seen and c not in citations:
             citations.append(c)
-    if not citations and status != "not_in_corpus":
+    judged = status != "not_in_corpus"
+    if judged and citations:
+        citations, dropped = filter_citations(citations, ctx.doc_text, answer, explanation)
+        if dropped:
+            trace.local("citations_filtered", 0,
+                        note=f"dropped {len(dropped)} cited doc_id(s) sharing nothing with the answer: "
+                             + ", ".join(dropped[:8]))
+    if not citations and judged:
         citations = ctx.backfill_citations()
         if citations:
             trace.local("citations_backfilled", 0,
                         note=f"no valid citation given; used {len(citations)} doc_id(s) of the last result")
+            kept, dropped = filter_citations(citations, ctx.doc_text, answer, explanation, keep_one=False)
+            if dropped:
+                citations = kept
+                trace.local("citations_filtered", 0,
+                            note=f"dropped {len(dropped)} backfilled doc_id(s) sharing nothing with answer")
     totals = trace.totals()
     return AnswerRecord(qid=qid, status=status, answer=answer, explanation=explanation,
                         citations=citations, input_tokens=totals["input_tokens"],
