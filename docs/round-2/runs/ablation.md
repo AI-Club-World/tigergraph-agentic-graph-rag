@@ -97,3 +97,16 @@ python3 scripts/repro_check.py --backend tigergraph --workdir out/ablation/repro
 ```
 
 Unit tests for the repro script: `cd backend && python3 -m pytest -q -p no:cacheprovider tests/r2/test_repro_check.py`.
+
+## Multi-run analysis (`scripts/instability.py`)
+
+Offline only: reads saved run directories (each with `answers_public.jsonl` and `score_public.json`, as written by `r2-run` and `r2-score`) and writes a Markdown report. It calls neither TigerGraph nor the LLM.
+
+```bash
+python3 scripts/instability.py \
+  --arm BASE out/eval/A1 out/eval/A2 out/eval/A3 \
+  --arm D out/eval/D1 out/eval/D2 out/eval/D3 \
+  --pair BASE D --out out/eval/report.md
+```
+
+The report gives, per arm: mean accuracy, its sample standard deviation and mean tokens per question; the per-qid mean score; the instability index (qids whose status differs across that arm's runs, or whose score range exceeds 0.2, with `--threshold` to change it); the paired per-qid difference B minus A with a bootstrap 95% CI over qids (`--seed` and `--resamples`, fixed by default); and the flipping qids per arm. A qid is judged only in the runs where it appears in every run of its arm, so a missing run never creates a flip.
