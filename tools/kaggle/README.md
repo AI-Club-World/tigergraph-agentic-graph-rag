@@ -63,3 +63,8 @@ These settings are the primary provider. To keep a run alive when the tunnel dro
 add fallback profiles: `LLM_FALLBACKS=nvidia,gemini` plus `LLM_NVIDIA_*` / `LLM_GEMINI_*` (placeholders in
 `.env.example`, behaviour in the README section "LLM provider fallback"). The run then records the serving provider
 per step; name the provider(s) used in `RUN-INFO.md`.
+
+The submitted Round-2 answers did not come from this server (they came from a hosted NVIDIA Nemotron-family model).
+To run the agent on the Kaggle server instead, use the settings above as the primary LLM, set `LLM_MODEL` to the served
+model name (`SERVE_MODEL`, default `r2-chat`) and confirm the startup line `/v1 tool-call self-test (the agent's path): PASS`.
+Answers will differ from the submitted ones, so name the provider and model in `RUN-INFO.md` for any run you submit.

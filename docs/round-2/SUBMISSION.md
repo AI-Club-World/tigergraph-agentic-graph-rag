@@ -58,3 +58,11 @@ Ticked items are done and were verified against the files in `submission/round-2
 
 The live-call runbook (start the system, ask a new question, reproduce a submitted hidden
 answer and trace) is [LIVE-JUDGING.md](LIVE-JUDGING.md).
+
+## Model used and re-running
+
+The answers were produced with a hosted NVIDIA Nemotron-family chat model (exact id in
+`submission/round-2/RUN-INFO.md`). The provider no longer serves it, so a re-run needs a currently available
+model and may answer differently; the submitted files are those of the original run. How to configure the NVIDIA
+hosted API or the Kaggle server, and the exact reproduction commands, are in the README
+("Which model produced the answers, and how to configure one" and "Reproducing a submitted answer in the judging call").

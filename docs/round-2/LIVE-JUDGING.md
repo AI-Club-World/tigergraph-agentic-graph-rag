@@ -82,6 +82,14 @@ recorded model responses (TigerGraph is still queried live) and fails on any cal
 Say so plainly: replay reproduces the recorded model outputs and token counts, it is not a fresh model run.
 `R2_LLM_CACHE=off` (the default) runs live. See the README section "Reproducing the submission exactly".
 
+## 3d. Model and configuration for the call
+
+The submitted answers came from a hosted NVIDIA Nemotron-family model (exact id in `submission/round-2/RUN-INFO.md`),
+which the provider no longer serves. For the call, point the primary LLM at a model that is available
+(NVIDIA hosted API or the Kaggle server) as described in the README section "Which model produced the answers, and how to
+configure one", and say which one is in use. The live and replay commands are in the README section "Reproducing a
+submitted answer in the judging call".
+
 ## 4. Notes
 
 - `--backend local` (in-process copy of the corpus) is development only: its steps carry

@@ -164,6 +164,42 @@ re-run the model, and the latency of a hit is the lookup time. A run with `R2_LL
 from the submitted answers. TigerGraph is queried live in both modes. No cache file is committed unless the
 submission explicitly ships one.
 
+### Which model produced the answers, and how to configure one
+
+The submitted answers were produced by a hosted chat model of the **NVIDIA Nemotron family** through NVIDIA's
+OpenAI-compatible API (`https://integrate.api.nvidia.com/v1`), with native tool calling, temperature 0 and the
+default `R2_MAX_STEPS`; the exact model id and run details are in `submission/round-2/RUN-INFO.md`. The provider
+no longer serves that model, so a run today needs a model that is still available, and its answers can differ from
+the submitted ones. The submitted files remain exactly those of the original run.
+
+To run on a model that is available now, set the primary LLM in `.env` (see `.env.example`):
+
+- **NVIDIA hosted API:** `LLM_PROVIDER=openai_compatible`, `LLM_BASE_URL=https://integrate.api.nvidia.com/v1`,
+  `LLM_API_KEY=<your NVIDIA key>`, `LLM_MODEL=<a model id from NVIDIA's catalogue that supports tool calling>`,
+  `LLM_SUPPORTS_TOOL_CALLING=true`.
+- **Kaggle server:** `LLM_BASE_URL=<tunnel url>/v1`, `LLM_MODEL=<the served model name>` and the other settings in
+  `tools/kaggle/README.md`.
+- **Either, with a fallback:** `LLM_FALLBACKS=nvidia,gemini` and the matching `LLM_<NAME>_*` variables (see "LLM provider
+  fallback"). A submission run should name the provider(s) that served it (`llm_providers` in `metrics.json`).
+
+### Reproducing a submitted answer in the judging call
+
+TigerGraph running, the corpus loaded (`./build.sh docs/round-2/data/corpus.jsonl`), `.env` filled in:
+
+```bash
+# live: the model answers again (wording and tool choices can differ from the submitted run)
+cd backend && python3 -m ogr.cli r2-run --questions ../docs/round-2/data/questions_hidden.jsonl \
+  --out /tmp/repro.jsonl --qids <QID> --query-log /tmp/repro_tg_log.jsonl
+
+# replay (optional, needs the recorded cache file): the recorded model responses, TigerGraph still live
+R2_LLM_CACHE=replay R2_LLM_CACHE_STRICT=1 R2_LLM_CACHE_FILE=<cache.jsonl> \
+  python3 -m ogr.cli r2-run --questions ../docs/round-2/data/questions_hidden.jsonl \
+  --out /tmp/repro.jsonl --qids <QID> --query-log /tmp/repro_tg_log.jsonl
+```
+
+Replay reproduces recorded model outputs, not a new model run; say so when showing it. Then compare with the
+submitted answer and trace and, for the evidence, run `scripts/evidence_chain.py` (see "Evidence chain").
+
 ### Experimental options and what was evaluated
 
 `R2_COUNT_ROWS`, `R2_NO_NEW_EVIDENCE_STOP`, `R2_STATUS_VERIFY`, `R2_AUTHORITY_ORDER`, `R2_NGRAM_INDEX` and
