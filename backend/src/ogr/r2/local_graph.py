@@ -10,7 +10,7 @@ apostrophes before the query runs.
 
 Matching rules (all case-insensitive, deterministic):
 - `sport`: the sport named in the event page title, case-insensitive; a sport named exactly wins,
-  otherwise either name may contain the other ("snowboard" finds "Snowboarding"); "" = any.
+  otherwise either name may contain the other ("gymnast" finds "Gymnastics"); "" = any.
 - `year`: the Games year; 0 = any. `season`: "Summer"/"Winter"; "" = any.
 - `event_contains` / `name_contains` / `value_contains`: substring of the
   normalized text that starts at a word boundary, so "men's 100 metres" does

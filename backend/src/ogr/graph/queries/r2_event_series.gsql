@@ -31,8 +31,8 @@ CREATE OR REPLACE QUERY r2_event_series(
 
   STRING sportPat = "%" + lower(sport) + "%";
   Events = {OlympicEvent.*};
-  // A sport named exactly wins; otherwise either name may contain the other ("snowboard" finds
-  // "Snowboarding"), so "Swimming" does not also pull in "Artistic swimming".
+  // A sport named exactly wins; otherwise either name may contain the other ("gymnast" finds
+  // "Gymnastics"), so "Swimming" does not also pull in "Artistic swimming".
   IF sport != "" THEN
     ExactSports = SELECT s FROM Sport:s WHERE lower(s.sport_name) == lower(sport);
     IF ExactSports.size() > 0 THEN

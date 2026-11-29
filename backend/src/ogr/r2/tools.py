@@ -44,7 +44,7 @@ def _obj(props: dict[str, Any], required: list[str] | None = None) -> dict[str, 
 
 _STR = {"type": "string"}
 _SPORT = {"type": "string", "description": "sport name, case-insensitive; a partial name such as "
-                                           "'snowboard' also finds 'Snowboarding'; empty for any"}
+                                           "'gymnast' also finds 'Gymnastics'; empty for any"}
 _SEASON = {"type": "string", "enum": ["Summer", "Winter", ""],
            "description": "Summer, Winter or empty for both"}
 _YEAR = {"type": "integer", "description": "Games year, 0 for any"}

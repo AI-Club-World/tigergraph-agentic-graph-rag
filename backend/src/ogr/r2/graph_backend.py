@@ -116,7 +116,7 @@ def search_groups(terms: list[str]) -> list[list[str]]:
 
 def sport_matches(event_sport: str, wanted: str, known: frozenset[str] | set[str] | None = None) -> bool:
     """Sport filter: case-insensitive; a sport named exactly wins (`known` = every sport name in the
-    data), otherwise either name may contain the other ("snowboard" finds "Snowboarding"); empty
+    data), otherwise either name may contain the other ("gymnast" finds "Gymnastics"); empty
     matches any."""
     w, s = wanted.strip().lower(), event_sport.strip().lower()
     if not w:
