@@ -74,6 +74,14 @@ dated source records, authority, publication time and any "effective" statement,
 `--questions` (a public questions file only) adds the question text; `--out chain.md` writes a file. A hidden
 questions file is refused.
 
+## 3c. Reproducing the submission exactly
+
+A live model can word an answer differently from the submitted one. If a recorded cache is shipped with the
+submission, `R2_LLM_CACHE=replay R2_LLM_CACHE_FILE=<file> R2_LLM_CACHE_STRICT=1` re-runs a question with the
+recorded model responses (TigerGraph is still queried live) and fails on any call that was not recorded.
+Say so plainly: replay reproduces the recorded model outputs and token counts, it is not a fresh model run.
+`R2_LLM_CACHE=off` (the default) runs live. See the README section "Reproducing the submission exactly".
+
 ## 4. Notes
 
 - `--backend local` (in-process copy of the corpus) is development only: its steps carry

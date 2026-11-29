@@ -143,6 +143,27 @@ not interchangeable evidence of repeatability.
 
 **Evidence chain.** `python3 scripts/evidence_chain.py --answers answers_public.jsonl --qid <QID>` renders, offline, the path from question to answer: every tool call (parameters, rows, TigerGraph query and timestamp from `out/r2/tg_query_log.jsonl`, latency), the cited documents (title, and authority/publication time for source records with `--corpus`) and the final status and answer. Tool results are shown to the model in a canonical order, and a cited document must share a number or a distinctive word with the answer (`citations_filtered` in the trace says when one was dropped).
 
+### Reproducing the submission exactly
+
+A live model does not return the same text twice, so a re-run of the same code can differ in wording and
+tool choices. To reproduce a run exactly, the agent has an LLM record/replay cache (`R2_LLM_CACHE`):
+
+- `off` (default): every call is live; nothing is read or written.
+- `record`: calls are live and each response (content, tool calls, token usage) is appended to
+  `R2_LLM_CACHE_FILE` (default `out/r2/llm_cache.jsonl`, append-only JSONL).
+- `replay`: a call whose key is in the file is served from it; a miss is called live and marked `cache: miss`
+  in the trace. With `R2_LLM_CACHE_STRICT=1` a miss is an error instead.
+
+The key is a SHA-256 over the canonical JSON of the messages, the tool specs, the model name and the generation
+parameters; tool results are in canonical row order, so keys match across runs. Every LLM trace step records
+`cache: hit|miss|off` (`off` for any live call made without replay, including while recording), and `metrics.json`
+gets `llm_cache: {hits, misses}` when a replay was used.
+
+**Disclosure.** Replay reproduces the *recorded model outputs* and their *recorded token counts*; it does not
+re-run the model, and the latency of a hit is the lookup time. A run with `R2_LLM_CACHE=off` is live and may differ
+from the submitted answers. TigerGraph is queried live in both modes. No cache file is committed unless the
+submission explicitly ships one.
+
 ### Experimental options and what was evaluated
 
 `R2_COUNT_ROWS`, `R2_NO_NEW_EVIDENCE_STOP`, `R2_STATUS_VERIFY`, `R2_AUTHORITY_ORDER`, `R2_NGRAM_INDEX` and
