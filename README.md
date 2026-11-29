@@ -32,27 +32,27 @@ Round 2 adds the `ogr.r2` package, the `r2_*` GSQL queries and the two scripts. 
 | Honesty (10%) | Three statuses. `not_in_corpus` forces a `null` answer; an empty answer becomes `not_in_corpus`; an unknown status becomes `partial`. Citations are kept only if a tool returned that `doc_id` during the question. Absence of evidence is not treated as a negative fact. | `agent.py` (`_finalize`) |
 | Evidence (10%) | Every answer carries the `doc_id`s that support it, plus a trace step per tool call with the query name, parameters and row count. Every TigerGraph call is also a timestamped line in `out/r2/tg_query_log.jsonl`. | `trace.py`, `querylog.py`, `scripts/validate_submission.py` |
 | Repeatability (15%) | `build.sh` and `run.sh` at the root, locked dependencies in `backend/requirements.lock`, every key in `.env.example`, temperature 0, fixed tool order, a resumable run, and a git tag for the submitted code. A reproduced answer can be compared with the submitted one for any `qid`. | [`docs/round-2/LIVE-JUDGING.md`](docs/round-2/LIVE-JUDGING.md) |
-| Efficiency (10%) | Token counts come from the provider's usage fields for every LLM call (an estimate is marked in the trace when a provider reports none) and sum exactly to the answer totals (the validator checks it). Tool results are trimmed before they go back to the model (empty and repeated fields dropped, at most 60 rows, long text cut at 2,000 characters, 24k characters in total, truncation stated). Retrieval is graph queries, so no embedding calls are made. | `tools.py` (`compact_result`), `metrics.py` |
+| Efficiency (10%) | Token counts come from the provider's usage fields for every LLM call (an estimate is marked in the trace when a provider reports none) and sum exactly to the answer totals (the validator checks it). Tool results are trimmed before they go back to the model (empty and repeated fields dropped, at most 40 rows, long text cut at 2,000 characters (1,500 and 8 rows for text search), 16k characters in total, truncation stated). Retrieval is graph queries, so no embedding calls are made. | `tools.py` (`compact_result`), `metrics.py` |
 | Live judging (15%) | One command to answer any new question on the live graph (`r2-run`, the `/round2` page or `POST /r2/ask`). | [`docs/round-2/LIVE-JUDGING.md`](docs/round-2/LIVE-JUDGING.md) |
 
 ## Submitted run
 
-The files of the submitted run are in [`submission/round-2/`](submission/round-2/RUN-INFO.md): both answer files, `metrics.json`, `tg_query_log.jsonl`, `graph_counts.json` and the public score file. One clean build, then one public and one hidden run, with `nvidia/nemotron-3.5-super-vl-120b-a12b` at temperature 0 and the default `R2_MAX_STEPS`. The figures below are copied from `submission/round-2/metrics.json`, which is authoritative.
+The files of the submitted run are in [`submission/round-2/`](submission/round-2/RUN-INFO.md): both answer files, `metrics.json`, `tg_query_log.jsonl`, `graph_counts.json` and the public score file. One clean build, then one public and one hidden run, with the nemotron model served through NVIDIA's API at temperature 0 and the default `R2_MAX_STEPS` (prompt `r2-agent-v5`). The figures below are copied from `submission/round-2/metrics.json`, which is authoritative.
 
 | | Public (50) | Hidden (50) |
 |---|---|---|
-| Accuracy | 88.8%, **self-scored** with our own fact-level scorer (`accuracy_method` in `metrics.json`); the organisers' key may differ | not computed by us |
-| Statuses (`answered` / `partial` / `not_in_corpus`) | 43 / 2 / 5 | 42 / 3 / 5 |
-| Tokens per question (average) | 13,153 | 18,576 |
-| Latency average / p50 / p95 | 12.1 s / 9.5 s / 27.4 s | 14.2 s / 12.2 s / 24.9 s |
-| LLM calls / TigerGraph queries per question | 3.06 / 3.34 | 3.12 / 3.42 |
-| Trace steps per question | 6.42 | 6.56 |
+| Accuracy | 92.2%, **self-scored** with our own fact-level scorer (`accuracy_method` in `metrics.json`); the organisers' key may differ | not computed by us |
+| Statuses (`answered` / `partial` / `not_in_corpus`) | 43 / 3 / 4 | 43 / 3 / 4 |
+| Tokens per question (average) | 14,340 | 16,454 |
+| Latency average / p50 / p95 | 35.6 s / 22.9 s / 87.9 s | 38.0 s / 19.4 s / 103.6 s |
+| LLM calls / TigerGraph queries per question | 2.80 / 2.64 | 2.90 / 3.10 |
+| Trace steps per question | 5.48 | 6.02 |
 | Answers with a TigerGraph step | 50 | 50 |
-| Run time | 606 s | 711 s |
+| Run time | 1,780 s | 2,111 s |
 
-The build took 753 s. Cost is reported as 0 because no per-token prices were configured (`R2_LLM_*_USD_PER_M`); tokens are the efficiency measure we stand behind.
+The build took about 800 s. Cost is reported as 0 because no per-token prices were configured (`R2_LLM_*_USD_PER_M`); tokens are the efficiency measure we stand behind.
 
-**Efficiency, honestly.** A question costs about 13k tokens on the public set and 19k on the hidden set, over three LLM calls and three to four TigerGraph queries. Tool results are read back into the model, so questions that need many rows (lists, series) cost the most; results are trimmed before they return, but not otherwise reduced. We have not tuned for token cost beyond that trimming. Runs are sequential (`--workers 1`) for determinism, so latency is the per-question wall-clock time.
+**Efficiency, honestly.** A question costs about 14k tokens on the public set and 16k on the hidden set, over about three LLM calls and three TigerGraph queries. This is more than the earlier run of the same system (13,153 tokens per question, 88.8% self-scored accuracy): the final version spends roughly 9% more tokens per public question for higher self-scored accuracy (92.2%). All public accuracy figures are self-scored with our own scorer; hidden accuracy was not computed. Tool results are read back into the model, so questions that need many rows (lists, series) cost the most; results are trimmed before they return, but not otherwise reduced. Latency is higher than in the earlier run and includes waits for the model provider's rate limits (HTTP 429, retried inside the agent), so it reflects the provider as much as the system. Runs are sequential (`--workers 1`) for determinism, so latency is the per-question wall-clock time.
 
 The development history (build fixes, tool parity, dev and check results) is in [`docs/round-2/RUN-HISTORY.md`](docs/round-2/RUN-HISTORY.md).
 

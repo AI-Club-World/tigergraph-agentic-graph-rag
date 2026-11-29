@@ -58,7 +58,7 @@ numbered keys kept: `predecessor1`, `office2`, …), `ASSERTS` from the Document
 | `entity_facts` | `r2_entity_facts` | `name_contains`, `entity_type` | entity name, type, doc_id, facts {predicate: value} |
 | `find_entities` | `r2_find_entities` | `entity_type`, `predicate`, `value_contains` | matching entities with all their facts |
 | `source_records` | `r2_source_records` | `event_contains`, `year` | records about the event: doc_id, title, source_name, authority, published_at, text |
-| `text_search` | `r2_text_search` | `terms` (list, all must occur, case-insensitive), `limit` | chunks: doc_id, title, chunk_id, text (trimmed) |
+| `text_search` | `r2_text_search` | `terms` (list; a term matches when all its words occur, a chunk when any term matches, best first), `limit` | chunks: doc_id, title, chunk_id, text (trimmed) |
 | `read_document` | `r2_read_document` | `doc_id` | title + chunks in order (trimmed to a token budget) |
 
 Each tool also exists in `LocalR2Graph` (pure Python over the parsed corpus) with

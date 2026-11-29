@@ -3,7 +3,7 @@
 Dated engineering log of the Round-2 bring-up, development runs and the final submission
 run (all 2026-11-28, times UTC). Per-run reports are in [`runs/`](runs/). The submitted
 numbers are in `submission/round-2/metrics.json`; this page only narrates how they came about.
-Model for every LLM run below: `nvidia/nemotron-3.5-super-vl-120b-a12b` (native tool calls).
+Model for every LLM run below: the nemotron model served through NVIDIA's API (native tool calls).
 
 | When | Step | Result |
 |---|---|---|

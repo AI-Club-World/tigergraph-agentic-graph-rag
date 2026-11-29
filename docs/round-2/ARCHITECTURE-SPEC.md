@@ -61,7 +61,7 @@ row shapes: [TECHNICAL-SPEC.md](TECHNICAL-SPEC.md) section 2.
 
 The model is given a short general prompt and the question, plans, and calls
 tools, several at once when independent. It sees each result (compact JSON, at
-most 60 rows, truncation stated) and decides the next call. It ends with
+most 40 rows, truncation stated) and decides the next call. It ends with
 `finish`. After `R2_MAX_STEPS` tool calls (default 8) a final `finish` is
 forced. There is no hand-written router: the choice of tools is the model's.
 

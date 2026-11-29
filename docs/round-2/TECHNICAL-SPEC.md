@@ -40,7 +40,7 @@ Counts are per medal awarded (a relay is one medal).
 | `entity_facts` / `r2_entity_facts` | name_contains, entity_type | entity, type, doc_id, facts {key: value} |
 | `find_entities` / `r2_find_entities` | entity_type, predicate, value_contains | entities with all facts |
 | `source_records` / `r2_source_records` | event_contains, year | doc_id, title, source name, authority, published_at, text |
-| `text_search` / `r2_text_search` | terms (all must occur), limit | chunks: doc_id, title, chunk_id, text |
+| `text_search` / `r2_text_search` | terms (word match per term, best first), limit | chunks: doc_id, title, chunk_id, text |
 | `read_document` / `r2_read_document` | doc_id | title and chunks in order |
 
 `rank_rows` and `series_extremes` are local, deterministic and recorded as

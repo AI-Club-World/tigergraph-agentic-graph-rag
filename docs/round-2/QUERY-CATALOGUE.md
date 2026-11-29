@@ -32,7 +32,7 @@ The graph types each query reads are described in [`GRAPH-SCHEMA.md`](GRAPH-SCHE
 **Purpose.** The events that match, one row each, with medallists, NOCs, venue and date. Matches the event name or
 the page title at a word boundary.
 
-**Parameters.** `sport` STRING `""` (exact, case-insensitive) · `year` INT `0` (0 = any Games) · `season` STRING `""`
+**Parameters.** `sport` STRING `""` (case-insensitive; an exact name wins, otherwise either name may contain the other) · `year` INT `0` (0 = any Games) · `season` STRING `""`
 (`Summer`, `Winter`, or any) · `event_contains` STRING `""`.
 
 **Returns** (`EventRow`). `event_id`, `doc_id`, `title`, `event_name`, `sport`, `games`, `year`, `season`, `date_text`,
@@ -151,10 +151,12 @@ events, one per line). The caller sorts by instant, because the offsets differ a
 
 ### `r2_text_search`
 
-**Purpose.** Chunks of article text that contain every given term, case-insensitively, in document then chunk order.
-A literal `%` or `_` inside a term acts as a wildcard, since the match is a `LIKE`.
+**Purpose.** Chunks of article text, best match first. Each term is reduced to lower-case words (stop words dropped, at most
+six terms); a term matches a chunk when all its words occur in it, in any order. A chunk is returned when at least one term
+matches and is ranked by terms matched, then words matched, then document and chunk order. A literal `%` or `_` in a word
+acts as a wildcard (`LIKE`).
 
-**Parameters.** `terms` LIST<STRING> (required) · `max_rows` INT `10` (the tool's `limit`; `LIMIT` is a GSQL keyword).
+**Parameters.** `t1`..`t6` STRING (word groups built from the tool's `terms`; unused groups empty) · `max_rows` INT `10` (the tool's `limit`; `LIMIT` is a GSQL keyword).
 
 **Returns** (`HitRow`). `doc_id`, `seq`, `title`, `chunk_id`, `text` (the whole chunk; the caller trims it).
 
