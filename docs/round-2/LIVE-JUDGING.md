@@ -52,6 +52,16 @@ citations, trace tools, `query`, `params`, `rows`) and `/tmp/repro_tg_log.jsonl`
 `<QID>` lines of `out/r2/tg_query_log.jsonl`. LLM wording and token counts can differ between
 runs even at temperature 0; graph rows for the same query and parameters do not.
 
+Repeatability checks for the public answers (run from the repository root; exit 0 = match,
+1 = a difference, 2 = an error such as an unreachable TigerGraph workspace):
+
+```bash
+python3 scripts/repro_check.py --graph-only --qids all   # no LLM: re-executes every stored TigerGraph call twice
+python3 scripts/repro_check.py --qids <qid>              # full agent re-run for one public qid (LLM; rate limits apply)
+```
+
+`--qids` takes public qids only, since the default questions file is the public set.
+
 Check the submission files at any time:
 `python3 scripts/validate_submission.py` (see `--help` for paths).
 
