@@ -65,6 +65,31 @@ python3 scripts/repro_check.py --qids <qid>              # full agent re-run for
 Check the submission files at any time:
 `python3 scripts/validate_submission.py` (see `--help` for paths).
 
+## 3b. Show your evidence
+
+After an answer, `python3 scripts/evidence_chain.py --answers <answers.jsonl> --qid <QID> --query-log out/r2/tg_query_log.jsonl --corpus docs/round-2/data/corpus.jsonl`
+prints, offline, the chain from question to answer as Markdown: each tool call (tool, parameters, rows,
+TigerGraph query name and timestamp, latency, serving provider), each cited document with its title and, for
+dated source records, authority, publication time and any "effective" statement, then status and answer.
+`--questions` (a public questions file only) adds the question text; `--out chain.md` writes a file. A hidden
+questions file is refused.
+
+## 3c. Reproducing the submission exactly
+
+A live model can word an answer differently from the submitted one. If a recorded cache is shipped with the
+submission, `R2_LLM_CACHE=replay R2_LLM_CACHE_FILE=<file> R2_LLM_CACHE_STRICT=1` re-runs a question with the
+recorded model responses (TigerGraph is still queried live) and fails on any call that was not recorded.
+Say so plainly: replay reproduces the recorded model outputs and token counts, it is not a fresh model run.
+`R2_LLM_CACHE=off` (the default) runs live. See the README section "Reproducing the submission exactly".
+
+## 3d. Model and configuration for the call
+
+The submitted answers came from a hosted NVIDIA Nemotron-family model (exact id in `submission/round-2/RUN-INFO.md`),
+which the provider no longer serves. For the call, point the primary LLM at a model that is available
+(NVIDIA hosted API or the Kaggle server) as described in the README section "Which model produced the answers, and how to
+configure one", and say which one is in use. The live and replay commands are in the README section "Reproducing a
+submitted answer in the judging call".
+
 ## 4. Notes
 
 - `--backend local` (in-process copy of the corpus) is development only: its steps carry

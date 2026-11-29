@@ -19,6 +19,7 @@ from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 
 from ogr.common.config import RunConfig, get_default_config
 from ogr.common.llm import invoke_and_count
+from ogr.r2 import llm_cache
 from ogr.r2.features import (
     COUNT_ROWS_PROMPT,
     STATUS_VERIFY_PROMPT,
@@ -152,16 +153,41 @@ def _bind(model: Any, specs: list[dict[str, Any]], choice: str | None = None,
 
 def _call(bound: Any, messages: list, trace: TraceRecorder, config: RunConfig, label: str) -> Any:
     """One model call as one llm trace step. The tokens are the provider's; only when it reports
-    none is the count estimated, and the step says so."""
+    none is the count estimated, and the step says so. With R2_LLM_CACHE=record|replay the call goes
+    through the record/replay cache (r2/llm_cache.py): a hit returns the RECORDED response and usage."""
+    cache = llm_cache.get_cache()
+    key = None
+    if cache is not None:
+        key = llm_cache.make_key(messages, getattr(bound, "kwargs", None), config.llm_model,
+                                 llm_cache.generation_params(config))
+        if cache.mode == "replay":
+            row = cache.get(key)
+            if row is not None:
+                started = time.perf_counter()
+                response = llm_cache.rebuild_response(row)
+                served = row.get("served_by") or {}
+                usage = row.get("usage") or {}
+                trace.llm(label, usage.get("input", 0), usage.get("output", 0),
+                          int(round((time.perf_counter() - started) * 1000)),
+                          note="replayed from the LLM cache: recorded response and token usage",
+                          provider=served.get("provider") or "primary",
+                          model=served.get("model") or config.llm_model, cache="hit")
+                return response
+            if cache.strict:
+                raise llm_cache.LLMCacheMiss(f"no recorded LLM response for this call ({label}); "
+                                             "R2_LLM_CACHE_STRICT=1")
     response, tokens, source, latency_ms = invoke_and_count(
         bound, messages, max_retries=config.llm_max_retries, backoff_base_s=config.llm_backoff_base_s)
     note = None if source == "provider" else f"tokens {source}: provider reported none"
     served = (getattr(response, "response_metadata", None) or {}).get("served_by") or {}
     if served.get("failed_over_from"):
         note = (note + "; " if note else "") + f"failed over from {served['failed_over_from']}"
+    if cache is not None and cache.mode == "record" and key is not None:
+        cache.put(key, response, tokens.input, tokens.output, served)
+    state = "off" if cache is None else ("miss" if cache.mode == "replay" else "off")
     trace.llm(label, tokens.input, tokens.output, int(round(latency_ms)), note=note,
               provider=served.get("provider") or "primary",
-              model=served.get("model") or config.llm_model)
+              model=served.get("model") or config.llm_model, cache=state)
     return response
 
 

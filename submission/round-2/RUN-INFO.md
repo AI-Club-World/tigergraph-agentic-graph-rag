@@ -2,6 +2,8 @@
 
 ## Current candidate run (code `39a5c6c`, branch r2-improve)
 
+- Provenance note: the answer, metrics and log files in this folder were produced with code `39a5c6c`. The branch `r2-final` adds only changes that do not alter the agent's behaviour with default settings (an LLM record/replay cache that is off by default, the evidence-chain and multi-run analysis scripts, configuration and documentation fixes). If the files are regenerated from `r2-final`, this note is replaced by the new run's commit. Model retirement evidence and the comparison on a still-served model: [`docs/round-2/runs/evaluated-not-adopted.md`](../../docs/round-2/runs/evaluated-not-adopted.md).
+
 - Date (UTC): 2026-11-29, public run 17:21 to 17:32, hidden run 17:32 to 17:46.
 - Code commit: 39a5c6c (branch r2-improve): prompt `r2-agent-v5`, every `R2_*` feature flag off, step token cap off, fixes of the improvement round on (unknown counts are `None`, zeros are kept, errors do not count towards the empty-result streak, citation back-fill, non-JSON TigerGraph reply is a tool error).
 - LLM: a nemotron-family model served through the NVIDIA hosted API (native tool calls, temperature 0). One provider only, `LLM_FALLBACKS` empty. The previous submission's model has been retired and could no longer be reproduced; this run uses a model that is currently available. No model id is recorded in the repository.

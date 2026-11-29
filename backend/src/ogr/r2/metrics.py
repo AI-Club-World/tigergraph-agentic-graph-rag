@@ -57,6 +57,13 @@ def provider_summary(records: list[AnswerRecord]) -> dict[str, dict]:
                    "questions": len(questions[name])} for name in sorted(steps)}
 
 
+def cache_summary(records: list[AnswerRecord]) -> dict[str, int]:
+    """LLM cache counters over the LLM steps; {} unless some step was a replay hit or miss."""
+    hit = sum(1 for r in records for s in r.trace if s.get("cache") == "hit")
+    miss = sum(1 for r in records for s in r.trace if s.get("cache") == "miss")
+    return {"hits": hit, "misses": miss} if hit or miss else {}
+
+
 def compute_set_metrics(records: list[AnswerRecord], total_run_time_s: float, prices: Prices | None = None,
                         accuracy_pct: float | None = None, accuracy_method: str | None = None) -> dict:
     prices = prices or Prices()
@@ -90,6 +97,9 @@ def compute_set_metrics(records: list[AnswerRecord], total_run_time_s: float, pr
         "cost_usd_total": round(in_total * prices.input_usd_per_m / 1e6
                                 + out_total * prices.output_usd_per_m / 1e6, 4),
     })
+    cache = cache_summary(records)
+    if cache:  # only when the run used the replay cache
+        out["llm_cache"] = cache
     if providers:  # only when the traces name the serving provider (runs made before that omit it)
         out["llm_providers"] = providers
     return out

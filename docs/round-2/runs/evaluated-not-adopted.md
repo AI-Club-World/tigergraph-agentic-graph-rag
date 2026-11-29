@@ -42,3 +42,32 @@ tokens/q): +0.5 points and +2.3% tokens, which is not distinguishable from noise
 the fixes". It is adopted for repeatability, because the model behind the first submission is retired, not
 because it is more accurate. v6, the feature options (flags stay off) and the step token cap (off by default)
 are kept as experiments only.
+
+## Round 3: canonical ordering, citation filter and source resolution (three runs per arm)
+
+Two further changes were evaluated against D, three runs each, public questions only, the same still-served
+model for every arm, paired bootstrap over the questions:
+
+- **E** = D plus a canonical order of tool results (every tool result sorted by a stable key before the model
+  sees it) and a citation-support filter (a cited document must share a number or a distinctive word with the
+  answer).
+- **E+SR** = E plus load-time source resolution (`R2_SOURCE_RESOLUTION`: a `resolve_source_records` tool over
+  source/supersedes/contradicts data). The graph data and the tool were built on the branch `r2-graph-sources`.
+
+| Arm | Accuracy (mean of 3) | sd | tokens / q |
+|---|---|---|---|
+| BASE | 92.0 | | |
+| D | 92.5 | | |
+| E | 91.5 | 0.99 | 14,855 |
+| E+SR | 91.5 | 3.91 | 14,337 |
+
+- E against D: -0.010 with a 95% confidence interval of -0.054 to +0.024 (as reported by the evaluation runner);
+  the paired intervals of the arms straddle zero, so there is no measurable accuracy gain.
+- Canonical ordering did not reduce run-to-run instability, and `pub-047` regressed in all three runs under it.
+- The citation filter never fired on these runs, so it had no effect to measure.
+- Source resolution gave no gain and more variance (sd 3.91 against 0.99 for E).
+
+Decision: none of the behaviour-changing additions is adopted. The submitted agent keeps the behaviour of D
+(code `39a5c6c`). Source resolution is evaluated, not adopted; its graph data and code remain on the branch
+`r2-graph-sources`. Only changes with no effect on the agent's behaviour were kept: the LLM record/replay cache
+(off by default), the evidence-chain and multi-run analysis scripts, the configuration fixes and the documentation.

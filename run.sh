@@ -15,12 +15,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 QUESTIONS="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 mkdir -p "$(dirname "$2")"
 ANSWERS="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
-if [ -f "$ROOT/.env" ]; then
-  set -a
-  # shellcheck disable=SC1091
-  . "$ROOT/.env"
-  set +a
-fi
+# .env is NOT sourced here: a shell would execute it (and break on the <placeholders> of a copied
+# .env.example) and would override variables already set in the environment. The Python code loads it
+# itself (python-dotenv: existing environment variables win), from any working directory.
 mkdir -p "$ROOT/out/r2"
 METRICS="$ROOT/out/r2/metrics.json"
 

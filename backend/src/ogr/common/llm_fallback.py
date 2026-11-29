@@ -153,9 +153,11 @@ class FallbackChain:
 class _BoundChain:
     """`chain.bind_tools(...)`: what the agent loop invokes."""
 
-    def __init__(self, chain: FallbackChain, kwargs_list: Callable[[Any], Any]) -> None:
+    def __init__(self, chain: FallbackChain, kwargs_list: Callable[[Any], Any],
+                 kwargs: dict[str, Any] | None = None) -> None:
         self.chain = chain
         self._bind = kwargs_list
+        self.kwargs = kwargs or {}  # what was bound (tool specs, tool_choice), for the LLM cache key
 
     def invoke_with_failover(self, messages: Any, retrying: Callable[[Any], Any]) -> Any:
         return self.chain.call(retrying, bind=self._bind, needs_tools=True)
@@ -178,7 +180,7 @@ class FallbackChatModel:
         def bind(model: Any) -> Any:
             args = {"tool_choice": tool_choice} if tool_choice else {}
             return model.bind_tools(specs, **args, **kw)
-        return _BoundChain(self.chain, bind)
+        return _BoundChain(self.chain, bind, {"tools": specs, "tool_choice": tool_choice, **kw})
 
     def invoke_with_failover(self, messages: Any, retrying: Callable[[Any], Any]) -> Any:
         return self.chain.call(retrying)
