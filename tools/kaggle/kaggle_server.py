@@ -1,5 +1,6 @@
 # =============================================================================
-#  Kaggle: 5 embedding models (GPU 0) + an Ollama chat model behind a Cloudflare tunnel
+#  Kaggle: an Ollama chat model behind a Cloudflare tunnel; the 5 embedding models are
+#  optional (ENABLE_EMBEDDINGS, off by default)
 #  ONE FILE. Delete everything in the Kaggle editor, paste this, edit CONFIG.
 # =============================================================================
 import os
@@ -36,16 +37,25 @@ API_KEY = ""                      # optional: if set, every endpoint except /hea
 CLOUDFLARE_TUNNEL_TOKEN = ""
 CLOUDFLARE_TUNNEL_HOSTNAME = ""   # e.g. llm.example.com (no "https://")
 
-ENABLE_EMBEDDINGS = True          # False: no embedding models are loaded or downloaded;
-                                  #        /embed* answer 503 (frees GPU 0 and startup time)
+ENABLE_EMBEDDINGS = False         # False: no embedding models are loaded or downloaded;
+                                  #        /embed* answer 503 (frees both GPUs for the chat model)
 ENABLE_CHAT = True                # False: no Ollama, no chat model; /chat* and /v1/* answer 503
                                   # (at least one of the two must be True)
 
-MAX_RUNTIME_HOURS = 8             # the script stops itself after this long
-CHAT_MODEL = "gemma4:12b"         # any Ollama library tag; the Round-2 agent needs one
-                                  # that Ollama marks as supporting TOOLS (tool calling)
-CHAT_CONTEXT = 32768              # Ollama context window (tokens). Its default is small
-                                  # and silently truncates long agent prompts.
+MAX_RUNTIME_HOURS = 10            # the script stops itself after this long
+CHAT_MODEL = "nemotron-3.5-lightning:30b-a3b"
+                                  # any Ollama library tag; the Round-2 agent needs one
+                                  # that Ollama marks as supporting TOOLS (tool calling).
+                                  # Fallbacks: "qwen3.8:27b" (18 GB), "mimo-v2.6:9b" (6.6 GB)
+CHAT_CONTEXT = 32768              # context window (tokens). Baked into a derived model
+                                  # (SERVE_MODEL) because Ollama's /v1 API has no
+                                  # context setting; its default (4096) silently truncates.
+CHAT_THINK = False                # False: /v1 requests without their own reasoning setting
+                                  # get reasoning_effort="none" (faster; fewer timeouts)
+KV_CACHE_TYPE = "q8_0"            # "f16" | "q8_0" | "q4_0": q8_0 halves context memory
+SERVE_MODEL = "r2-chat"           # the derived model actually served (CHAT_MODEL + num_ctx)
+KEEPALIVE_EVERY_S = 15            # /v1 sends a whitespace byte this often while the model
+                                  # works, so Cloudflare's ~100 s idle limit never hits (HTTP 524)
 # =============================================================================
 
 MODEL_REGISTRY = {
@@ -99,12 +109,10 @@ if not (ENABLE_EMBEDDINGS or ENABLE_CHAT):
 
 # ------------------------------------------------------------ dependencies
 def install_dependencies():
-    subprocess.run(
-        [sys.executable, "-m", "pip", "install", "-q", "-U",
-         "sentence-transformers>=3.4.0", "transformers>=4.51.0", "huggingface_hub",
-         "fastapi", "uvicorn[standard]", "einops", "ollama", "requests", "httpx"],
-        check=True,
-    )
+    pkgs = ["huggingface_hub", "fastapi", "uvicorn[standard]", "ollama", "requests", "httpx"]
+    if ENABLE_EMBEDDINGS:   # the embedding stack is large; skip it when it is not used
+        pkgs += ["sentence-transformers>=3.4.0", "transformers>=4.51.0", "einops"]
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", *pkgs], check=True)
     log("dependencies installed")
 
 
@@ -212,8 +220,12 @@ def start_ollama():
     env["OLLAMA_CONTEXT_LENGTH"] = str(CHAT_CONTEXT)  # default is small and truncates silently
     env["OLLAMA_KEEP_ALIVE"] = "-1"                   # never unload the model between questions
     env["OLLAMA_NUM_PARALLEL"] = "1"                  # one request at a time: whole context each
-    proc = subprocess.Popen(["ollama", "serve"], stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, env=env)
+    env["OLLAMA_FLASH_ATTENTION"] = "1"               # needed for a quantised KV cache
+    env["OLLAMA_KV_CACHE_TYPE"] = KV_CACHE_TYPE       # smaller context memory -> fits on 2x T4
+    log_path = "/kaggle/working/ollama.log" if os.path.isdir("/kaggle/working") else "/tmp/ollama.log"
+    log(f"Ollama server log: {log_path}  (check it for CPU offload / out-of-memory)")
+    ollama_log = open(log_path, "a")
+    proc = subprocess.Popen(["ollama", "serve"], stdout=ollama_log, stderr=subprocess.STDOUT, env=env)
     import ollama
     client = ollama.Client(host="http://127.0.0.1:11434")
     for _ in range(60):
@@ -240,15 +252,60 @@ def pull_model(client, model):
     log("pull complete")
 
 
+def create_serve_model():
+    """Derive SERVE_MODEL from CHAT_MODEL with num_ctx baked in: Ollama's
+    OpenAI-compatible /v1 API cannot set the context size per request."""
+    modelfile = f"/tmp/{SERVE_MODEL}.Modelfile"
+    with open(modelfile, "w") as f:
+        f.write(f"FROM {CHAT_MODEL}\nPARAMETER num_ctx {CHAT_CONTEXT}\n")
+    subprocess.run(["ollama", "create", SERVE_MODEL, "-f", modelfile], check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    log(f"served model: {SERVE_MODEL} = {CHAT_MODEL} with num_ctx {CHAT_CONTEXT}")
+
+
 def test_chat(client):
-    """A short generation. Enough tokens that a model that reasons first still
-    answers, and thinking off where the Ollama client supports it."""
+    """A short generation (also loads the model onto the GPUs). Enough tokens
+    that a model that reasons first still answers; thinking off where supported."""
     msgs = [{"role": "user", "content": "Reply with just the word: ready"}]
     try:
-        r = client.chat(model=CHAT_MODEL, messages=msgs, options={"num_predict": 64}, think=False)
+        r = client.chat(model=SERVE_MODEL, messages=msgs, options={"num_predict": 64}, think=False)
     except TypeError:  # older ollama client without `think`
-        r = client.chat(model=CHAT_MODEL, messages=msgs, options={"num_predict": 64})
+        r = client.chat(model=SERVE_MODEL, messages=msgs, options={"num_predict": 64})
     return r["message"]["content"]
+
+
+def test_v1_tool_call():
+    """The Round-2 agent's exact path: OpenAI /v1 chat completions with a tool.
+    Returns (ok, detail)."""
+    import requests
+    body = {
+        "model": SERVE_MODEL, "temperature": 0,
+        "messages": [{"role": "user", "content": "What is the weather in Paris? Use the tool."}],
+        "tools": [{"type": "function", "function": {
+            "name": "get_weather", "description": "Current weather for a city",
+            "parameters": {"type": "object", "properties": {"city": {"type": "string"}},
+                           "required": ["city"]}}}],
+    }
+    if not CHAT_THINK:
+        body["reasoning_effort"] = "none"
+    try:
+        t0 = time.time()
+        r = requests.post("http://127.0.0.1:11434/v1/chat/completions", json=body, timeout=300).json()
+        msg = r["choices"][0]["message"]
+        calls = msg.get("tool_calls") or []
+        detail = (f"{len(calls)} tool call(s) {[c['function']['name'] for c in calls]}, "
+                  f"usage={r.get('usage')}, {time.time() - t0:.1f}s")
+        return bool(calls), detail
+    except Exception as e:
+        return False, f"error: {e}"
+
+
+def gpu_placement():
+    """`ollama ps` shows how the loaded model is split (want '100% GPU')."""
+    try:
+        return subprocess.run(["ollama", "ps"], capture_output=True, text=True, timeout=30).stdout.strip()
+    except Exception as e:
+        return f"ollama ps failed: {e}"
 
 
 def tools_supported(model):
@@ -306,7 +363,8 @@ def health():
     pulled = False
     if ENABLE_CHAT and ollama_client is not None:
         try:
-            pulled = CHAT_MODEL in [m["model"] for m in ollama_client.list().get("models", [])]
+            names = [m["model"] for m in ollama_client.list().get("models", [])]
+            pulled = any(n.split(":")[0] == SERVE_MODEL for n in names)
         except Exception:
             pulled = False
     return {"status": "ok", "embeddings_enabled": ENABLE_EMBEDDINGS, "chat_enabled": ENABLE_CHAT,
@@ -332,9 +390,10 @@ def chat_status():
     try:
         t0 = time.time()
         reply = test_chat(ollama_client)
-        return {"up": True, "model": CHAT_MODEL, "tools": tools_supported(CHAT_MODEL),
-                "context": CHAT_CONTEXT, "latency_ms": round((time.time() - t0) * 1000, 1),
-                "sample_reply": reply}
+        return {"up": True, "model": CHAT_MODEL, "served_as": SERVE_MODEL,
+                "tools": tools_supported(CHAT_MODEL), "context": CHAT_CONTEXT,
+                "latency_ms": round((time.time() - t0) * 1000, 1), "sample_reply": reply,
+                "gpu": gpu_placement()}
     except Exception as e:
         return {"up": False, "model": CHAT_MODEL, "error": str(e)}
 
@@ -363,7 +422,7 @@ def embed(req: EmbedRequest):
 @app.post("/chat", dependencies=CHAT)
 def chat(req: ChatRequest):
     try:
-        r = ollama_client.chat(model=CHAT_MODEL, messages=req.messages,
+        r = ollama_client.chat(model=SERVE_MODEL, messages=req.messages,
                                options={"temperature": req.temperature,
                                         "num_predict": req.max_tokens})
     except Exception as e:
@@ -375,18 +434,70 @@ def chat(req: ChatRequest):
 
 # OpenAI-compatible API: /v1/* is forwarded to Ollama's own OpenAI endpoint
 # (chat completions with tool calling and token usage, /v1/models). Clients
-# such as the Round-2 agent use LLM_BASE_URL=<public url>/v1, any API key.
+# such as the Round-2 agent use LLM_BASE_URL=<public url>/v1, any API key
+# (it must equal API_KEY when one is set) and any LLM_MODEL name: the request
+# is always served by SERVE_MODEL (CHAT_MODEL with the configured context).
+#
+# Non-streaming POSTs (what the agent sends) can take longer than Cloudflare's
+# ~100 s limit on a slow GPU, which would fail with HTTP 524. So the reply is
+# streamed: a whitespace byte every KEEPALIVE_EVERY_S seconds while Ollama
+# works, then the JSON body. Leading whitespace is valid JSON, so clients
+# parse it normally. The status is sent before the work finishes, so it is
+# always 200; an upstream error is returned as an OpenAI-style error body.
+def _rewrite_body(raw):
+    import json
+    try:
+        data = json.loads(raw)
+    except Exception:
+        return raw, False
+    if not isinstance(data, dict):
+        return raw, False
+    data["model"] = SERVE_MODEL
+    if not CHAT_THINK and "reasoning_effort" not in data and "reasoning" not in data:
+        data["reasoning_effort"] = "none"
+    return json.dumps(data).encode(), bool(data.get("stream"))
+
+
 @app.api_route("/v1/{path:path}", methods=["GET", "POST"], dependencies=CHAT)
 async def openai_compat(path: str, request: Request):
+    import asyncio
+    import json
     import httpx
-    body = await request.body()
-    async with httpx.AsyncClient(timeout=900) as client:
-        upstream = await client.request(
-            request.method, f"http://127.0.0.1:11434/v1/{path}", content=body,
-            headers={"Content-Type": request.headers.get("content-type", "application/json")},
-        )
-    return Response(content=upstream.content, status_code=upstream.status_code,
-                    media_type=upstream.headers.get("content-type"))
+    from fastapi.responses import StreamingResponse
+
+    url = f"http://127.0.0.1:11434/v1/{path}"
+    headers = {"Content-Type": request.headers.get("content-type", "application/json")}
+    raw = await request.body()
+    body, streaming = _rewrite_body(raw) if request.method == "POST" and raw else (raw, False)
+
+    if request.method != "POST" or streaming:   # GETs and client-side streams: plain pass-through
+        async with httpx.AsyncClient(timeout=900) as client:
+            upstream = await client.request(request.method, url, content=body, headers=headers)
+        return Response(content=upstream.content, status_code=upstream.status_code,
+                        media_type=upstream.headers.get("content-type"))
+
+    async def call_upstream():
+        async with httpx.AsyncClient(timeout=900) as client:
+            return await client.post(url, content=body, headers=headers)
+
+    async def with_keepalive():
+        task = asyncio.create_task(call_upstream())
+        while True:
+            done, _ = await asyncio.wait({task}, timeout=KEEPALIVE_EVERY_S)
+            if done:
+                break
+            yield b" "
+        try:
+            upstream = task.result()
+            if upstream.status_code >= 400:
+                yield json.dumps({"error": {"message": upstream.text[:2000],
+                                            "code": upstream.status_code}}).encode()
+            else:
+                yield upstream.content
+        except Exception as e:
+            yield json.dumps({"error": {"message": f"upstream failure: {e}", "code": 502}}).encode()
+
+    return StreamingResponse(with_keepalive(), media_type="application/json")
 
 
 # ------------------------------------------------------------ tunnel
@@ -447,6 +558,8 @@ def run_seed():
         proc, client = start_ollama()
         pull_model(client, CHAT_MODEL)
         proc.terminate()
+        log("NOTE: Kaggle output is capped at 20 GB; a larger model (e.g. the 25 GB "
+            "nemotron-3.5-lightning q4) cannot be cached this way and downloads on every run.")
     else:
         log("chat disabled: skipping the Ollama model pull")
     banner("SEED COMPLETE")
@@ -461,9 +574,10 @@ def run_seed():
 # ------------------------------------------------------------ MODE: serve
 def run_serve():
     global ollama_client
-    import torch
     import uvicorn
-    from sentence_transformers import SentenceTransformer
+    if ENABLE_EMBEDDINGS:
+        import torch
+        from sentence_transformers import SentenceTransformer
 
     tunnel_token = get_setting("CLOUDFLARE_TUNNEL_TOKEN", CLOUDFLARE_TUNNEL_TOKEN)
     tunnel_host = get_setting("CLOUDFLARE_TUNNEL_HOSTNAME", CLOUDFLARE_TUNNEL_HOSTNAME)
@@ -495,13 +609,18 @@ def run_serve():
         banner("STARTING OLLAMA + CHAT MODEL")
         ollama_proc, ollama_client = start_ollama()
         pull_model(ollama_client, CHAT_MODEL)
-        log(f"chat model ready: {CHAT_MODEL} (test reply: {test_chat(ollama_client)!r})")
+        create_serve_model()
+        log(f"chat model ready: {SERVE_MODEL} (test reply: {test_chat(ollama_client)!r})")
+        log("GPU placement (want 100% GPU; a CPU share means slow -> lower CHAT_CONTEXT "
+            "or pick a smaller model):\n" + gpu_placement())
         tools = tools_supported(CHAT_MODEL)
         if tools is False:
             log(f"WARNING: Ollama does not list TOOLS for {CHAT_MODEL}: the Round-2 agent needs tool "
                 "calling. Pick a tool-capable model (ollama.com/search?c=tools) in CHAT_MODEL.")
         else:
             log(f"tool calling: {'supported' if tools else 'unknown'}")
+        ok, detail = test_v1_tool_call()
+        log(f"/v1 tool-call self-test (the agent's path): {'PASS' if ok else 'FAIL'} -- {detail}")
     else:
         log("chat disabled (ENABLE_CHAT = False): Ollama is not started")
 
@@ -547,7 +666,9 @@ def run_serve():
     if ENABLE_CHAT:
         log(f"GET  {public_url}/chat/status     runs a real test generation")
         log(f"POST {public_url}/chat    " + '{"messages": [{"role": "user", "content": "hi"}]}')
-        log(f"OpenAI-compatible (Round-2 agent): LLM_BASE_URL={public_url}/v1  LLM_MODEL={CHAT_MODEL}")
+        log(f"OpenAI-compatible (Round-2 agent): LLM_PROVIDER=openai_compatible  "
+            f"LLM_BASE_URL={public_url}/v1  LLM_MODEL={SERVE_MODEL}  "
+            f"LLM_API_KEY={'<your API_KEY>' if API_KEY_VALUE else '<any value>'}")
     log("=" * 64)
 
     start = time.time()
