@@ -22,6 +22,7 @@
 - Query log: 298 lines for the two runs, equal to the number of TigerGraph trace steps in the two answer files (public run id `r2-20261130T110114Z`, hidden `r2-20261130T111129Z`).
 - Files: answers_public.jsonl, answers_hidden.jsonl, metrics.json, tg_query_log.jsonl, graph_counts.json, score_public.json, llm_cache_hidden.jsonl (the recorded model responses of the hidden run, 50 questions; replay commands in the README section "Reproducing the submission exactly"). The cache holds model outputs, tool calls and token usage only; it was checked for keys, headers and hosts before it was committed.
 - Note on the hidden run: it recorded its model responses (`R2_LLM_CACHE=record`) and this causes no change in agent behaviour.
+- Code pruned after this run (commit `9d76355`): the code of the rejected experimental mechanisms was removed; the default behaviour is unchanged (default prompt and tool specs equal the run's, and a strict replay of the hidden set from the cache above reproduces 50 of 50). The answer files were not regenerated.
 
 ## Earlier run on this model (code `ec40c33`, probe and hygiene off; replaced by the run above)
 
