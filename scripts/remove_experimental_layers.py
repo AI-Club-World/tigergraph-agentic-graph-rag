@@ -12,6 +12,7 @@ Layers (each is ADDITIVE to the graph the tagged submission serves; this undoes 
            The vertex and edge TYPES are part of the Round-1 schema and stay (empty, as before).
   sources  (R2_SOURCE_RESOLUTION, branch r2-graph-sources: backend/scripts/r2_add_sources.py)
            - the query r2_event_resolution
+           - the schema change job definition add_r2_sources (it blocks re-creating the edge types)
            - the edge types RECORD_SUPERSEDES (and reverse) and RECORD_CONTRADICTS, with their edges
            - every Source vertex, and with it its FROM_SOURCE / reverse edges
            The Source vertex type and FROM_SOURCE edge type exist in schema_round2.gsql and stay.
@@ -68,6 +69,11 @@ def drop_edges_job(graph: str, edge_types: list[str]) -> str:
             f"RUN SCHEMA_CHANGE JOB remove_r2_sources\nDROP JOB remove_r2_sources")
 
 
+def _job_exists(conn: Any, graph: str) -> bool:
+    out = str(conn.gsql(f"USE GRAPH {graph}\nSHOW JOB add_r2_sources"))
+    return "CREATE SCHEMA_CHANGE JOB add_r2_sources" in out
+
+
 def build_plan(conn: Any, graph: str, layers: list[str], keep_edge_types: bool) -> list[Step]:
     def queries() -> set[str]:
         return {n.rsplit("/", 1)[-1] for n in (conn.getInstalledQueries() or [])}
@@ -91,6 +97,10 @@ def build_plan(conn: Any, graph: str, layers: list[str], keep_edge_types: bool) 
                               lambda: "r2_event_resolution" in queries(),
                               lambda: conn.gsql(f"USE GRAPH {graph}\nDROP QUERY r2_event_resolution")))
             if not keep_edge_types:
+                steps.append(Step(
+                    "sources", "DROP JOB add_r2_sources (the layer's schema change job definition, no data)",
+                    lambda: _job_exists(conn, graph),
+                    lambda: conn.gsql(f"USE GRAPH {graph}\nDROP JOB add_r2_sources")))
                 steps.append(Step(
                     "sources", "schema change: DROP EDGE RECORD_SUPERSEDES (+reverse), RECORD_CONTRADICTS",
                     lambda: bool(set(SOURCES_EDGE_TYPES) & edge_types()),

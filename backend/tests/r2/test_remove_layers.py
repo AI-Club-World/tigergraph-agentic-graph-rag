@@ -40,7 +40,13 @@ class FakeConn:
         n, self.v[t] = self.v[t], 0
         return n
 
+    job = True
+
     def gsql(self, text):
+        if "SHOW JOB add_r2_sources" in text:
+            return "CREATE SCHEMA_CHANGE JOB add_r2_sources" if self.job else "none"
+        if "DROP JOB add_r2_sources" in text:
+            self.job = False
         self.writes.append(text.splitlines()[1] if text.startswith("USE") else text)
         if "DROP QUERY r2_semantic_search" in text:
             self.queries = [q for q in self.queries if "semantic" not in q]
@@ -57,7 +63,7 @@ def test_dry_run_is_the_default_and_writes_nothing(capsys):
     out = capsys.readouterr().out
     assert "DRY RUN" in out and "no changes made" in out and conn.writes == []
     for text in ("DROP QUERY r2_semantic_search", "DROP QUERY r2_event_resolution", "delete all Source vertices",
-                 "delete all Embedding_BGELarge vertices", "DROP EDGE RECORD_SUPERSEDES"):
+                 "delete all Embedding_BGELarge vertices", "DROP EDGE RECORD_SUPERSEDES", "DROP JOB add_r2_sources"):
         assert text in out
 
 
