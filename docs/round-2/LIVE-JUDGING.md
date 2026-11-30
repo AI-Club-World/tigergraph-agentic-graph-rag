@@ -11,7 +11,8 @@ Results are not repeated here: see `submission/round-2/metrics.json` for the num
 
 1. `.env` at the repo root (copy of `.env.example`) with the TigerGraph (`TG_*`) and LLM (`LLM_*`)
    settings used for the submission runs. Use the same `LLM_MODEL`, `R2_MAX_STEPS` (default `8`)
-   and `R2_TOOL_MODE` (unset = native tool calling) as for the submission.
+   and `R2_TOOL_MODE` (unset = native tool calling) as for the submission. The empty-result probe and
+   loop hygiene (`R2_EMPTY_PROBE`, `R2_LOOP_HYGIENE`) are on by default in code; leave them unset.
 2. TigerGraph workspace running (a stopped workspace answers HTTP 500/502 on `/api/restpp/echo`).
 3. Corpus loaded: `./build.sh docs/round-2/data/corpus.jsonl`; compare `out/r2/graph_counts.json`
    with the live counts.

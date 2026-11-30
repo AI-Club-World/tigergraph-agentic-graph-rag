@@ -29,7 +29,7 @@ and cost. The submitted copies of items 2-4, 6 and 7 (and `score_public.json`, `
 ## 2. Pre-submission checklist
 
 Ticked items are done and were verified against the files in `submission/round-2/`
-(see its `RUN-INFO.md`). Final run (code `ec40c33`, see `RUN-INFO.md`): public accuracy 91.3% (self-scored), 12,929 tokens per question; hidden 50/50 answered (39 answered, 4 partial, 7 not_in_corpus), 19,066 tokens per question; the validator reports 0 errors, the graph-determinism check passes. The earlier run (92.2% public, 14,340 tokens) is history: its model is retired. Left open: the tag and the package (done by the owner).
+(see its `RUN-INFO.md`). Final run (code `740860d`, see `RUN-INFO.md`; the empty-result probe and loop hygiene are on by default): public accuracy 92.8% (self-scored), 14,946 tokens per question; hidden 50/50 answered (42 answered, 2 partial, 6 not_in_corpus), 16,778 tokens per question; the validator reports 0 errors, the graph-determinism check passes, a strict replay of the hidden set reproduces 50/50. Evidence for the defaults: 3 runs against 3 on the public set, tokens per question -7.3% (CI -1,917 to -240), accuracy unchanged. The previous run (91.3% public, 12,929 tokens) and the earlier run (92.2%, 14,340 tokens) are history. Left open: the tag and the package (done by the owner).
 
 **Environment**
 - [x] TigerGraph workspace running and LLM credentials available; `.env` filled from `.env.example`.

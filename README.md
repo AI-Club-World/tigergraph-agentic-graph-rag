@@ -37,22 +37,22 @@ Round 2 adds the `ogr.r2` package, the `r2_*` GSQL queries and the two scripts. 
 
 ## Submitted run
 
-The files of the submitted run are in [`submission/round-2/`](submission/round-2/RUN-INFO.md): both answer files, `metrics.json`, `tg_query_log.jsonl`, `graph_counts.json` and the public score file. One public and one hidden run on the graph of the clean build, with a nemotron-family model served through NVIDIA's hosted API at temperature 0 and the default `R2_MAX_STEPS` (prompt `r2-agent-v5`, code `ec40c33`). The earlier submitted run (92.2% public, model since retired) is kept as history in `RUN-INFO.md`. The figures below are copied from `submission/round-2/metrics.json`, which is authoritative.
+The files of the submitted run are in [`submission/round-2/`](submission/round-2/RUN-INFO.md): both answer files, `metrics.json`, `tg_query_log.jsonl`, `graph_counts.json` and the public score file. One public and one hidden run on the graph of the clean build, with a nemotron-family model served through NVIDIA's hosted API at temperature 0 and the default `R2_MAX_STEPS` (prompt `r2-agent-v5`, code `740860d`; the empty-result probe and loop hygiene are on by default, see below). The earlier submitted run (92.2% public, model since retired) is kept as history in `RUN-INFO.md`. The figures below are copied from `submission/round-2/metrics.json`, which is authoritative.
 
 | | Public (50) | Hidden (50) |
 |---|---|---|
-| Accuracy | 91.3%, **self-scored** with our own fact-level scorer (`accuracy_method` in `metrics.json`); the organisers' key may differ | not computed by us |
-| Statuses (`answered` / `partial` / `not_in_corpus`) | 44 / 2 / 4 | 39 / 4 / 7 |
-| Tokens per question (average) | 12,929 | 19,066 |
-| Latency average / p50 / p95 | 10.1 s / 9.9 s / 18.9 s | 15.7 s / 12.2 s / 41.3 s |
-| LLM calls / TigerGraph queries per question | 2.70 / 2.50 | 3.26 / 3.56 |
-| Trace steps per question | 5.34 | 6.98 |
+| Accuracy | 92.8%, **self-scored** with our own fact-level scorer (`accuracy_method` in `metrics.json`); the organisers' key may differ | not computed by us |
+| Statuses (`answered` / `partial` / `not_in_corpus`) | 44 / 2 / 4 | 42 / 2 / 6 |
+| Tokens per question (average) | 14,946 | 16,778 |
+| Latency average / p50 / p95 | 11.7 s / 10.8 s / 24.1 s | 12.1 s / 9.8 s / 27.0 s |
+| LLM calls / TigerGraph queries per question | 2.94 / 2.80 | 3.00 / 3.16 |
+| Trace steps per question | 6.40 | 7.08 |
 | Answers with a TigerGraph step | 50 | 50 |
-| Run time | 507 s | 785 s |
+| Run time | 591 s | 608 s |
 
 The graph is the one from the clean build (about 800 s); it was not rebuilt for this run, and its live counts were verified equal to `graph_counts.json` before the runs (see `RUN-INFO.md`). Cost is reported as 0 because no per-token prices were configured (`R2_LLM_*_USD_PER_M`); tokens are the efficiency measure we stand behind.
 
-**Efficiency, honestly.** A question costs about 13k tokens on the public set and 19k on the hidden set, over about three LLM calls and three TigerGraph queries. The earlier submitted run (model since retired) used 14,340 and 16,454 tokens per question for 92.2% self-scored public accuracy: this run is about 10% lower on the public set and 16% higher on the hidden set, where seven not_in_corpus and four partial answers (repeated `find_events` and `text_search` calls) are the costly ones. Public accuracy varies by 1 to 4 points between repeated runs of the same code, so 91.3% here is within the noise of the 87.8 to 95.6% seen over the twelve evaluation runs (per-run values in [`docs/round-2/runs/evaluated-not-adopted.md`](docs/round-2/runs/evaluated-not-adopted.md)). All public accuracy figures are self-scored with our own scorer; hidden accuracy was not computed. Tool results are read back into the model, so questions that need many rows (lists, series) cost the most. Latency is lower than in the earlier run because the current model is faster and no rate-limit waits occurred. Runs use one worker (`--workers 1`, the default) for determinism, so latency is the per-question wall-clock time.
+**Efficiency, honestly.** A question costs about 15k tokens on the public set and 17k on the hidden set, over about three LLM calls and three TigerGraph queries. Two features are on by default since this run: the empty-result probe (an empty search also lists the nearest stored values) and loop hygiene (an exact repeat of an earlier call is not run again; `R2_EMPTY_PROBE=0` and `R2_LOOP_HYGIENE=0` turn them off). The reason is a controlled comparison on the public set, 3 runs against 3 with the same model and otherwise identical code: tokens per question -7.3% (95% CI -1,917 to -240), accuracy unchanged (92.4 against 91.8, CI -1.4 to +2.7 points). The figures in the table are one run each and vary by about +-3 points of accuracy and several hundred tokens between runs of the same code; the previous run without the two features had 12,929 and 19,066 tokens per question and 91.3% public accuracy, so a single pair of runs does not show the effect. The earlier submitted run (model since retired) used 14,340 and 16,454 tokens per question for 92.2% self-scored public accuracy. Public accuracy varies by 1 to 4 points between repeated runs of the same code (87.8 to 95.6% over the evaluation runs, per-run values in [`docs/round-2/runs/evaluated-not-adopted.md`](docs/round-2/runs/evaluated-not-adopted.md)). All public accuracy figures are self-scored with our own scorer; hidden accuracy was not computed. Runs use one worker (`--workers 1`, the default) for determinism, so latency is the per-question wall-clock time.
 
 ### Ablation: does the graph help?
 
@@ -209,7 +209,7 @@ submitted answer and trace and, for the evidence, run `scripts/evidence_chain.py
 ### Experimental options and what was evaluated
 
 `R2_COUNT_ROWS`, `R2_NO_NEW_EVIDENCE_STOP`, `R2_STATUS_VERIFY`, `R2_AUTHORITY_ORDER`, `R2_NGRAM_INDEX` and
-`R2_STEP_MAX_TOKENS` are experimental and off by default; the submitted behaviour does not depend on them.
+`R2_STEP_MAX_TOKENS` are experimental and off by default; the submitted behaviour does not depend on them. `R2_EMPTY_PROBE` and `R2_LOOP_HYGIENE` are the exception: on by default in code, `0` turns each off.
 
 **Evaluated, not adopted.** A revised prompt (`r2-agent-v6`) and the feature options above were compared with the
 `r2-agent-v5` baseline on the public set and did not beat it, so v5 stays. Because the model behind the first
