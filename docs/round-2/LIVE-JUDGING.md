@@ -15,7 +15,7 @@ Results are not repeated here: see `submission/round-2/metrics.json` for the num
 2. TigerGraph workspace running (a stopped workspace answers HTTP 500/502 on `/api/restpp/echo`).
 3. Corpus loaded: `./build.sh docs/round-2/data/corpus.jsonl`; compare `out/r2/graph_counts.json`
    with the live counts.
-4. Checkout the submission tag `round2-submission-v2` with a clean working tree (`round2-submission` is the earlier v5 submission, whose model was retired).
+4. Checkout the submission tag `round2-submission` with a clean working tree (the tag was moved from the earlier v5 commit d9c1b99, whose model was retired, to this submission).
 5. Backend and UI:
    ```bash
    python -m uvicorn ogr.api.main:app --app-dir backend/src --host 127.0.0.1 --port 8000
