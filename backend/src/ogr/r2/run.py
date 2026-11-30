@@ -43,13 +43,15 @@ def make_graph(backend: str, corpus: str | Path, config: RunConfig) -> R2Graph:
         from ogr.r2.corpus_model import build_model
         from ogr.r2.local_graph import LocalR2Graph
         from ogr.r2.ngram_index import attach_ngram_model
+        from ogr.r2.probe import attach_name_index
 
-        return attach_ngram_model(LocalR2Graph(build_model(corpus)), corpus)
+        return attach_name_index(attach_ngram_model(LocalR2Graph(build_model(corpus)), corpus), corpus)
     from ogr.graph.client import TigerGraphClient
     from ogr.r2.graph_backend import TigerGraphR2
     from ogr.r2.ngram_index import attach_ngram_model
+    from ogr.r2.probe import attach_name_index
 
-    return attach_ngram_model(TigerGraphR2(TigerGraphClient(config)), corpus)
+    return attach_name_index(attach_ngram_model(TigerGraphR2(TigerGraphClient(config)), corpus), corpus)
 
 
 def read_questions(path: str | Path) -> list[dict]:
