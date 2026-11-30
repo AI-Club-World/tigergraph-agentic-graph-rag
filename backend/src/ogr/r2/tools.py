@@ -127,7 +127,9 @@ FINISH_SPEC: dict[str, Any] = {
 }
 
 # source_records accepts (and drops) an `as_of` argument although the spec does not list it: a model that
-# sends one is not told the call is invalid, and the graph query never sees it.
+# sends one is not told the call is invalid, and the graph query never sees it. This stays on purpose: a
+# model-sent as_of is dropped rather than raising, so the default path (and replays of recorded runs) behave
+# exactly as when the argument was still documented.
 _AS_OF = {"type": "string", "description": "ignored"}
 
 TOOL_SPECS = [{"type": "function", "function": s} for s in _SPECS]
@@ -364,7 +366,7 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
     if name == "rank_rows":
         return _rank(ctx, params, trace)
     if name == "source_records":
-        params.pop("as_of", None)
+        params.pop("as_of", None)  # dropped, not an error: see the comment at _AS_OF
     if name == "read_document":
         params["max_chars"] = min(int(params.get("max_chars") or READ_CHARS), 6000)
 

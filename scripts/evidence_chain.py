@@ -82,7 +82,8 @@ def _cell(value: Any) -> str:
 def render(rec: dict[str, Any], question: str, log: dict[tuple[str, int], dict[str, Any]],
            corpus: dict[str, dict[str, str]]) -> str:
     qid = rec["qid"]
-    out = [f"## {qid}", "", f"**Question:** {question or '(not stored in the answers file; pass --questions)'}", ""]
+    shown_question = question or "(not stored in the answers file; pass --questions)"
+    out = [f"## {qid}", "", f"**Question:** {shown_question}", ""]
     out += ["### Steps", "", "| # | tool | TigerGraph | query | params | rows | ms | tokens in/out | note |",
             "|---|---|---|---|---|---|---|---|---|"]
     for s in rec.get("trace", []):
@@ -121,9 +122,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Render the evidence chain of Round 2 answers as Markdown.")
     ap.add_argument("--answers", required=True, type=Path, help="answers JSONL (traces inside)")
     ap.add_argument("--qid", default="all", help="one qid, or 'all' (default)")
-    ap.add_argument("--query-log", type=Path, default=None, help="tg_query_log.jsonl (adds timestamps)")
-    ap.add_argument("--corpus", type=Path, default=None, help="corpus.jsonl (adds titles, authority, dates)")
-    ap.add_argument("--questions", type=Path, default=None, help="a PUBLIC questions file (adds the question)")
+    ap.add_argument("--query-log", type=Path, default=None,
+                    help="tg_query_log.jsonl (adds timestamps)")
+    ap.add_argument("--corpus", type=Path, default=None,
+                    help="corpus.jsonl (adds titles, authority, dates)")
+    ap.add_argument("--questions", type=Path, default=None,
+                    help="a PUBLIC questions file (adds the question)")
     ap.add_argument("--out", type=Path, default=None, help="write here instead of stdout")
     args = ap.parse_args(argv)
 
@@ -133,8 +137,11 @@ def main(argv: list[str] | None = None) -> int:
         if not records:
             print(f"qid {args.qid} not found in {args.answers}", file=sys.stderr)
             return 2
-    questions, log, corpus = load_questions(args.questions), load_log(args.query_log), load_corpus(args.corpus)
-    text = "# Evidence chain\n\n" + "\n".join(render(r, questions.get(r["qid"], ""), log, corpus) for r in records)
+    questions = load_questions(args.questions)
+    log = load_log(args.query_log)
+    corpus = load_corpus(args.corpus)
+    rendered = (render(r, questions.get(r["qid"], ""), log, corpus) for r in records)
+    text = "# Evidence chain\n\n" + "\n".join(rendered)
     if args.out:
         args.out.write_text(text, encoding="utf-8")
     else:

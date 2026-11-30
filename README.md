@@ -92,7 +92,7 @@ python3 -m pip install -r backend/requirements.lock && python3 -m pip install --
 ./run.sh docs/round-2/data/questions_hidden.jsonl answers_hidden.jsonl
 ```
 
-That is six commands from a clean checkout. `run.sh` resumes an existing answers file (`FRESH=1` starts clean); `total_run_time_s` accumulates across a resume (kept in `<answers>.runtime`; `RUN_TIME_S=<seconds>` overrides it). Both scripts run from any directory and load `.env`. The hidden file is read only to be answered.
+That is six commands from a clean checkout. `run.sh` resumes an existing answers file (`FRESH=1` starts clean); `total_run_time_s` accumulates across a resume (kept in `<answers>.runtime`; `RUN_TIME_S=<seconds>` overrides it). Both scripts run from any directory and load `.env`. On Windows, `run.bat <questions> <answers>` does the same as `run.sh` (same arguments, `FRESH`, `RUN_TIME_S` and `MECHANISMS`; it has not been run on Windows by us); the Round-1 dev-server launcher that used to be `run.bat` is `archive-round-1/run-dev-servers.bat`. The hidden file is read only to be answered.
 
 Individual steps (flags checked with `--help`):
 

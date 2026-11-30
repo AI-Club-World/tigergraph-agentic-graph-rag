@@ -478,7 +478,7 @@ Screen detail: `UI-SPEC.md`.
 
 ### 12.3 Other
 
-API server: `python -m uvicorn ogr.api.main:app --app-dir backend/src --host 127.0.0.1 --port 8000` (host/port are uvicorn flags, not env vars). Windows launcher: `run.bat`. Hosting: `DEPLOY.md`. Corpus attribution (CC BY-SA 4.0): `ATTRIBUTION.md`.
+API server: `python -m uvicorn ogr.api.main:app --app-dir backend/src --host 127.0.0.1 --port 8000` (host/port are uvicorn flags, not env vars). Windows launcher: `archive-round-1/run-dev-servers.bat` (formerly `run.bat`). Hosting: `DEPLOY.md`. Corpus attribution (CC BY-SA 4.0): `ATTRIBUTION.md`.
 
 ## 13. Technical Decisions — all closed
 

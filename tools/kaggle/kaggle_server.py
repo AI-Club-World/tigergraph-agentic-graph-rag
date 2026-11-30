@@ -61,7 +61,8 @@ KEEPALIVE_EVERY_S = 15            # /v1 sends a whitespace byte this often while
 MODEL_REGISTRY = {
     "qwen3-embedding-0.6b": {
         "repo": "Qwen/Qwen3-Embedding-0.6B",
-        "query_prefix": "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: ",
+        "query_prefix": ("Instruct: Given a web search query, "
+                         "retrieve relevant passages that answer the query\nQuery: "),
         "passage_prefix": "",
         "trust_remote_code": False,
     },
@@ -165,10 +166,10 @@ def setup_cache_dirs():
 
 HF_DIR, OLLAMA_DIR = setup_cache_dirs()
 
-from huggingface_hub import login, snapshot_download, list_repo_files  # noqa: E402
-from fastapi import Depends, FastAPI, Header, HTTPException, Request   # noqa: E402
-from fastapi.responses import Response                                  # noqa: E402
-from pydantic import BaseModel                                          # noqa: E402
+from fastapi import Depends, FastAPI, Header, HTTPException, Request  # noqa: E402
+from fastapi.responses import Response  # noqa: E402
+from huggingface_hub import list_repo_files, login, snapshot_download  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
 
 HF_TOKEN_VALUE = get_setting("HF_TOKEN", HF_TOKEN)
 API_KEY_VALUE = get_setting("API_KEY", API_KEY)
@@ -426,7 +427,7 @@ def chat(req: ChatRequest):
                                options={"temperature": req.temperature,
                                         "num_predict": req.max_tokens})
     except Exception as e:
-        raise HTTPException(500, f"chat inference error: {e}")
+        raise HTTPException(500, f"chat inference error: {e}") from e
     return {"model": CHAT_MODEL, "content": r["message"]["content"],
             "usage": {"prompt_tokens": r.get("prompt_eval_count"),
                       "completion_tokens": r.get("eval_count")}}
@@ -462,6 +463,7 @@ def _rewrite_body(raw):
 async def openai_compat(path: str, request: Request):
     import asyncio
     import json
+
     import httpx
     from fastapi.responses import StreamingResponse
 
@@ -654,7 +656,10 @@ def run_serve():
     log(f"Tunnel      : {mode_label}")
     log(f"Public URL  : {public_url}")
     log(f"Embeddings  : {list(LOADED.keys()) if ENABLE_EMBEDDINGS else 'DISABLED'}")
-    log(f"Chat model  : {f'{CHAT_MODEL}  (Ollama, context {CHAT_CONTEXT}, tools: {tools})' if ENABLE_CHAT else 'DISABLED'}")
+    chat_desc = "DISABLED"
+    if ENABLE_CHAT:
+        chat_desc = f"{CHAT_MODEL}  (Ollama, context {CHAT_CONTEXT}, tools: {tools})"
+    log(f"Chat model  : {chat_desc}")
     log(f"API key     : {'REQUIRED (header X-API-Key)' if API_KEY_VALUE else 'not set (endpoints are open)'}")
     log("-" * 64)
     log(f"GET  {public_url}/health          fast check, no inference")

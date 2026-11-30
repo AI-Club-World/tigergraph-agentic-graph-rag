@@ -111,6 +111,8 @@ class RunConfig(BaseModel):
 
     # LLM parameters
     llm_provider: str = Field(default_factory=lambda: _env("LLM_PROVIDER", "openai_compatible"))
+    # Round-1 local default (paired with the local Ollama base URL below); Round-2 runs set LLM_MODEL
+    # explicitly (see .env.example).
     llm_model: str = Field(default_factory=lambda: _env("LLM_MODEL", "qwen2.5:7b-instruct"))
     llm_base_url: str | None = Field(default_factory=lambda: _env("LLM_BASE_URL", "http://localhost:11434/v1"))
     llm_api_key: str | None = Field(default_factory=lambda: _env("LLM_API_KEY") or None)

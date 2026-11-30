@@ -43,7 +43,7 @@ once in two terminals, pointed at each other. The frontend can also run alone
 on fixture data (mock mode). Mock mode is **off** by default. See
 [Mock mode](#mock-mode).
 
-On Windows, `run.bat` opens both dev servers in separate windows. It uses
+On Windows, `archive-round-1/run-dev-servers.bat` (the Round-1 `run.bat`, moved there when the root `run.bat` became the Round-2 run launcher) opens both dev servers in separate windows. It uses
 `backend/run-backend.bat`, which expects a virtual environment at
 `backend/.venv`, and `frontend/run-frontend.bat`.
 
