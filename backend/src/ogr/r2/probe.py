@@ -14,6 +14,7 @@ sorted by value, so the same input always gives the same output.
 from __future__ import annotations
 
 import re
+import threading
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
@@ -105,15 +106,17 @@ def build_name_index(model: Any) -> NameIndex:
 
 
 _INDEX_CACHE: dict[str, NameIndex] = {}
+_INDEX_LOCK = threading.Lock()
 
 
 def _cached_index(path: str) -> NameIndex:
     """The name index for a corpus file, built once per process."""
-    if path not in _INDEX_CACHE:
-        from ogr.r2.corpus_model import build_model
+    with _INDEX_LOCK:  # concurrent first requests build the index once, not once each
+        if path not in _INDEX_CACHE:
+            from ogr.r2.corpus_model import build_model
 
-        _INDEX_CACHE[path] = build_name_index(build_model(path))
-    return _INDEX_CACHE[path]
+            _INDEX_CACHE[path] = build_name_index(build_model(path))
+        return _INDEX_CACHE[path]
 
 
 def attach_name_index(graph: Any, corpus: Any = None) -> Any:

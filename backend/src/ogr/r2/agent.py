@@ -20,7 +20,7 @@ from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from ogr.common.config import RunConfig, get_default_config
 from ogr.common.llm import invoke_and_count
 from ogr.r2 import llm_cache
-from ogr.r2.features import effective_mechanisms, pinned_settings, requested_mechanisms
+from ogr.r2.features import MECHANISM_DEFAULTS, effective_mechanisms, pinned_settings, requested_mechanisms
 from ogr.r2.graph_backend import R2Graph
 from ogr.r2.output import STATUSES, AnswerRecord
 from ogr.r2.querylog import QueryLog
@@ -226,7 +226,9 @@ def _answer_question(qid: str, question: str, graph: R2Graph, model: Any, config
     started = time.perf_counter()
     trace = TraceRecorder(qid, querylog)
     requested = requested_mechanisms()
-    if requested is not None:  # a per-request choice is traced; environment-only settings do not change it
+    if requested is not None and switches != MECHANISM_DEFAULTS:
+        # a per-request choice is traced only when it leaves the submitted configuration; a request that
+        # names the defaults (what the page sends) adds no step, so its trace equals the submitted one
         trace.local("mechanisms", 0, note=f"requested {_describe_switches(requested)}; "
                                           f"effective {_describe_switches(switches)}")
     ctx = ToolContext()

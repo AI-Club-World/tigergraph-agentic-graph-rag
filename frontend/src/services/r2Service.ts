@@ -1,5 +1,6 @@
 import { config } from '../config'
 import { get, post } from './http'
+import { nonDefaultMechanisms } from '../r2Mechanisms'
 import type { R2Answer, R2Mechanisms, R2ServiceStatus } from '../types'
 
 /** A corpus document a citation points at: its title, source page (https only) and first part of text. */
@@ -17,7 +18,8 @@ export async function askRound2(question: string, mechanisms?: R2Mechanisms): Pr
     throw new Error('The Round 2 agent needs the live backend (VITE_USE_MOCK_API is on).')
   }
   const body: Record<string, unknown> = { question, backend: 'tigergraph' }
-  if (mechanisms) body.mechanisms = mechanisms
+  const changed = mechanisms ? nonDefaultMechanisms(mechanisms) : {}
+  if (Object.keys(changed).length > 0) body.mechanisms = changed  // only what leaves the submitted defaults
   return post<R2Answer>('/r2/ask', body)
 }
 

@@ -169,3 +169,39 @@ def test_probe_index_is_attached_once_and_shared(tmp_path, mini_corpus):  # noqa
     attach_name_index(a, mini_corpus)
     attach_name_index(b, mini_corpus)
     assert a.name_index is not None and a.name_index is b.name_index
+
+
+def test_trace_step_only_when_the_effective_switches_leave_the_defaults(mini_model):  # noqa: F811
+    from ogr.common.config import RunConfig
+    from ogr.r2.agent import answer_question
+    from ogr.r2.local_graph import LocalR2Graph
+
+    def run(requested):
+        with mechanisms(requested):
+            return answer_question("q", "?", LocalR2Graph(mini_model), FakeModel([msg(finish(answer="x"))]),
+                                   RunConfig(llm_max_retries=0, llm_backoff_base_s=0.0))
+
+    # naming the defaults (what the page sends with no change) adds no step: the trace equals the submitted one
+    named = run({"probe_hygiene": True, "graph_off": False, "vector_search": False})
+    assert all(s["tool"] != "mechanisms" for s in named.trace)
+    assert named.mechanisms == MECHANISM_DEFAULTS
+    # a non-default choice is traced
+    off = run({"graph_off": True})
+    assert any(s["tool"] == "mechanisms" for s in off.trace)
+
+
+def test_api_defaults_are_the_features_defaults():
+    import ogr.api.main as api_main
+
+    assert api_main.R2_MECHANISM_DEFAULTS == MECHANISM_DEFAULTS
+    assert set(api_main.R2MechanismName.__args__) == set(MECHANISM_DEFAULTS)  # type: ignore[attr-defined]
+
+
+def test_frontend_defaults_copy_equals_the_backend_defaults():
+    import re
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[3] / "frontend" / "src" / "r2Mechanisms.ts").read_text(encoding="utf-8")
+    body = re.search(r"R2_MECHANISM_DEFAULTS: R2Mechanisms = \{([^}]*)\}", text).group(1)
+    copy = {k.strip(): v.strip() == "true" for k, v in (p.split(":") for p in body.split(",") if p.strip())}
+    assert copy == MECHANISM_DEFAULTS

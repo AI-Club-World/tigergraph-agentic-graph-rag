@@ -71,6 +71,7 @@ from ogr.pipelines.p2_graphrag import run_p2_graphrag
 from ogr.pipelines.p3_agentic.orchestrator import astream_p3_agentic
 from ogr.r2 import run as r2_run
 from ogr.r2.agent import answer_question as r2_answer_question
+from ogr.r2.features import MECHANISM_DEFAULTS
 
 logger = logging.getLogger(__name__)
 
@@ -1537,7 +1538,7 @@ _R2_UNREACHABLE = ("connection", "connect", "timed out", "timeout", "unreachable
 # an unknown name is a 422, and raw environment variable names are never accepted. Only the switches a
 # request names are overridden; the rest follow the environment, which by default is the submitted
 # configuration. The answer reports the effective switches.
-R2_MECHANISM_DEFAULTS: dict[str, bool] = {"probe_hygiene": True, "graph_off": False, "vector_search": False}
+R2_MECHANISM_DEFAULTS: dict[str, bool] = dict(MECHANISM_DEFAULTS)  # one source of truth: r2/features.py
 R2MechanismName = Literal["probe_hygiene", "graph_off", "vector_search"]
 
 

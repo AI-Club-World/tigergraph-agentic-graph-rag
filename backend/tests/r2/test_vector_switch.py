@@ -128,16 +128,21 @@ def test_concurrent_requests_see_only_their_own_vector_switch():
 # --- availability: query installed AND embedding host answers, cached ~60 s -------------------------
 
 class _Conn:
-    def __init__(self, names):
+    def __init__(self, names, vectors=18811):
         self.names = names
+        self.vectors = vectors
+
+    def getVertexCount(self, vertex_type):  # noqa: N802 - pyTigerGraph's name
+        assert vertex_type == "Embedding_BGELarge"
+        return self.vectors
 
     def getInstalledQueries(self):  # noqa: N802 - pyTigerGraph's name
         return [f"GET /query/OlympicGraphRAG/{n}" for n in self.names]
 
 
 class _Client:
-    def __init__(self, names):
-        self.conn = _Conn(names)
+    def __init__(self, names, vectors=18811):
+        self.conn = _Conn(names, vectors)
 
     def _ensure_connection(self):
         pass
@@ -168,6 +173,11 @@ def test_available_only_when_query_installed_and_host_answers(host):
     down = vector_status.availability(_Client(["r2_semantic_search"]), force=True)
     assert not down.available and "did not answer" in down.reason and down.query_installed
     assert "http" not in down.reason  # the host name is never in the reason
+
+
+def test_query_installed_but_no_vectors_loaded_is_unavailable(host):
+    status = vector_status.availability(_Client(["r2_semantic_search"], vectors=0), force=True)
+    assert not status.available and not status.query_installed and "no vectors are loaded" in status.reason
 
 
 def test_host_not_configured_is_unavailable(monkeypatch):

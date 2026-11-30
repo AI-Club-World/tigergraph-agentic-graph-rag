@@ -89,9 +89,13 @@ def _check_query(graph_or_client: Any) -> tuple[bool, str | None]:
             if conn is None:
                 return False, "TigerGraph is not reachable"
             names = {n.rsplit("/", 1)[-1] for n in conn.getInstalledQueries()}
-            if SEMANTIC_QUERY in names:
-                return True, None
-            return False, f"the {SEMANTIC_QUERY} query is not installed (run ./build.sh --embeddings)"
+            if SEMANTIC_QUERY not in names:
+                return False, f"the {SEMANTIC_QUERY} query is not installed (run ./build.sh --embeddings)"
+            # a cheap count: the installed query alone is not enough, the vectors must be loaded
+            vectors = int(conn.getVertexCount("Embedding_BGELarge") or 0)
+            if vectors <= 0:
+                return False, "the query is installed but no vectors are loaded (run ./build.sh --embeddings)"
+            return True, None
         from ogr.common.embedding_models import resolve_model
         from ogr.r2.embed_build import MODEL_KEY, EmbeddingCache, cache_dir
 
