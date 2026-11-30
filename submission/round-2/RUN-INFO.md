@@ -21,6 +21,7 @@
 - Files: answers_public.jsonl, answers_hidden.jsonl, metrics.json, tg_query_log.jsonl, graph_counts.json, score_public.json, llm_cache_hidden.jsonl (the recorded model responses of the hidden run, 132 KB, 50 questions; replay commands in the README section "Reproducing the submission exactly"). The cache was checked for secrets before it was committed: it holds model outputs, tool calls and token usage only, no keys, headers or URLs.
 - Hidden status mix: 7 not_in_corpus and 4 partial answers, which tend to loop on `find_events` and `text_search`; hidden tokens (19.1k per question) are above the previous submission's hidden run (16.5k).
 - Note on the hidden run: it recorded its model responses (`R2_LLM_CACHE=record`; the trace steps still carry `cache: "off"`); this causes no change in agent behaviour. `R2_LLM_CACHE=record` was set on the hidden run only.
+- 2026-11-30: Strict replay of the hidden set from the shipped cache reproduced 50/50 answers and TG query sequences (status, answer, citations, query names, params and row counts all identical; 163 cache hits, 0 misses; `R2_LLM_CACHE=replay R2_LLM_CACHE_STRICT=1`, TigerGraph live, run from a clean checkout of `63b9164` through `./run.sh`, 15 s).
 
 ## Previous submission (v5, model since retired)
 
