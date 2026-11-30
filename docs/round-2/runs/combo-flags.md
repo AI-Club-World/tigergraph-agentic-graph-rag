@@ -19,11 +19,11 @@ flags has not been measured here.
 | `R2_STEP_MAX_TOKENS` | Output-token cap for tool-calling turns (number, default 0 = off; the final turn keeps `LLM_MAX_TOKENS`) | Part of v6 arm A (default 1500 there); not measured separately | 80d4ed6 (off by default since 39a5c6c) |
 | `R2_PROMPT_SHAPE` | Appends to the list-answer rule: include the field names and labels the tool rows give | In arm A (87.2); a repeated BASE run showed the same shape losses, so not shown to be the cause | 80d4ed6 / 222e321 |
 | `R2_PROMPT_REGISTERED_V6` | Rewords "Registered is not competed" to "A count of entries or registrations is not a count of starters or results unless the source says so" | In arm A (87.2); not measured separately | 80d4ed6 / 222e321 |
+| `R2_GATED_VOTE` | Gated self-consistency on the finish turn (see the commit and `features.py`) | No measured result recorded here | 1835ea1 (`r2-gated-vote-2`) |
 | `R2_EMPTY_PROBE` | An empty search also lists the nearest stored values | No measured result recorded | be2c639 |
 | `R2_LOOP_HYGIENE` | An exact repeat of an earlier tool call is not run again | No measured result recorded | be2c639 |
 
-Not yet merged: `R2_GATED_VOTE` (branch `r2-gated-vote`, no new commits when this branch was cut) and
-`R2_SEMANTIC_SEARCH` (branch `r2-graph-vectors`). `active_tool_names()` in `backend/src/ogr/r2/tools.py` holds
+Not yet merged: `R2_SEMANTIC_SEARCH` (branch `r2-graph-vectors`). `active_tool_names()` in `backend/src/ogr/r2/tools.py` holds
 a comment marking where a further flag-gated tool goes. `R2_LLM_CACHE` and the instability scripts were already
 in the base and are unchanged.
 
