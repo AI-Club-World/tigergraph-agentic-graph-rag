@@ -16,6 +16,7 @@ try:
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend" / "src"))
 
+from ogr.r2.features import MECHANISM_DEFAULTS
 from ogr.r2.metrics import Prices, compute_set_metrics
 from ogr.r2.output import STATUSES, AnswerRecord
 
@@ -254,6 +255,7 @@ def _validate_answer_row(
             output_tokens=out_tok,
             latency_ms=lat_ms,
             trace=list(trace),
+            mechanisms=row.get("mechanisms") if isinstance(row.get("mechanisms"), dict) else None,
         )
     return record, tg_steps
 
@@ -411,8 +413,8 @@ def _check_metrics(
             accuracy_method=acc_method,
         )
         for key, expected in recomputed.items():
-            if key == "mechanisms" and key not in sec:
-                continue  # optional: files made before the mechanism switches carry no such field
+            if key == "mechanisms" and key not in sec and expected == MECHANISM_DEFAULTS:
+                continue  # optional only for default-switch sets (files made before the switches existed)
             if key not in sec:
                 errors.append(f"metrics.json[{set_name}]: missing key '{key}'")
                 continue

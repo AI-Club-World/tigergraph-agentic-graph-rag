@@ -222,7 +222,7 @@ prompt, step cap off) matched it over three runs each (92.5% against 92.0%, toke
 Two switches can be set per question, without restarting anything, so a judge can compare the agent with and without a mechanism:
 
 - `probe_hygiene` (default on): the empty-result probe and the repeated-call hygiene in the loop. Same as `R2_EMPTY_PROBE` and `R2_LOOP_HYGIENE`.
-- `graph_off` (default off): the agent gets only the text tools (`text_search`, `read_document`). Same as `R2_TOOLSET=text_only`.
+- `graph_off` (default off; shown in the page as "Graph traversal off (text search only, ablation)"): the agent gets only the text tools (`text_search`, `read_document`), not the graph lookup tools. Those two tools still run as TigerGraph queries, so this switches off graph traversal, not TigerGraph. Same as `R2_TOOLSET=text_only`.
 
 They are a closed list. An unknown name is refused (HTTP 422 on `POST /r2/ask`, exit 2 on the CLI). Raw environment names are not accepted. Only the switches a request names are overridden; the rest follow the environment, which by default is the submitted configuration.
 

@@ -482,3 +482,28 @@ def test_metrics_without_the_optional_mechanisms_field_still_validate(tmp_path):
         assert metrics[section].pop("mechanisms")  # the fixture is made by the current code
     paths["metrics"].write_text(json.dumps(metrics), encoding="utf-8")
     assert _run_validate(paths).errors == []
+
+
+def test_missing_mechanisms_field_is_an_error_when_answers_used_non_default_switches(tmp_path):
+    paths = _make_valid_fixture(tmp_path)
+    rows = [json.loads(line) for line in paths["public_answers"].read_text(encoding="utf-8").splitlines() if line]
+    for r in rows:
+        r["mechanisms"] = {"probe_hygiene": False, "graph_off": False}
+    paths["public_answers"].write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    metrics = json.loads(paths["metrics"].read_text(encoding="utf-8"))
+    metrics["public"].pop("mechanisms")
+    paths["metrics"].write_text(json.dumps(metrics), encoding="utf-8")
+    assert any("mechanisms" in e for e in _run_validate(paths).errors)
+
+
+def test_non_default_switches_validate_when_metrics_record_them(tmp_path):
+    paths = _make_valid_fixture(tmp_path)
+    switches = {"probe_hygiene": True, "graph_off": True}
+    rows = [json.loads(line) for line in paths["public_answers"].read_text(encoding="utf-8").splitlines() if line]
+    for r in rows:
+        r["mechanisms"] = switches
+    paths["public_answers"].write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    metrics = json.loads(paths["metrics"].read_text(encoding="utf-8"))
+    metrics["public"]["mechanisms"] = switches
+    paths["metrics"].write_text(json.dumps(metrics), encoding="utf-8")
+    assert _run_validate(paths).errors == []

@@ -198,7 +198,7 @@ describe('Round2View mechanism switches', () => {
   it('starts with the submitted defaults: probe and hygiene on, graph off', () => {
     mount()
     expect(screen.getByRole('checkbox', { name: 'Empty-result probe + loop hygiene' })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: 'Graph off (text-only ablation)' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Graph traversal off (text search only, ablation)' })).not.toBeChecked()
   })
 
   it('sends the defaults when nothing is changed', async () => {
@@ -213,12 +213,12 @@ describe('Round2View mechanism switches', () => {
   it('sends graph off and labels the result as non-default', async () => {
     mocked.askRound2.mockResolvedValue(record())
     mount()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Graph off (text-only ablation)' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Graph traversal off (text search only, ablation)' }))
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
     expect(await screen.findByText(/Non-default settings, live model call, not the submitted configuration/))
       .toBeInTheDocument()
     expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: true })
-    expect(screen.getByText('Graph off (text-only ablation): on')).toBeInTheDocument()
+    expect(screen.getByText('Graph traversal off (text search only, ablation): on')).toBeInTheDocument()
   })
 
   it('shows the steps total in the answer', async () => {
@@ -230,13 +230,13 @@ describe('Round2View mechanism switches', () => {
 describe('Round2View reported switches', () => {
   it('shows the switches the answer reports, labelled non-default when they differ', async () => {
     await ask(record({ mechanisms: { probe_hygiene: true, graph_off: true } }))
-    expect(await screen.findByText('Graph off (text-only ablation): on')).toBeInTheDocument()
+    expect(await screen.findByText('Graph traversal off (text search only, ablation): on')).toBeInTheDocument()
     expect(screen.getByText(/Non-default settings, live model call/)).toBeInTheDocument()
   })
 
   it('shows no non-default label for the defaults', async () => {
     await ask(record({ mechanisms: { probe_hygiene: true, graph_off: false } }))
-    expect(await screen.findByText('Graph off (text-only ablation): off')).toBeInTheDocument()
+    expect(await screen.findByText('Graph traversal off (text search only, ablation): off')).toBeInTheDocument()
     expect(screen.queryByText(/Non-default settings/)).not.toBeInTheDocument()
   })
 })

@@ -34,9 +34,9 @@ Results are not repeated here: see `submission/round-2/metrics.json` for the num
   curl -s -X POST http://127.0.0.1:8000/r2/ask -H "Content-Type: application/json" \
     -d '{"question": "<QUESTION>", "backend": "tigergraph"}'
   ```
-- Demo: ask the same question twice, then on the second one untick "Graph off (text-only ablation)" and compare the badge,
-  tokens, steps and TigerGraph queries. Toggle graph off to see the ablation: the answer is a live model call with the
-  graph tools removed, and the page says it is not the submitted configuration.
+- Demo: ask the same question twice, then on the second one tick "Graph traversal off (text search only, ablation)" and compare the badge,
+  tokens, steps and TigerGraph queries. Ticking it shows the ablation: the answer is a live model call with the
+  graph lookup tools removed (text search still queries TigerGraph), and the page says it is not the submitted configuration.
 - Batch file instead of one question:
   `cd backend && python3 -m ogr.cli r2-run --questions <q.jsonl> --out /tmp/new.jsonl --query-log /tmp/new_tg_log.jsonl`
 

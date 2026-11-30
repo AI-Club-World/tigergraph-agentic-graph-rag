@@ -13,12 +13,12 @@ import type { R2Answer, R2Mechanisms, R2MechanismName, R2Status, R2TraceStep } f
 
 const MECHANISM_LABEL: Record<R2MechanismName, string> = {
   probe_hygiene: 'Empty-result probe + loop hygiene',
-  graph_off: 'Graph off (text-only ablation)',
+  graph_off: 'Graph traversal off (text search only, ablation)',
 }
 
 const MECHANISM_HELP: Record<R2MechanismName, string> = {
   probe_hygiene: 'Name-index probe for empty lookups, and repeated-call hygiene in the loop. On by default.',
-  graph_off: 'The agent gets no graph tools and answers from text only. Off by default.',
+  graph_off: 'The agent gets only the text tools (text search and read document), not the graph lookup tools. Text search itself still runs as a TigerGraph query. Off by default.',
 }
 
 const STATUS_LABEL: Record<R2Status, string> = {
