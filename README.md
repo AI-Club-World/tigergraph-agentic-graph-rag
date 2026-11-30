@@ -211,6 +211,11 @@ submitted answer and trace and, for the evidence, run `scripts/evidence_chain.py
 `R2_COUNT_ROWS`, `R2_NO_NEW_EVIDENCE_STOP`, `R2_STATUS_VERIFY`, `R2_AUTHORITY_ORDER`, `R2_NGRAM_INDEX` and
 `R2_STEP_MAX_TOKENS` are experimental and off by default; the submitted behaviour does not depend on them.
 
+`R2_SEMANTIC_SEARCH` (off by default; `tool` or `fallback`, see `docs/round-2/runs/semantic-search.md`) adds
+`semantic_search(query, k<=8)`: the query is embedded (a traced `llm` step) and the new TigerGraph query
+`r2_semantic_search` finds the nearest chunks by vector. It needs the chunk vectors, built additively and cached by
+`./build.sh --embeddings-only corpus.jsonl`; `scripts/remove_experimental_layers.py` removes them again.
+
 **Evaluated, not adopted.** A revised prompt (`r2-agent-v6`) and the feature options above were compared with the
 `r2-agent-v5` baseline on the public set and did not beat it, so v5 stays. Because the model behind the first
 submission is retired, v6, the options and the fixes were compared again with one available model: v6 and the

@@ -126,3 +126,9 @@ def _gated_vote_off(monkeypatch):
     """The existing suites pin the flag-off call sequence; R2_GATED_VOTE is tested in test_gated_vote.py,
     which sets it explicitly."""
     monkeypatch.delenv("R2_GATED_VOTE", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _semantic_search_off(monkeypatch):
+    """R2_SEMANTIC_SEARCH is off unless a test turns it on, whatever the environment says."""
+    monkeypatch.delenv("R2_SEMANTIC_SEARCH", raising=False)

@@ -31,6 +31,8 @@ from ogr.r2.corpus_model import CorpusModel, Event, contains_norm
 from ogr.r2.graph_backend import (
     _ALL_QUERY_NAMES,
     MAX_ENTITY_ROWS,
+    SEMANTIC_MAX_K,
+    SEMANTIC_QUERY,
     QueryResult,
     chunk_rows_within_budget,
     instant_key,
@@ -38,6 +40,7 @@ from ogr.r2.graph_backend import (
     search_groups,
     sport_matches,
     trim_text,
+    vector_label,
 )
 from ogr.r2.resolution import Resolution, derive_resolution, edge_views, resolve_rows
 
@@ -49,6 +52,7 @@ MEDALS = ("gold", "silver", "bronze")
 class LocalR2Graph:
     def __init__(self, model: CorpusModel) -> None:
         self.model = model
+        self._vectors: dict[str, list[float]] | None = None  # cached chunk vectors, loaded on first use
         self._events = model.event_by_id()
         self._resolution: Resolution | None = None
         self._sports = frozenset(e.sport for e in model.events)
@@ -321,6 +325,26 @@ class LocalR2Graph:
             } for _, _, _, _, c, full, words in scored[:max(0, int(limit))]]
 
         return self._run("text_search", params, body)
+
+    def semantic_search(self, query_vector: list[float], k: int = 5) -> QueryResult:
+        """Parity mirror of r2_semantic_search: cosine over the cached chunk vectors (R2_EMBED_CACHE_DIR).
+        Without a cache the call returns an error, never silent empty rows."""
+        k = max(1, min(int(k), SEMANTIC_MAX_K))
+        params = {"query_vector": vector_label(query_vector), "k": k}
+        started = time.perf_counter()
+        if self._vectors is None:
+            from ogr.r2.embed_build import EmbeddingCache, cache_dir
+            cache = EmbeddingCache(cache_dir(), len(query_vector))  # dim = the query vector's
+            self._vectors = cache.all_vectors() if len(cache) else {}
+        error = "" if self._vectors else "no cached chunk vectors (./build.sh --embeddings-only corpus.jsonl)"
+        by_id = {c.chunk_id: c for c in self.model.chunks}
+        from ogr.r2.embed_build import cosine_top
+        rows = [{"doc_id": c.doc_id, "title": self.model.titles.get(c.doc_id, ""), "chunk_id": c.chunk_id,
+                 "seq": c.seq, "score": round(score, 6), "text": trim_text(c.text)}
+                for cid, score in cosine_top(query_vector, self._vectors or {}, k)
+                if (c := by_id.get(cid)) is not None]
+        ms = round((time.perf_counter() - started) * 1000, 1)
+        return QueryResult(SEMANTIC_QUERY, params, rows, ms, error)
 
     def read_document(self, doc_id: str, max_chars: int = 6000) -> QueryResult:
         params = {"doc_id": doc_id}

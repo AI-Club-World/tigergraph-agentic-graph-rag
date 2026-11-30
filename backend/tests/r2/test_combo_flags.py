@@ -24,6 +24,7 @@ FLAGS = (
     "R2_CANONICAL_ORDER", "R2_CITATION_FILTER", "R2_SOURCE_RESOLUTION", "R2_COUNT_ROWS",
     "R2_NO_NEW_EVIDENCE_STOP", "R2_STATUS_VERIFY", "R2_AUTHORITY_ORDER", "R2_NGRAM_INDEX",
     "R2_PROMPT_SHAPE", "R2_PROMPT_REGISTERED_V6", "R2_EMPTY_PROBE", "R2_LOOP_HYGIENE", "R2_GATED_VOTE",
+    "R2_SEMANTIC_SEARCH",
 )
 
 
@@ -160,9 +161,18 @@ def test_count_rows_flag_adds_tool_and_prompt_rule(monkeypatch):
     assert agent.COUNT_ROWS_PROMPT in agent.system_prompt()
 
 
+def test_semantic_search_modes(monkeypatch):
+    assert "semantic_search" not in tools.active_tool_names()
+    monkeypatch.setenv("R2_SEMANTIC_SEARCH", "fallback")  # retry only: no extra tool offered
+    assert "semantic_search" not in tools.active_tool_names()
+    monkeypatch.setenv("R2_SEMANTIC_SEARCH", "tool")
+    assert "semantic_search" in tools.active_tool_names()
+    assert "semantic_search" in [s["function"]["name"] for s in tools.active_specs()]
+
+
 def test_all_flags_on_still_builds_prompt_and_specs(monkeypatch):
     for name in FLAGS:
-        monkeypatch.setenv(name, "1")
+        monkeypatch.setenv(name, "tool" if name == "R2_SEMANTIC_SEARCH" else "1")
     assert agent.system_prompt() and tools.active_specs()
     names = tools.active_tool_names()
     assert "count_rows" in names and "resolve_source_records" in names
