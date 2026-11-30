@@ -20,6 +20,13 @@ def add_parsers(subparsers) -> None:
     bd.add_argument("--corpus", required=True, help="corpus.jsonl")
     bd.add_argument("--counts", default="out/r2/graph_counts.json", help="Where to write vertex/edge counts")
 
+    em = subparsers.add_parser(
+        "r2-embed", help="Embed every Chunk (cached on disk) and store the vectors + r2_semantic_search "
+                         "in TigerGraph. ADDITIVE: never resets the graph")
+    em.add_argument("--corpus", required=True, help="corpus.jsonl")
+    em.add_argument("--cache-only", action="store_true", help="Embed into the local cache only")
+    em.add_argument("--report", default="out/r2/embeddings_report.json", help="Where to write the report")
+
     rn = subparsers.add_parser("r2-run", help="Answer a questions file with the Round-2 agent")
     rn.add_argument("--questions", required=True, help="questions JSONL (qid, question)")
     rn.add_argument("--out", required=True, help="answers JSONL (appended; qids already in it are skipped)")
@@ -99,6 +106,19 @@ def run_build(args: argparse.Namespace) -> int:
     report = build(args.corpus, TigerGraphClient(get_default_config()), counts_path=args.counts)
     print(json.dumps(report.graph, indent=2, sort_keys=True))
     print(f"graph counts -> {args.counts}")
+    return 0
+
+
+def run_embed(args: argparse.Namespace) -> int:
+    import logging
+
+    from ogr.r2.embed_build import run_embed as embed_build
+
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    report = embed_build(args.corpus, cache_only=args.cache_only)
+    Path(args.report).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.report).write_text(json.dumps(report.as_dict(), indent=2, sort_keys=True), encoding="utf-8")
+    print(json.dumps(report.as_dict(), indent=2, sort_keys=True))
     return 0
 
 

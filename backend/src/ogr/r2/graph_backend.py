@@ -25,8 +25,13 @@ from ogr.graph.client import NON_JSON_MESSAGE
 __all__ = [
     "QueryResult", "R2Graph", "TigerGraphR2", "QUERY_NAMES", "TEXT_TRIM", "MAX_ENTITY_ROWS",
     "MAX_SEARCH_TERMS", "search_groups", "sport_matches", "trim_text", "chunk_rows_within_budget",
-    "instant_key", "series_extremes", "medallist_rows",
+    "instant_key", "series_extremes", "medallist_rows", "SEMANTIC_QUERY", "SEMANTIC_MAX_K",
+    "semantic_row", "vector_label",
 ]
+
+# R2_SEMANTIC_SEARCH (off by default): not one of the ten tools, so not in QUERY_NAMES.
+SEMANTIC_QUERY = "r2_semantic_search"
+SEMANTIC_MAX_K = 8
 
 TEXT_TRIM = 2500  # characters of one chunk a search row carries
 MAX_ENTITY_ROWS = 200  # find_entities with no filter would otherwise return every film
@@ -250,8 +255,9 @@ class TigerGraphR2:
         self.client = client
 
     def _call(self, tool: str, params: dict[str, Any], mapper: Callable[[dict[str, Any]], Any],
-              post: Callable[[list[Any]], list[Any]] | None = None) -> QueryResult:
-        query = QUERY_NAMES[tool]
+              post: Callable[[list[Any]], list[Any]] | None = None, *, query: str | None = None,
+              shown_params: dict[str, Any] | None = None) -> QueryResult:
+        query = query or QUERY_NAMES[tool]
         started = time.perf_counter()
         raw = self.client._run_query(query, params)
         ms = round((time.perf_counter() - started) * 1000, 1)
@@ -265,7 +271,8 @@ class TigerGraphR2:
         rows = [mapper(r) for r in raw if isinstance(r, dict)]
         if post:
             rows = post(rows)
-        return QueryResult(query, params, rows, ms, error="; ".join(errors))
+        return QueryResult(query, shown_params if shown_params is not None else params, rows, ms,
+                           error="; ".join(errors))
 
     def find_events(self, sport: str = "", year: int = 0, season: str = "",
                     event_contains: str = "") -> QueryResult:
@@ -414,6 +421,21 @@ class TigerGraphR2:
 
         return self._call("text_search", params, row, ordered)
 
+    def semantic_search(self, query_vector: list[float], k: int = 5,
+                        doc_ids: list[str] | None = None) -> QueryResult:
+        """The k chunks nearest to `query_vector` (r2_semantic_search); rows like text_search's, with a
+        cosine `score` instead of the term counts. The logged params show the vector by size and hash."""
+        k = max(1, min(int(k), SEMANTIC_MAX_K))
+        # A GSQL SET parameter cannot be omitted (it is NULL, a runtime error): [] means no document filter.
+        params = {"query_vector": [float(x) for x in query_vector], "k": k, "doc_ids": list(doc_ids or [])}
+        shown = {"query_vector": vector_label(query_vector), "k": k, "doc_ids": list(doc_ids or [])}
+
+        def nearest(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            return sorted(rows, key=lambda r: (-r["score"], r["doc_id"], r["seq"]))[:k]
+
+        return self._call("semantic_search", params, semantic_row, nearest, query=SEMANTIC_QUERY,
+                          shown_params=shown)
+
     def read_document(self, doc_id: str, max_chars: int = 6000) -> QueryResult:
         params = {"doc_id": doc_id}
 
@@ -426,6 +448,21 @@ class TigerGraphR2:
             return chunk_rows_within_budget(rows, max_chars)
 
         return self._call("read_document", params, row, budgeted)
+
+
+def vector_label(vector: list[float]) -> str:
+    """A query vector as the trace and query log show it: its size and a hash, not 1024 floats."""
+    import hashlib
+    digest = hashlib.sha1(",".join(f"{x:.6f}" for x in vector).encode()).hexdigest()[:12]
+    return f"<{len(vector)}-dim embedding of the query, sha1 {digest}>"
+
+
+def semantic_row(r: dict[str, Any]) -> dict[str, Any]:
+    """One r2_semantic_search row in text_search's shape. COSINE distance = 1 - cosine similarity."""
+    return {"doc_id": r.get("doc_id") or "", "title": r.get("title") or "",
+            "chunk_id": r.get("chunk_id") or "", "seq": _int(r.get("seq")),
+            "score": round(1.0 - float(r.get("distance") or 0.0), 6),
+            "text": trim_text(r.get("text") or "")}
 
 
 def _q(text: str) -> str:

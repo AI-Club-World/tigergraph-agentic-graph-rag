@@ -119,3 +119,9 @@ import pytest  # noqa: E402
 def _no_settle_wait(monkeypatch):
     """The build waits for server-side counts to settle; stand-in clients need no wait."""
     monkeypatch.setattr("ogr.r2.build.SETTLE_INTERVAL_S", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def _semantic_search_off(monkeypatch):
+    """R2_SEMANTIC_SEARCH is off unless a test turns it on, whatever the environment says."""
+    monkeypatch.delenv("R2_SEMANTIC_SEARCH", raising=False)
