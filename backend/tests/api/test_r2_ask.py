@@ -90,7 +90,7 @@ def test_non_default_mechanism_runs_and_reports_switches(client, monkeypatch, mi
     r = client.post("/r2/ask", json={"question": "q", "backend": "local", "mechanisms": {"graph_off": True}})
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["mechanisms"] == {"probe_hygiene": True, "graph_off": True}
+    assert body["mechanisms"] == {"probe_hygiene": True, "graph_off": True, "vector_search": False}
     assert any(s["tool"] == "mechanisms" for s in body["trace"])
 
 
@@ -114,4 +114,46 @@ def test_status_reports_mechanism_defaults(client, monkeypatch):
     monkeypatch.setattr(schema, "has_r2_answer_schema", lambda c: True)
     monkeypatch.setattr(api_main, "_get_client", lambda config: object())
     body = client.get("/r2/status").json()
-    assert body["mechanisms_available"] == {"probe_hygiene": True, "graph_off": False}
+    assert body["mechanism_defaults"] == {"probe_hygiene": True, "graph_off": False, "vector_search": False}
+    assert body["mechanisms_available"]["vector_search"] is False  # no TigerGraph/embedding host in tests
+    assert body["vector_search"]["available"] is False and body["vector_search"]["reason"]
+
+
+def test_vector_search_unavailable_is_503_with_the_reason_never_a_silent_fallback(client, monkeypatch,
+                                                                                 mini_model):  # noqa: F811
+    from ogr.r2 import vector_status
+
+    _patch(monkeypatch, mini_model, [msg(finish(answer="x", citations=["E1"]), usage=(10, 1))])
+    monkeypatch.setattr(vector_status, "availability", lambda *a, **k: vector_status.VectorStatus(
+        False, "the embedding service did not answer (OSError)", True, False))
+    r = client.post("/r2/ask", json={"question": "q", "backend": "local", "mechanisms": {"vector_search": True}})
+    assert r.status_code == 503, r.text
+    assert "vector_search is unavailable" in r.json()["detail"] and "embedding service" in r.json()["detail"]
+
+
+def test_vector_search_available_runs_and_reports_the_switch(client, monkeypatch, mini_model):  # noqa: F811
+    from ogr.r2 import vector_status
+
+    _patch(monkeypatch, mini_model, [msg(finish(answer="Ann Alpha", citations=["E1"]), usage=(10, 1))])
+    monkeypatch.setattr(vector_status, "availability",
+                        lambda *a, **k: vector_status.VectorStatus(True, None, True, True))
+    r = client.post("/r2/ask", json={"question": "q", "backend": "local", "mechanisms": {"vector_search": True}})
+    assert r.status_code == 200, r.text
+    assert r.json()["mechanisms"]["vector_search"] is True
+
+
+def test_status_reports_vector_search_available_only_when_both_checks_pass(client, monkeypatch):
+    import ogr.graph.schema as schema
+    from ogr.r2 import vector_status
+
+    monkeypatch.setattr(schema, "has_r2_answer_schema", lambda c: True)
+    monkeypatch.setattr(api_main, "_get_client", lambda config: object())
+    monkeypatch.setattr(vector_status, "availability",
+                        lambda *a, **k: vector_status.VectorStatus(True, None, True, True))
+    body = client.get("/r2/status").json()
+    assert body["mechanisms_available"]["vector_search"] is True and body["vector_search"]["reason"] is None
+    monkeypatch.setattr(vector_status, "availability", lambda *a, **k: vector_status.VectorStatus(
+        False, "the r2_semantic_search query is not installed (run ./build.sh --embeddings)", False, True))
+    body = client.get("/r2/status").json()
+    assert body["mechanisms_available"]["vector_search"] is False
+    assert "not installed" in body["vector_search"]["reason"]

@@ -1537,8 +1537,8 @@ _R2_UNREACHABLE = ("connection", "connect", "timed out", "timeout", "unreachable
 # an unknown name is a 422, and raw environment variable names are never accepted. Only the switches a
 # request names are overridden; the rest follow the environment, which by default is the submitted
 # configuration. The answer reports the effective switches.
-R2_MECHANISM_DEFAULTS: dict[str, bool] = {"probe_hygiene": True, "graph_off": False}
-R2MechanismName = Literal["probe_hygiene", "graph_off"]
+R2_MECHANISM_DEFAULTS: dict[str, bool] = {"probe_hygiene": True, "graph_off": False, "vector_search": False}
+R2MechanismName = Literal["probe_hygiene", "graph_off", "vector_search"]
 
 
 class R2AskRequest(BaseModel):
@@ -1564,7 +1564,14 @@ def _r2_run_sync(question: str, backend: str, config: RunConfig, switches: dict[
         raise _r2_unavailable(f"Could not open the {backend} graph: {str(e)[:300]}") from e
     qid = "live-" + uuid.uuid4().hex[:8]
     try:
-        with mechanisms(switches):
+        with mechanisms(switches) as effective:
+            if effective["vector_search"]:  # refused with the reason, never answered without it
+                from ogr.r2.vector_status import VectorUnavailable, require_available
+
+                try:
+                    require_available(graph)
+                except VectorUnavailable as e:
+                    raise HTTPException(status_code=503, detail=str(e)) from e
             record = r2_answer_question(qid, question, graph, model, config)
     except MechanismError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
@@ -1623,9 +1630,22 @@ async def r2_status(config: RunConfig = Depends(get_config)) -> dict[str, Any]:
         except Exception as e:  # noqa: BLE001
             return False, str(e)[:200]
 
+    def vector() -> dict[str, Any]:
+        from ogr.r2.vector_status import availability
+
+        try:
+            return availability(_get_client(config)).as_dict()
+        except Exception as e:  # noqa: BLE001
+            return {"available": False, "reason": f"could not check ({type(e).__name__})",
+                    "query_installed": False, "embedding_host": False}
+
     ok, error = await asyncio.to_thread(installed)
+    vector_status = await asyncio.to_thread(vector)
     return {"schema_installed": ok, "model": config.llm_model, "llm_provider": config.llm_provider,
-            "error": error, "mechanisms_available": dict(R2_MECHANISM_DEFAULTS)}
+            "error": error, "mechanism_defaults": dict(R2_MECHANISM_DEFAULTS),
+            "mechanisms_available": {"probe_hygiene": True, "graph_off": True,
+                                     "vector_search": bool(vector_status["available"])},
+            "vector_search": vector_status}
 
 
 # Provenance helpers for the Round-2 page. Both are read-only and make no LLM or TigerGraph call:

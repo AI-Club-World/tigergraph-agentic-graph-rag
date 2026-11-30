@@ -252,8 +252,18 @@ export interface R2TraceStep {
 }
 
 /** Per-request mechanism switches (POST /r2/ask). Names are a closed list; defaults are the submitted configuration. */
-export type R2MechanismName = 'probe_hygiene' | 'graph_off'
+export type R2MechanismName = 'probe_hygiene' | 'graph_off' | 'vector_search'
 export type R2Mechanisms = Record<R2MechanismName, boolean>
+
+/** GET /r2/status: whether the optional vector_search switch can run (query installed and embedding host up). */
+export interface R2VectorStatus {
+  available: boolean
+  reason: string | null
+}
+export interface R2ServiceStatus {
+  schema_installed: boolean
+  vector_search: R2VectorStatus
+}
 
 export interface R2Answer {
   qid: string

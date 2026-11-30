@@ -73,7 +73,7 @@ def compute_set_metrics(records: list[AnswerRecord], total_run_time_s: float, pr
                         accuracy_pct: float | None = None, accuracy_method: str | None = None) -> dict:
     prices = prices or Prices()
     n = len(records)
-    settings = {tuple(sorted((r.mechanisms or MECHANISM_DEFAULTS).items())) for r in records}
+    settings = {tuple(sorted({**MECHANISM_DEFAULTS, **(r.mechanisms or {})}.items())) for r in records}
     if len(settings) > 1:
         raise MixedMechanisms("the answers were made with different mechanism switches: "
                               + "; ".join(str(dict(s)) for s in sorted(settings))

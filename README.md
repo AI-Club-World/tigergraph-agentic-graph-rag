@@ -219,16 +219,18 @@ prompt, step cap off) matched it over three runs each (92.5% against 92.0%, toke
 
 ### Live mechanism switches
 
-Two switches can be set per question, without restarting anything, so a judge can compare the agent with and without a mechanism:
+Three switches can be set per question, without restarting anything, so a judge can compare the agent with and without a mechanism:
 
 - `probe_hygiene` (default on): the empty-result probe and the repeated-call hygiene in the loop. Same as `R2_EMPTY_PROBE` and `R2_LOOP_HYGIENE`.
 - `graph_off` (default off; shown in the page as "Graph traversal off (text search only, ablation)"): the agent gets only the text tools (`text_search`, `read_document`), not the graph lookup tools. Those two tools still run as TigerGraph queries, so this switches off graph traversal, not TigerGraph. Same as `R2_TOOLSET=text_only`.
 
+- `vector_search` (default off; shown in the page as "Vector search (TigerGraph vector index; needs embedding service)"): adds a `semantic_search(query, k<=8)` tool that embeds the query and runs the TigerGraph vector query `r2_semantic_search` over the stored chunk embeddings. Same as `R2_SEMANTIC_SEARCH=tool`. It is an optional layer: it needs the vectors in the graph (`./build.sh --embeddings corpus.jsonl`, additive, cached so a rebuild does not re-embed) and an embedding service (`EMBEDDING_HOST_URL`). It is **available** only when the `r2_semantic_search` query is installed and the embedding service answers a tiny call (checked with a short timeout and cached for about a minute). When it is not available the page greys the checkbox out with the reason, and a request that turns it on gets HTTP 503 (exit 2 on the CLI) with the reason: there is never a silent fallback to the default tools. Evidence from the combination screen (public set, 7 runs against 7 concurrent controls): accuracy +2.3 points (95% CI +0.4 to +4.4), +745 tokens per question. This is not part of the submitted configuration and the hidden set was not scored with it.
+
 They are a closed list. An unknown name is refused (HTTP 422 on `POST /r2/ask`, exit 2 on the CLI). Raw environment names are not accepted. Only the switches a request names are overridden; the rest follow the environment, which by default is the submitted configuration.
 
-- Page: the two checkboxes beside the question box. Each answer shows the switches it ran with. When they differ from the defaults the page says: "Non-default settings, live model call, not the submitted configuration."
-- API: `{"question": "...", "backend": "tigergraph", "mechanisms": {"graph_off": true}}`. `GET /r2/status` reports `mechanisms_available` with the defaults.
-- CLI: `r2-run --mechanisms probe_hygiene=on,graph_off=off`. `MECHANISMS=graph_off=on ./run.sh <questions> <answers>` forwards the same.
+- Page: the three checkboxes beside the question box. Each answer shows the switches it ran with. When they differ from the defaults the page says: "Non-default settings, live model call, not the submitted configuration."
+- API: `{"question": "...", "backend": "tigergraph", "mechanisms": {"graph_off": true}}`. `GET /r2/status` reports `mechanism_defaults`, `mechanisms_available` (per switch) and `vector_search` (`available`, `reason`).
+- CLI: `r2-run --mechanisms probe_hygiene=on,graph_off=off,vector_search=off`. `MECHANISMS=graph_off=on ./run.sh <questions> <answers>` forwards the same.
 
 A switch is per request and per context: two requests with different switches never see each other's. The switches are fixed for the whole question. Each answer records the effective switches, and a trace step names them when a request chose them. `metrics.json` records one switch setting per answer set and refuses an answers file that mixes settings. A replay run (`R2_LLM_CACHE=replay`) refuses any non-default switch, because a replay reproduces only the recorded configuration. The switches are never chosen from the question text.
 
@@ -241,6 +243,11 @@ They belong to the shared schema (`backend/src/ogr/graph/schema.gsql`) used by t
 no embeddings, so it never writes them; source authority and publication time live on `SourceRecord`
 and its `REPORTS_ON` edges, and conflicts between records are weighed by the agent at answer time.
 They are kept so one schema serves both rounds.
+
+`submission/round-2/graph_counts.json` describes the corpus graph of the plain build (`./build.sh`). The optional
+vector layer (`./build.sh --embeddings`) adds `Embedding_BGELarge` 18,811 and `HAS_EMBEDDING` 18,811 on top and
+installs the query `r2_semantic_search`; it is used only when the `vector_search` switch is on, and the plain
+build does not write it.
 
 ## Round 2 architecture
 

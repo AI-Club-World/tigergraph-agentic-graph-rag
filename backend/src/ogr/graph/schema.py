@@ -44,7 +44,10 @@ R2_QUERY_FILES = (
     "r2_text_search.gsql", "r2_read_document.gsql",
 )
 
+SEMANTIC_QUERY_FILE = "r2_semantic_search.gsql"
+
 __all__ = [
+    "SEMANTIC_QUERY_FILE", "install_semantic_query",
     "R2_ANSWER_SCHEMA_PATH", "R2_ANSWER_VERTEX_TYPES", "R2_QUERY_FILES", "has_r2_answer_schema",
     "install_r2_answer",
     "SCHEMA_PATH", "QUERIES_DIR", "QUERY_FILES", "ROUND2_SCHEMA_PATH", "ROUND2_QUERY_FILES",
@@ -193,3 +196,16 @@ def install_r2_answer(client: TigerGraphClient) -> list[str]:
     if missing:
         raise RuntimeError("Round-2 queries not installed: " + ", ".join(missing))
     return results
+
+
+def install_semantic_query(client: TigerGraphClient) -> str:
+    """Install r2_semantic_search (R2_SEMANTIC_SEARCH). Additive: a new query over the existing
+    Embedding_BGELarge type; nothing is dropped or altered."""
+    client._ensure_connection()
+    if client.conn is None:
+        raise RuntimeError("No TigerGraph connection available; cannot install r2_semantic_search")
+    output = client.conn.gsql((QUERIES_DIR / SEMANTIC_QUERY_FILE).read_text(encoding="utf-8"))
+    names = {n.rsplit("/", 1)[-1] for n in client.conn.getInstalledQueries()}
+    if SEMANTIC_QUERY_FILE.removesuffix(".gsql") not in names:
+        raise RuntimeError(f"r2_semantic_search not installed: {str(output)[-300:]}")
+    return output

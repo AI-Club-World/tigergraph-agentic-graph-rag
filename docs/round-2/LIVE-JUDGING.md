@@ -37,6 +37,10 @@ Results are not repeated here: see `submission/round-2/metrics.json` for the num
 - Demo: ask the same question twice, then on the second one tick "Graph traversal off (text search only, ablation)" and compare the badge,
   tokens, steps and TigerGraph queries. Ticking it shows the ablation: the answer is a live model call with the
   graph lookup tools removed (text search still queries TigerGraph), and the page says it is not the submitted configuration.
+- Optional demo, vector search: tick "Vector search (TigerGraph vector index; needs embedding service)" to add an
+  embedding-based search tool (a live model call, not the submitted configuration). It depends on the embedding
+  service (`EMBEDDING_HOST_URL`) and on the vectors loaded with `./build.sh --embeddings`; the page greys the
+  checkbox out with the reason when either is missing (`GET /r2/status` shows it). Check this before the call.
 - Batch file instead of one question:
   `cd backend && python3 -m ogr.cli r2-run --questions <q.jsonl> --out /tmp/new.jsonl --query-log /tmp/new_tg_log.jsonl`
 

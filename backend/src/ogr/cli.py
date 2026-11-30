@@ -252,6 +252,8 @@ def main(argv=None) -> int:
 
     if args.command == "r2-build":
         return r2_cmds.run_build(args)
+    if args.command == "r2-embed":
+        return r2_cmds.run_embed(args)
     if args.command == "r2-run":
         return r2_cmds.run_run(args)
     if args.command == "r2-score":

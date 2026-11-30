@@ -206,7 +206,7 @@ describe('Round2View mechanism switches', () => {
     mount()
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
     await screen.findByText('Answer')
-    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: false })
+    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: false, vector_search: false })
     expect(screen.queryByText(/Non-default settings/)).not.toBeInTheDocument()
   })
 
@@ -217,8 +217,54 @@ describe('Round2View mechanism switches', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
     expect(await screen.findByText(/Non-default settings, live model call, not the submitted configuration/))
       .toBeInTheDocument()
-    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: true })
+    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: true, vector_search: false })
     expect(screen.getByText('Graph traversal off (text search only, ablation): on')).toBeInTheDocument()
+  })
+
+  it('has a third switch, vector search, unchecked by default', async () => {
+    mocked.fetchRound2Status.mockResolvedValue({ schema_installed: true, vector_search: { available: true, reason: null } })
+    mount()
+    const box = await screen.findByRole('checkbox', {
+      name: 'Vector search (TigerGraph vector index; needs embedding service)',
+    })
+    await waitFor(() => expect(box).toBeEnabled())
+    expect(box).not.toBeChecked()
+  })
+
+  it('greys vector search out with the reason when it is unavailable, and never sends it on', async () => {
+    mocked.fetchRound2Status.mockResolvedValue({
+      schema_installed: true,
+      vector_search: { available: false, reason: 'the embedding service did not answer (OSError)' },
+    })
+    mocked.askRound2.mockResolvedValue(record())
+    mount()
+    const box = screen.getByRole('checkbox', { name: /Vector search/ })
+    expect(await screen.findByText(/unavailable: the embedding service did not answer/)).toBeInTheDocument()
+    expect(box).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    await screen.findByText('Answer')
+    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: false, vector_search: false })
+  })
+
+  it('is unavailable when the status cannot be read', async () => {
+    mocked.fetchRound2Status.mockRejectedValue(new Error('down'))
+    mount()
+    expect(await screen.findByText(/unavailable: the backend status could not be read/)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Vector search/ })).toBeDisabled()
+  })
+
+  it('sends vector search on and labels the result as non-default when it is available', async () => {
+    mocked.fetchRound2Status.mockResolvedValue({ schema_installed: true, vector_search: { available: true, reason: null } })
+    mocked.askRound2.mockResolvedValue(record({ mechanisms: { probe_hygiene: true, graph_off: false, vector_search: true } }))
+    mount()
+    const box = await screen.findByRole('checkbox', { name: /Vector search/ })
+    await waitFor(() => expect(box).toBeEnabled())
+    fireEvent.click(box)
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    expect(await screen.findByText(/Non-default settings, live model call, not the submitted configuration/))
+      .toBeInTheDocument()
+    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: false, vector_search: true })
+    expect(screen.getByText('Vector search (TigerGraph vector index; needs embedding service): on')).toBeInTheDocument()
   })
 
   it('shows the steps total in the answer', async () => {
@@ -229,13 +275,19 @@ describe('Round2View mechanism switches', () => {
 
 describe('Round2View reported switches', () => {
   it('shows the switches the answer reports, labelled non-default when they differ', async () => {
-    await ask(record({ mechanisms: { probe_hygiene: true, graph_off: true } }))
+    await ask(record({ mechanisms: { probe_hygiene: true, graph_off: true, vector_search: false } }))
     expect(await screen.findByText('Graph traversal off (text search only, ablation): on')).toBeInTheDocument()
     expect(screen.getByText(/Non-default settings, live model call/)).toBeInTheDocument()
   })
 
+  it('does not flag an older answer that has no vector_search entry', async () => {
+    await ask(record({ mechanisms: { probe_hygiene: true, graph_off: false } as never }))
+    expect(await screen.findByText('Graph traversal off (text search only, ablation): off')).toBeInTheDocument()
+    expect(screen.queryByText(/Non-default settings/)).not.toBeInTheDocument()
+  })
+
   it('shows no non-default label for the defaults', async () => {
-    await ask(record({ mechanisms: { probe_hygiene: true, graph_off: false } }))
+    await ask(record({ mechanisms: { probe_hygiene: true, graph_off: false, vector_search: false } }))
     expect(await screen.findByText('Graph traversal off (text search only, ablation): off')).toBeInTheDocument()
     expect(screen.queryByText(/Non-default settings/)).not.toBeInTheDocument()
   })

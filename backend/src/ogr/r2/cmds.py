@@ -20,6 +20,13 @@ def add_parsers(subparsers) -> None:
     bd.add_argument("--corpus", required=True, help="corpus.jsonl")
     bd.add_argument("--counts", default="out/r2/graph_counts.json", help="Where to write vertex/edge counts")
 
+    em = subparsers.add_parser(
+        "r2-embed", help="Embed every Chunk (cached on disk) and store the vectors + r2_semantic_search "
+                         "in TigerGraph. ADDITIVE: never resets the graph")
+    em.add_argument("--corpus", required=True, help="corpus.jsonl")
+    em.add_argument("--cache-only", action="store_true", help="Embed into the local cache only")
+    em.add_argument("--report", default="out/r2/embeddings_report.json", help="Where to write the report")
+
     rn = subparsers.add_parser("r2-run", help="Answer a questions file with the Round-2 agent")
     rn.add_argument("--questions", required=True, help="questions JSONL (qid, question)")
     rn.add_argument("--out", required=True, help="answers JSONL (appended; qids already in it are skipped)")
@@ -108,6 +115,19 @@ def run_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_embed(args: argparse.Namespace) -> int:
+    import logging
+
+    from ogr.r2.embed_build import run_embed as embed_build
+
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    report = embed_build(args.corpus, cache_only=args.cache_only)
+    Path(args.report).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.report).write_text(json.dumps(report.as_dict(), indent=2, sort_keys=True), encoding="utf-8")
+    print(json.dumps(report.as_dict(), indent=2, sort_keys=True))
+    return 0
+
+
 def run_run(args: argparse.Namespace) -> int:
     from ogr.r2.querylog import QueryLog
 
@@ -121,6 +141,7 @@ def run_run(args: argparse.Namespace) -> int:
     if args.backend == "local":
         print("LOCAL BACKEND: dev only, no TigerGraph; these answers are not a submission", file=sys.stderr)
     from ogr.r2.features import MechanismError, mechanisms, parse_mechanisms
+    from ogr.r2.vector_status import VectorUnavailable
 
     try:
         switches = parse_mechanisms(args.mechanisms)
@@ -129,12 +150,16 @@ def run_run(args: argparse.Namespace) -> int:
         return 2
     log = QueryLog(args.query_log, run_id=r2_run.new_run_id()) if args.backend == "tigergraph" else None
     try:
-        with mechanisms(switches):
+        with mechanisms(switches) as effective:
             graph = r2_run.make_graph(args.backend, args.corpus, config)
+            if effective["vector_search"]:
+                from ogr.r2.vector_status import require_available
+
+                require_available(graph)  # never a silent fallback: refuse with the reason (exit 2)
             model = r2_run.make_model(config)
             s = r2_run.run_questions(questions, args.out, graph, model, config, querylog=log,
                                      workers=args.workers)
-    except MechanismError as e:
+    except (MechanismError, VectorUnavailable) as e:
         print(f"r2-run: {e}", file=sys.stderr)
         return 2
     print(f"r2-run [{args.backend}]: {s['answered_now']} answered, {s['skipped']} skipped (already in "

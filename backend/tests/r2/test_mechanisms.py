@@ -55,10 +55,10 @@ def test_concurrent_requests_see_only_their_own_switches(monkeypatch):
     b.join()
     assert seen["ablation"]["tools"] == ["text_search", "read_document"]
     assert seen["ablation"]["probe"] is False
-    assert seen["ablation"]["effective"] == {"probe_hygiene": False, "graph_off": True}
+    assert seen["ablation"]["effective"] == {"probe_hygiene": False, "graph_off": True, "vector_search": False}
     assert seen["default"]["tools"] == TOOL_NAMES
     assert seen["default"]["probe"] is True
-    assert seen["default"]["effective"] == {"probe_hygiene": True, "graph_off": False}
+    assert seen["default"]["effective"] == {"probe_hygiene": True, "graph_off": False, "vector_search": False}
 
 
 def test_switches_are_restored_after_the_block(monkeypatch):
@@ -83,6 +83,7 @@ def test_unknown_names_and_bad_values_are_rejected():
 
 def test_parse_mechanisms_cli_form():
     assert parse_mechanisms("probe_hygiene=on,graph_off=off") == {"probe_hygiene": True, "graph_off": False}
+    assert parse_mechanisms("vector_search=on") == {"vector_search": True}
     assert parse_mechanisms("") == {}
     with pytest.raises(MechanismError, match="NAME=on|off"):
         parse_mechanisms("graph_off")
@@ -113,8 +114,8 @@ def test_answer_records_and_traces_a_requested_switch(mini, mini_model, monkeypa
     ])
     with mechanisms({"probe_hygiene": True, "graph_off": True}):
         rec = agent.answer_question("q-mech", "?", mini, model, CONFIG)
-    assert rec.mechanisms == {"probe_hygiene": True, "graph_off": True}
-    assert rec.to_dict()["mechanisms"] == {"probe_hygiene": True, "graph_off": True}
+    assert rec.mechanisms == {"probe_hygiene": True, "graph_off": True, "vector_search": False}
+    assert rec.to_dict()["mechanisms"] == {"probe_hygiene": True, "graph_off": True, "vector_search": False}
     notes = [s.get("note") or "" for s in rec.trace if s["tool"] == "mechanisms"]
     assert notes and "graph_off=on" in notes[0]
     assert "find_events" not in [s["tool"] for s in rec.trace]  # text-only: the graph tool is not offered
@@ -135,7 +136,7 @@ def test_metrics_refuse_mixed_switch_sets():
 
     same = compute_set_metrics([rec("a", {"probe_hygiene": True, "graph_off": False}),
                                 rec("b", {"probe_hygiene": True, "graph_off": False})], 1.0)
-    assert same["mechanisms"] == {"probe_hygiene": True, "graph_off": False}
+    assert same["mechanisms"] == {"probe_hygiene": True, "graph_off": False, "vector_search": False}
     with pytest.raises(MixedMechanisms):
         compute_set_metrics([rec("a", {"probe_hygiene": True, "graph_off": False}),
                              rec("b", {"probe_hygiene": True, "graph_off": True})], 1.0)
@@ -150,7 +151,7 @@ def test_worker_threads_carry_the_requests_switches(tmp_path, mini, mini_model):
         run_questions(questions, out, mini, model, CONFIG, workers=2)
     rows = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
     assert {r["qid"] for r in rows} == {"w1", "w2"}
-    assert all(r["mechanisms"] == {"probe_hygiene": True, "graph_off": True} for r in rows)
+    assert all(r["mechanisms"] == {"probe_hygiene": True, "graph_off": True, "vector_search": False} for r in rows)
 
 
 def test_worker_copy_context_is_per_submission(monkeypatch):

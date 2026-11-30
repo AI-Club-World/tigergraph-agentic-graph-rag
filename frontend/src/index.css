@@ -1475,6 +1475,7 @@ table.matrix .section-row th { background: var(--bg-sunken); text-align: left; f
 .r2-switches { border: 0; margin: 0.6rem 0 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.2rem; }
 .r2-switches legend { float: left; width: 100%; padding: 0; margin-bottom: 0.3rem; }
 .r2-switch { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.9rem; cursor: pointer; }
+.r2-switch input:disabled { cursor: not-allowed; }
 .r2-switch-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0 0 0.6rem; }
 .r2-nondefault { width: 100%; margin: 0.2rem 0 0; }
 .r2-trace { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }

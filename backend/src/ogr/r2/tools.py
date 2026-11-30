@@ -20,6 +20,8 @@ from ogr.r2.features import flag_default_on, setting
 from ogr.r2.graph_backend import QueryResult, R2Graph, series_extremes
 from ogr.r2.local_graph import LocalR2Graph
 from ogr.r2.probe import probe_empty
+from ogr.r2.semantic import SEMANTIC_SPEC, embed_query_traced
+from ogr.r2.semantic import enabled as semantic_enabled
 from ogr.r2.trace import TraceRecorder
 
 __all__ = ["TOOL_SPECS", "FINISH_SPEC", "TOOL_NAMES", "ToolContext", "run_tool", "compact_result",
@@ -36,7 +38,7 @@ SEARCH_TEXT_CAP = 1500
 # Tools whose empty results count toward the stop rule (rank_rows and read_document do not search).
 RETRIEVAL_TOOLS = frozenset({"find_events", "medals_by_nation", "event_series", "athlete_medals",
                              "repeat_winners", "entity_facts", "find_entities", "source_records",
-                             "text_search"})
+                             "text_search", "semantic_search"})
 DUPLICATE_MESSAGE = "You already made this exact call; its result is above."
 TEXT_ONLY_TOOLS = ("text_search", "read_document")
 
@@ -131,21 +133,26 @@ _AS_OF = {"type": "string", "description": "ignored"}
 TOOL_SPECS = [{"type": "function", "function": s} for s in _SPECS]
 TOOL_NAMES = [s["name"] for s in _SPECS]
 _SCHEMAS = {s["name"]: s["parameters"] for s in _SPECS}
+_SCHEMAS["semantic_search"] = SEMANTIC_SPEC["parameters"]
 _SCHEMAS["source_records"] = {**_SCHEMAS["source_records"], "properties": {
     **_SCHEMAS["source_records"]["properties"], "as_of": _AS_OF}}
 
 
 def active_tool_names() -> list[str]:
-    """Tools the agent exposes. Default: all. R2_TOOLSET=text_only (an off-by-default ablation switch)
-    exposes only text_search and read_document, to compare the graph tools with text search."""
-    if setting("R2_TOOLSET").strip().lower() == "text_only":
-        return [n for n in TOOL_NAMES if n in TEXT_ONLY_TOOLS]
-    return list(TOOL_NAMES)
+    """Tools the agent exposes. Default: the ten tools. R2_TOOLSET=text_only (the graph_off switch) exposes
+    only text_search and read_document. The vector_search switch (R2_SEMANTIC_SEARCH=tool) appends
+    semantic_search in either case; with it off nothing changes."""
+    names = [n for n in TOOL_NAMES if n in TEXT_ONLY_TOOLS] \
+        if setting("R2_TOOLSET").strip().lower() == "text_only" else list(TOOL_NAMES)
+    return [*names, *(["semantic_search"] if semantic_enabled() else [])]
 
 
 def active_specs() -> list[dict[str, Any]]:
     names = set(active_tool_names())
-    return [s for s in TOOL_SPECS if s["function"]["name"] in names]
+    specs = [s for s in TOOL_SPECS if s["function"]["name"] in names]
+    if "semantic_search" in names:
+        specs.append({"type": "function", "function": SEMANTIC_SPEC})
+    return specs
 
 
 def _env_int(name: str, default: int) -> int:
@@ -364,11 +371,15 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
     started_at = datetime.now(UTC)
     t0 = time.perf_counter()
     try:
-        result: QueryResult = getattr(graph, name)(**params)
+        if name == "semantic_search":
+            result = _semantic(graph, str(params["query"]), int(params.get("k") or 5), trace)
+        else:
+            result = getattr(graph, name)(**params)
     except Exception as e:  # the tool failed: record it, tell the model, keep going
         ms = int((time.perf_counter() - t0) * 1000)
         error = f"{type(e).__name__}: {e}"[:300]
-        _record(graph, trace, name, name, params, 0, ms, started_at, error)
+        if name != "semantic_search":  # a semantic failure was already recorded by _semantic
+            _record(graph, trace, name, name, params, 0, ms, started_at, error)
         return _dump({"error": f"{name} failed: {error}"})
     error = result.error or ""
     _record(graph, trace, name, result.query, result.params, result.row_count, int(round(result.ms)),
@@ -399,7 +410,7 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
             extra["note"] = (extra["note"] + " " if extra.get("note") else "") + sentence
             trace.local("empty_probe", int((time.perf_counter() - started_probe) * 1000),
                         note=f"local name index (not TigerGraph) for {name}: {sentence[:200]}")
-    if name == "text_search":
+    if name in ("text_search", "semantic_search"):
         text, shown = compact_result(rows, rid, extra, SEARCH_ROWS, SEARCH_TEXT_CAP)
     else:
         text, shown = compact_result(rows, rid, extra)
@@ -408,6 +419,14 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
     else:
         ctx.note_shown(shown)
     return text
+
+
+def _semantic(graph: Any, query: str, k: int, trace: TraceRecorder) -> QueryResult:
+    """Embed the query (a traced llm step), then run the TigerGraph vector query (the caller records it)."""
+    if not hasattr(graph, "semantic_search"):
+        raise RuntimeError("this graph backend has no semantic_search")
+    vector = embed_query_traced(query, trace)
+    return graph.semantic_search(vector, k)
 
 
 def _record(graph: Any, trace: TraceRecorder, tool: str, query: str, params: Any, rows: int, ms: int,

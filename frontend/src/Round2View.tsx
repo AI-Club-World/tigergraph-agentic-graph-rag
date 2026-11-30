@@ -6,19 +6,22 @@ import { isDefaultMechanisms, R2_MECHANISM_DEFAULTS } from './r2Mechanisms'
 import {
   askRound2,
   fetchRound2Doc,
+  fetchRound2Status,
   loadRound2Submission,
   type R2Doc,
 } from './services/r2Service'
-import type { R2Answer, R2Mechanisms, R2MechanismName, R2Status, R2TraceStep } from './types'
+import type { R2Answer, R2Mechanisms, R2MechanismName, R2Status, R2TraceStep, R2VectorStatus } from './types'
 
 const MECHANISM_LABEL: Record<R2MechanismName, string> = {
   probe_hygiene: 'Empty-result probe + loop hygiene',
   graph_off: 'Graph traversal off (text search only, ablation)',
+  vector_search: 'Vector search (TigerGraph vector index; needs embedding service)',
 }
 
 const MECHANISM_HELP: Record<R2MechanismName, string> = {
   probe_hygiene: 'Name-index probe for empty lookups, and repeated-call hygiene in the loop. On by default.',
   graph_off: 'The agent gets only the text tools (text search and read document), not the graph lookup tools. Text search itself still runs as a TigerGraph query. Off by default.',
+  vector_search: 'Adds a semantic search tool over the chunk embeddings stored in TigerGraph (vector search). Needs the embedding service; unavailable when the vector index or the service is not reachable. Off by default; not part of the submitted configuration.',
 }
 
 const STATUS_LABEL: Record<R2Status, string> = {
@@ -40,24 +43,32 @@ export function MechanismSwitches({
   value,
   onChange,
   disabled,
+  unavailable,
 }: {
   value: R2Mechanisms
   onChange: (next: R2Mechanisms) => void
   disabled?: boolean
+  /** Switches that cannot be used right now, with the reason shown beside them (never silently ignored). */
+  unavailable?: Partial<Record<R2MechanismName, string>>
 }) {
   return (
     <fieldset className="r2-switches" disabled={disabled}>
       <legend className="muted small">Mechanisms for this question</legend>
-      {(Object.keys(MECHANISM_LABEL) as R2MechanismName[]).map((name) => (
-        <label key={name} className="r2-switch" title={MECHANISM_HELP[name]}>
-          <input
-            type="checkbox"
-            checked={value[name]}
-            onChange={(e) => onChange({ ...value, [name]: e.target.checked })}
-          />{' '}
-          {MECHANISM_LABEL[name]}
-        </label>
-      ))}
+      {(Object.keys(MECHANISM_LABEL) as R2MechanismName[]).map((name) => {
+        const reason = unavailable?.[name]
+        return (
+          <label key={name} className="r2-switch" title={reason ? `Unavailable: ${reason}` : MECHANISM_HELP[name]}>
+            <input
+              type="checkbox"
+              checked={value[name] && !reason}
+              disabled={Boolean(reason)}
+              onChange={(e) => onChange({ ...value, [name]: e.target.checked })}
+            />{' '}
+            <span className={reason ? 'muted' : undefined}>{MECHANISM_LABEL[name]}</span>
+            {reason && <span className="muted small r2-switch-reason"> (unavailable: {reason})</span>}
+          </label>
+        )
+      })}
     </fieldset>
   )
 }
@@ -68,8 +79,11 @@ export function MechanismBadges({ mechanisms }: { mechanisms: R2Mechanisms }) {
   return (
     <div className="r2-switch-badges">
       {(Object.keys(MECHANISM_LABEL) as R2MechanismName[]).map((name) => (
-        <span key={name} className={mechanisms[name] === R2_MECHANISM_DEFAULTS[name] ? 'tag' : 'tag tag-warn'}>
-          {MECHANISM_LABEL[name]}: {mechanisms[name] ? 'on' : 'off'}
+        <span
+          key={name}
+          className={(mechanisms[name] ?? R2_MECHANISM_DEFAULTS[name]) === R2_MECHANISM_DEFAULTS[name] ? 'tag' : 'tag tag-warn'}
+        >
+          {MECHANISM_LABEL[name]}: {(mechanisms[name] ?? R2_MECHANISM_DEFAULTS[name]) ? 'on' : 'off'}
         </span>
       ))}
       {nondefault && (
@@ -358,14 +372,33 @@ export function Round2View() {
   const [loading, setLoading] = useState(false)
   const [mechanisms, setMechanisms] = useState<R2Mechanisms>(R2_MECHANISM_DEFAULTS)
   const [ranWith, setRanWith] = useState<R2Mechanisms | undefined>(undefined)
+  const [vector, setVector] = useState<R2VectorStatus | 'checking'>('checking')
   const run = useRef(0)
+
+  // Availability of the optional vector_search switch comes from the backend; until it answers, and when it
+  // cannot be reached, the switch stays unavailable with a reason.
+  useEffect(() => {
+    let live = true
+    Promise.resolve(fetchRound2Status())
+      .then((s) => {
+        if (live) setVector(s?.vector_search ?? { available: false, reason: 'the status could not be read' })
+      })
+      .catch(() => {
+        if (live) setVector({ available: false, reason: 'the backend status could not be read' })
+      })
+    return () => {
+      live = false
+    }
+  }, [])
+  const vectorReason =
+    vector === 'checking' ? 'checking availability' : vector.available ? undefined : vector.reason ?? 'not available'
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     const q = question.trim()
     if (!q || loading) return
     const mine = ++run.current
-    const asked = { ...mechanisms }
+    const asked = { ...mechanisms, vector_search: mechanisms.vector_search && !vectorReason }
     setLoading(true)
     setError(null)
     setResult(null)
@@ -429,7 +462,12 @@ export function Round2View() {
                   {loading ? 'Working…' : 'Ask'}
                 </button>
               </div>
-              <MechanismSwitches value={mechanisms} onChange={setMechanisms} disabled={loading} />
+              <MechanismSwitches
+                value={mechanisms}
+                onChange={setMechanisms}
+                disabled={loading}
+                unavailable={vectorReason ? { vector_search: vectorReason } : undefined}
+              />
             </form>
           </section>
 

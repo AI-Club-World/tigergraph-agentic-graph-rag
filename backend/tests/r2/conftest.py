@@ -127,3 +127,19 @@ def _probe_and_hygiene_off(monkeypatch):
     and are tested in test_loop_probe.py and test_adopted_defaults.py, which set the variables explicitly."""
     monkeypatch.setenv("R2_EMPTY_PROBE", "0")
     monkeypatch.setenv("R2_LOOP_HYGIENE", "0")
+
+
+@pytest.fixture(autouse=True)
+def _vector_search_off(monkeypatch):
+    """The vector_search switch (R2_SEMANTIC_SEARCH=tool) is off unless a test turns it on."""
+    monkeypatch.delenv("R2_SEMANTIC_SEARCH", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _vector_status_cache_reset():
+    """The availability answer is cached for about a minute; no test may see another's."""
+    from ogr.r2 import vector_status
+
+    vector_status.reset_cache()
+    yield
+    vector_status.reset_cache()

@@ -22,11 +22,12 @@ __all__ = ["flag", "flag_default_on", "setting", "mechanisms", "pinned_settings"
            "parse_mechanisms", "MECHANISM_DEFAULTS", "MECHANISM_VARS", "MechanismError"]
 
 # The live switches: a closed allowlist. Each name maps to the environment variables it controls.
-MECHANISM_DEFAULTS: dict[str, bool] = {"probe_hygiene": True, "graph_off": False}
+MECHANISM_DEFAULTS: dict[str, bool] = {"probe_hygiene": True, "graph_off": False, "vector_search": False}
 MECHANISM_VARS: dict[str, dict[bool, dict[str, str]]] = {
     "probe_hygiene": {True: {"R2_EMPTY_PROBE": "1", "R2_LOOP_HYGIENE": "1"},
                       False: {"R2_EMPTY_PROBE": "0", "R2_LOOP_HYGIENE": "0"}},
     "graph_off": {True: {"R2_TOOLSET": "text_only"}, False: {"R2_TOOLSET": ""}},
+    "vector_search": {True: {"R2_SEMANTIC_SEARCH": "tool"}, False: {"R2_SEMANTIC_SEARCH": ""}},
 }
 _SETTING_NAMES = sorted({v for by_state in MECHANISM_VARS.values() for env in by_state.values() for v in env})
 
@@ -69,6 +70,7 @@ def effective_mechanisms() -> dict[str, bool]:
     return {
         "probe_hygiene": flag_default_on("R2_EMPTY_PROBE") and flag_default_on("R2_LOOP_HYGIENE"),
         "graph_off": setting("R2_TOOLSET").strip().lower() == "text_only",
+        "vector_search": setting("R2_SEMANTIC_SEARCH").strip().lower() == "tool",
     }
 
 

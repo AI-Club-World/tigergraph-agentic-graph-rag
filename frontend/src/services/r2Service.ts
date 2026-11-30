@@ -1,6 +1,6 @@
 import { config } from '../config'
 import { get, post } from './http'
-import type { R2Answer, R2Mechanisms } from '../types'
+import type { R2Answer, R2Mechanisms, R2ServiceStatus } from '../types'
 
 /** A corpus document a citation points at: its title, source page (https only) and first part of text. */
 export interface R2Doc {
@@ -29,4 +29,9 @@ export async function fetchRound2Doc(docId: string): Promise<R2Doc> {
 /** GET /r2/submission/public: the committed public answers as submitted, read-only (no agent run). */
 export async function loadRound2Submission(): Promise<R2Answer[]> {
   return get<R2Answer[]>('/r2/submission/public')
+}
+
+/** GET /r2/status: the schema state and whether the optional vector_search switch is available. */
+export async function fetchRound2Status(): Promise<R2ServiceStatus> {
+  return get<R2ServiceStatus>('/r2/status')
 }
