@@ -41,6 +41,20 @@ Results are not repeated here: see `submission/round-2/metrics.json` for the num
   embedding-based search tool (a live model call, not the submitted configuration). It depends on the embedding
   service (`EMBEDDING_HOST_URL`) and on the vectors loaded with `./build.sh --embeddings`; the page greys the
   checkbox out with the reason when either is missing (`GET /r2/status` shows it). Check this before the call.
+  The model decides for itself whether to use the tool. On structured questions (counts, medals, series) it
+  normally uses the graph tools instead, so use a descriptive question to show it. Validation question:
+  > Find the corpus passages that describe an athlete competing despite an injury, and name the athlete and the Games.
+
+  Expected trace with the box ticked: a `mechanisms` step showing `vector_search=on`, then a `semantic_search_embed`
+  step (provider `embedding_host`, input tokens counted), then a `semantic_search` step marked `TigerGraph` (query
+  `r2_semantic_search`, the query vector shown as a hash, 8 rows), followed by `read_document` steps and the answer.
+  The same check from the command line:
+  ```bash
+  echo '{"qid":"demo-vec-1","question":"Find the corpus passages that describe an athlete competing despite an injury, and name the athlete and the Games."}' > /tmp/vec.jsonl
+  cd backend && R2_LLM_CACHE=off python3 -m ogr.cli r2-run --questions /tmp/vec.jsonl --out /tmp/vec_answers.jsonl --mechanisms vector_search=on
+  ```
+  This is a live model call, so the wording of the answer can differ between runs; the check is that the trace
+  contains the `semantic_search_embed` and `semantic_search` steps.
 - Batch file instead of one question:
   `cd backend && python3 -m ogr.cli r2-run --questions <q.jsonl> --out /tmp/new.jsonl --query-log /tmp/new_tg_log.jsonl`
 
