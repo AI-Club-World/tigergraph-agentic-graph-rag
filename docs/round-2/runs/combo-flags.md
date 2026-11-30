@@ -4,7 +4,7 @@ Every mechanism built so far is available behind its own environment flag. All a
 off the system prompt and tool specs equal the submission code `be2c639` (golden files and test in
 `backend/tests/r2/test_combo_flags.py`). A flag is on when set to `1`, `true`, `yes` or `on`. Results are the
 public-set runs recorded in `runs/evaluated-not-adopted.md` (single runs differ by about +-3 points). Combining
-flags has not been measured here.
+flags beyond the pair `R2_EMPTY_PROBE` + `R2_LOOP_HYGIENE` has not been measured here.
 
 | Flag | What it does | Earlier measured result | Source commit |
 |---|---|---|---|
@@ -20,8 +20,8 @@ flags has not been measured here.
 | `R2_PROMPT_SHAPE` | Appends to the list-answer rule: include the field names and labels the tool rows give | In arm A (87.2); a repeated BASE run showed the same shape losses, so not shown to be the cause | 80d4ed6 / 222e321 |
 | `R2_PROMPT_REGISTERED_V6` | Rewords "Registered is not competed" to "A count of entries or registrations is not a count of starters or results unless the source says so" | In arm A (87.2); not measured separately | 80d4ed6 / 222e321 |
 | `R2_GATED_VOTE` | Gated self-consistency on the finish turn (see the commit and `features.py`) | No measured result recorded here | 1835ea1 (`r2-gated-vote-2`) |
-| `R2_EMPTY_PROBE` | An empty search also lists the nearest stored values | No measured result recorded | be2c639 |
-| `R2_LOOP_HYGIENE` | An exact repeat of an earlier tool call is not run again | No measured result recorded | be2c639 |
+| `R2_EMPTY_PROBE` | An empty search also lists the nearest stored values | 3 runs against 3 (public set, base be2c639, both flags together): accuracy 92.4 against 91.8, paired CI [-1.4, +2.7] points; tokens/q 13,422 against 14,482 (-7.3%, CI excludes 0); the probe fired 21-25 times per run; the duplicate refusal never fired (figures reported by the evaluation session) | be2c639 |
+| `R2_LOOP_HYGIENE` | An exact repeat of an earlier tool call is not run again | 3 runs against 3 (public set, base be2c639, both flags together): accuracy 92.4 against 91.8, paired CI [-1.4, +2.7] points; tokens/q 13,422 against 14,482 (-7.3%, CI excludes 0); the probe fired 21-25 times per run; the duplicate refusal never fired (figures reported by the evaluation session) | be2c639 |
 
 Not yet merged: `R2_SEMANTIC_SEARCH` (branch `r2-graph-vectors`). `active_tool_names()` in `backend/src/ogr/r2/tools.py` holds
 a comment marking where a further flag-gated tool goes. `R2_LLM_CACHE` and the instability scripts were already
