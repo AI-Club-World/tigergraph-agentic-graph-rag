@@ -20,6 +20,7 @@ from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from ogr.common.config import RunConfig, get_default_config
 from ogr.common.llm import invoke_and_count
 from ogr.r2 import llm_cache
+from ogr.r2.citations import filter_citations
 from ogr.r2.features import (
     COUNT_ROWS_PROMPT,
     STATUS_VERIFY_PROMPT,
@@ -87,9 +88,25 @@ NO_NEW_EVIDENCE_NOTE = ("The last tool calls showed no new document. Call finish
                         "answer the evidence supports.")
 
 
+# Prompt-v6 wordings, each behind its own flag (default off: the prompt is exactly v5).
+REGISTERED_V5 = "Registered is not competed."
+REGISTERED_V6 = ("A count of entries or registrations is not a count of starters or results "
+                 "unless the source says so.")
+SHAPE_V5 = "- For lists and records prefer a JSON answer; otherwise short plain text."
+SHAPE_V6 = (SHAPE_V5 + " For each listed item include the field names and labels the tool rows give "
+            "(e.g. year, event, medal).")
+
+
 def system_prompt() -> str:
-    """SYSTEM_PROMPT, plus the count_rows rule when that tool is enabled (R2_COUNT_ROWS)."""
-    return SYSTEM_PROMPT + ("\n" + COUNT_ROWS_PROMPT if flag("R2_COUNT_ROWS") else "")
+    """SYSTEM_PROMPT (v5), plus the optional wordings: R2_PROMPT_REGISTERED_V6 rewords the "Registered is
+    not competed" rule, R2_PROMPT_SHAPE adds the answer-shape sentence, R2_COUNT_ROWS adds the count_rows
+    rule. With all of them off the result is SYSTEM_PROMPT unchanged."""
+    text = SYSTEM_PROMPT
+    if flag("R2_PROMPT_REGISTERED_V6"):
+        text = text.replace(REGISTERED_V5, REGISTERED_V6)
+    if flag("R2_PROMPT_SHAPE"):
+        text = text.replace(SHAPE_V5, SHAPE_V6)
+    return text + ("\n" + COUNT_ROWS_PROMPT if flag("R2_COUNT_ROWS") else "")
 
 
 def _verify_status(question: str, finish: dict[str, Any], messages: list, model: Any, trace: TraceRecorder,
@@ -226,11 +243,25 @@ def _finalize(qid: str, args: dict[str, Any], ctx: ToolContext, trace: TraceReco
     for c in raw if isinstance(raw, list) else []:
         if isinstance(c, str) and c in seen and c not in citations:
             citations.append(c)
-    if not citations and status != "not_in_corpus":
+    judged = status != "not_in_corpus"
+    cite_filter = flag("R2_CITATION_FILTER")
+    if cite_filter and judged and citations:
+        citations, dropped = filter_citations(citations, ctx.doc_text, answer, explanation)
+        if dropped:
+            trace.local("citations_filtered", 0,
+                        note=f"dropped {len(dropped)} cited doc_id(s) sharing nothing with the answer: "
+                             + ", ".join(dropped[:8]))
+    if not citations and judged:
         citations = ctx.backfill_citations()
         if citations:
             trace.local("citations_backfilled", 0,
                         note=f"no valid citation given; used {len(citations)} doc_id(s) of the last result")
+            kept, dropped = (filter_citations(citations, ctx.doc_text, answer, explanation, keep_one=False)
+                             if cite_filter else (citations, []))
+            if dropped:
+                citations = kept
+                trace.local("citations_filtered", 0,
+                            note=f"dropped {len(dropped)} backfilled doc_id(s) sharing nothing with answer")
     totals = trace.totals()
     return AnswerRecord(qid=qid, status=status, answer=answer, explanation=explanation,
                         citations=citations, input_tokens=totals["input_tokens"],

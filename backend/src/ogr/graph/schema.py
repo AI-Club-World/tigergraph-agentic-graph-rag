@@ -44,7 +44,15 @@ R2_QUERY_FILES = (
     "r2_text_search.gsql", "r2_read_document.gsql",
 )
 
+# Round 2 source resolution (r2/resolution.py): two record-to-record edge types by a third, purely
+# additive schema change job, and one query. The ten r2_* queries are not touched.
+R2_SOURCES_SCHEMA_PATH = _GRAPH_DIR / "schema_r2_sources.gsql"
+R2_SOURCES_QUERY_FILE = "r2_event_resolution.gsql"
+R2_SOURCES_EDGE_TYPES = frozenset({"RECORD_SUPERSEDES", "RECORD_CONTRADICTS"})
+
 __all__ = [
+    "R2_SOURCES_SCHEMA_PATH", "R2_SOURCES_QUERY_FILE", "R2_SOURCES_EDGE_TYPES", "has_r2_sources_schema",
+    "install_r2_sources",
     "R2_ANSWER_SCHEMA_PATH", "R2_ANSWER_VERTEX_TYPES", "R2_QUERY_FILES", "has_r2_answer_schema",
     "install_r2_answer",
     "SCHEMA_PATH", "QUERIES_DIR", "QUERY_FILES", "ROUND2_SCHEMA_PATH", "ROUND2_QUERY_FILES",
@@ -192,4 +200,35 @@ def install_r2_answer(client: TigerGraphClient) -> list[str]:
     missing = [f for f in R2_QUERY_FILES if f.removesuffix(".gsql") not in names]
     if missing:
         raise RuntimeError("Round-2 queries not installed: " + ", ".join(missing))
+    return results
+
+
+def has_r2_sources_schema(client: TigerGraphClient) -> bool:
+    """Whether the RECORD_SUPERSEDES / RECORD_CONTRADICTS edge types exist (False offline)."""
+    client._ensure_connection()
+    conn = client.conn
+    if conn is None or not hasattr(conn, "getEdgeTypes"):
+        return False
+    try:
+        types = conn.getEdgeTypes(force=True)
+    except TypeError:
+        types = conn.getEdgeTypes()
+    return isinstance(types, list) and R2_SOURCES_EDGE_TYPES <= set(types)
+
+
+def install_r2_sources(client: TigerGraphClient) -> list[str]:
+    """Add the source-resolution edge types (once) and install r2_event_resolution only.
+    Nothing is dropped or altered and no other query is reinstalled, so it is safe on a live graph."""
+    client._ensure_connection()
+    if client.conn is None:
+        raise RuntimeError("No TigerGraph connection available; cannot install the source-resolution layer")
+    results = []
+    if not has_r2_sources_schema(client):
+        results.append(client.conn.gsql(R2_SOURCES_SCHEMA_PATH.read_text(encoding="utf-8")))
+        if hasattr(client.conn, "getEdgeTypes") and not _wait_for(lambda: has_r2_sources_schema(client)):
+            raise RuntimeError(f"Source-resolution schema not installed: {str(results[-1])[-300:]}")
+    results.append(client.conn.gsql((QUERIES_DIR / R2_SOURCES_QUERY_FILE).read_text(encoding="utf-8")))
+    names = {n.rsplit("/", 1)[-1] for n in client.conn.getInstalledQueries()}
+    if R2_SOURCES_QUERY_FILE.removesuffix(".gsql") not in names:
+        raise RuntimeError("r2_event_resolution not installed")
     return results

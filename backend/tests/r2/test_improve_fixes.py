@@ -73,12 +73,13 @@ def test_status_rewrite_is_traced(mini):
 
 
 def test_citation_backfill_uses_last_shown_result_capped(mini):
-    model = FakeModel([msg(call("find_events", sport="athletics")), msg(finish(answer="a", citations=["nope"]))])
+    model = FakeModel([msg(call("find_events", sport="athletics")), msg(finish(answer="Athletics metres events", citations=["nope"]))])
     rec = answer_question("q", "?", mini, model, CONFIG)
     assert 0 < len(rec.citations) <= 5
     assert [s for s in rec.trace if s["tool"] == "citations_backfilled"]
     again = answer_question("q", "?", mini, FakeModel([msg(call("find_events", sport="athletics")),
-                                                       msg(finish(answer="a"))]), CONFIG)
+                                                       msg(finish(answer="Athletics metres events"))]),
+                          CONFIG)
     assert again.citations == rec.citations  # deterministic
 
 

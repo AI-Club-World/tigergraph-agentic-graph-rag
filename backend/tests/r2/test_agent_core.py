@@ -113,10 +113,10 @@ def test_not_in_corpus_answer_is_null_and_invalid_status_is_partial(mini):
 def test_forced_finish_at_max_steps(mini):
     model = FakeModel([
         msg(call("find_events", "a")), msg(call("find_events", "b")),
-        msg(finish(answer="done"), usage=(50, 5)),
+        msg(finish(answer="athletics judo archery snowboarding"), usage=(50, 5)),
     ])
     rec = answer_question("q", "?", mini, model, CONFIG, max_steps=2)
-    assert rec.answer == "done"
+    assert rec.answer == "athletics judo archery snowboarding"
     assert [s["tool"] for s in rec.trace] == ["plan", "find_events", "llm_step", "find_events", "llm_answer",
                                                 "citations_backfilled"]
     assert model.bindings[-1] == (["finish"], "finish")
