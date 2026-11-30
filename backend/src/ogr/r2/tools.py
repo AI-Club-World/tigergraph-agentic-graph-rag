@@ -19,6 +19,7 @@ from typing import Any
 from ogr.r2.features import COUNT_ROWS_SPEC, authority_order, count_rows, flag
 from ogr.r2.graph_backend import QueryResult, R2Graph, series_extremes
 from ogr.r2.local_graph import LocalR2Graph
+from ogr.r2.probe import probe_empty
 from ogr.r2.trace import TraceRecorder
 
 __all__ = ["TOOL_SPECS", "FINISH_SPEC", "TOOL_NAMES", "ToolContext", "run_tool", "compact_result",
@@ -36,6 +37,7 @@ SEARCH_TEXT_CAP = 1500
 RETRIEVAL_TOOLS = frozenset({"find_events", "medals_by_nation", "event_series", "athlete_medals",
                              "repeat_winners", "entity_facts", "find_entities", "source_records",
                              "text_search"})
+DUPLICATE_MESSAGE = "You already made this exact call; its result is above."
 TEXT_ONLY_TOOLS = ("text_search", "read_document")
 
 
@@ -201,6 +203,9 @@ class ToolContext:
                 out.append(d)
         return out
 
+    calls_seen: set[str] = field(default_factory=set)  # canonical calls made (R2_LOOP_HYGIENE)
+    duplicates_refused: int = 0
+    probes_fired: int = 0
     no_new_streak: int = 0  # consecutive tool turns that showed no new doc_id (R2_NO_NEW_EVIDENCE_STOP)
 
     def next_id(self) -> str:
@@ -364,6 +369,13 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
     params, problem = _coerce(name, args if isinstance(args, dict) else {})
     if problem:
         return _dump({"error": problem})
+    if flag("R2_LOOP_HYGIENE"):
+        key = name + json.dumps(params, sort_keys=True, ensure_ascii=False, default=str)
+        if key in ctx.calls_seen:
+            ctx.duplicates_refused += 1
+            trace.local("duplicate_call_refused", 0, note=f"{name}: identical call not executed again")
+            return _dump({"error": DUPLICATE_MESSAGE})
+        ctx.calls_seen.add(key)
     if name == "rank_rows":
         return _rank(ctx, params, trace)
     if name == "count_rows":
@@ -405,6 +417,14 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
                              "partial) unless you already found evidence.")
     elif name == "read_document":
         ctx.zero_streak = 0
+    if flag("R2_EMPTY_PROBE") and not error and result.row_count == 0:
+        started_probe = time.perf_counter()
+        sentence = probe_empty(getattr(graph, "name_index", None), name, params)
+        if sentence:
+            ctx.probes_fired += 1
+            extra["note"] = (extra["note"] + " " if extra.get("note") else "") + sentence
+            trace.local("empty_probe", int((time.perf_counter() - started_probe) * 1000),
+                        note=f"local name index (not TigerGraph) for {name}: {sentence[:200]}")
     if name == "text_search":
         text, shown = compact_result(rows, rid, extra, SEARCH_ROWS, SEARCH_TEXT_CAP)
     else:
