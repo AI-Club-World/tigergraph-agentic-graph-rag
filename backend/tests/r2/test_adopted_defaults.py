@@ -52,7 +52,7 @@ def test_both_off_equals_the_submission_behaviour(mini, monkeypatch):
         monkeypatch.setenv(name, "0")
     mini.name_index = None
     attach_name_index(mini)
-    assert mini.name_index is None
+    assert mini.name_index is not None  # always attached; the flag decides whether a probe runs
     trace, ctx = TraceRecorder("q"), ToolContext()
     out = json.loads(run_tool(mini, "find_events", {"event_contains": "Womans 800 metres"}, trace, ctx))
     assert out["total_rows"] == 0 and "Closest" not in json.dumps(out) and "note" not in out

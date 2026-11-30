@@ -267,4 +267,6 @@ export interface R2Answer {
   latency_ms: number
   trace: R2TraceStep[]
   graph_backend: 'tigergraph' | 'local'
+  /** The effective mechanism switches this answer was produced with (absent on older records). */
+  mechanisms?: R2Mechanisms
 }

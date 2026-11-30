@@ -25,10 +25,15 @@ class AnswerRecord:
     # written to the answers file: a re-run retries it (resume), so no
     # crash is ever submitted as if it were an answer.
     error: str | None = None
+    # The effective mechanism switches the answer was produced with. None on records from before the
+    # switches existed (read as the submitted defaults by the metrics).
+    mechanisms: dict[str, bool] | None = None
 
     def to_dict(self) -> dict:
         d = asdict(self)
         d.pop("error")
+        if d["mechanisms"] is None:
+            d.pop("mechanisms")
         return d
 
     @classmethod
@@ -36,7 +41,8 @@ class AnswerRecord:
         return cls(qid=d["qid"], status=d["status"], answer=d.get("answer"),
                    explanation=d.get("explanation", ""), citations=list(d.get("citations") or []),
                    input_tokens=int(d.get("input_tokens", 0)), output_tokens=int(d.get("output_tokens", 0)),
-                   latency_ms=int(d.get("latency_ms", 0)), trace=list(d.get("trace") or []))
+                   latency_ms=int(d.get("latency_ms", 0)), trace=list(d.get("trace") or []),
+                   mechanisms=d.get("mechanisms"))
 
 
 def validate(rec: AnswerRecord) -> tuple[list[str], list[str]]:

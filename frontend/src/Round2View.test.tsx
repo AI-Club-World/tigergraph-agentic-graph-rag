@@ -226,3 +226,17 @@ describe('Round2View mechanism switches', () => {
     expect(await screen.findByText('Steps')).toBeInTheDocument()
   })
 })
+
+describe('Round2View reported switches', () => {
+  it('shows the switches the answer reports, labelled non-default when they differ', async () => {
+    await ask(record({ mechanisms: { probe_hygiene: true, graph_off: true } }))
+    expect(await screen.findByText('Graph off (text-only ablation): on')).toBeInTheDocument()
+    expect(screen.getByText(/Non-default settings, live model call/)).toBeInTheDocument()
+  })
+
+  it('shows no non-default label for the defaults', async () => {
+    await ask(record({ mechanisms: { probe_hygiene: true, graph_off: false } }))
+    expect(await screen.findByText('Graph off (text-only ablation): off')).toBeInTheDocument()
+    expect(screen.queryByText(/Non-default settings/)).not.toBeInTheDocument()
+  })
+})

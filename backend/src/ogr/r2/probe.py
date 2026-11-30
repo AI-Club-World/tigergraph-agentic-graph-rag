@@ -104,28 +104,36 @@ def build_name_index(model: Any) -> NameIndex:
     return NameIndex(pools, "\n".join(c.text for c in model.chunks))
 
 
+_INDEX_CACHE: dict[str, NameIndex] = {}
+
+
+def _cached_index(path: str) -> NameIndex:
+    """The name index for a corpus file, built once per process."""
+    if path not in _INDEX_CACHE:
+        from ogr.r2.corpus_model import build_model
+
+        _INDEX_CACHE[path] = build_name_index(build_model(path))
+    return _INDEX_CACHE[path]
+
+
 def attach_name_index(graph: Any, corpus: Any = None) -> Any:
-    """Give the graph a `name_index` when R2_EMPTY_PROBE is on (local model or the corpus file); without a
-    readable corpus there is simply no probe."""
+    """Give the graph a `name_index` whenever a corpus is readable (local model or the corpus file). It is
+    always attached: whether a probe runs is decided per request by R2_EMPTY_PROBE, so a question with the
+    probe off and one with it on can share a graph. Without a readable corpus there is simply no probe."""
     import logging
     import os
 
-    from ogr.r2.features import flag_default_on
-
-    if not flag_default_on("R2_EMPTY_PROBE") or getattr(graph, "name_index", None) is not None:
+    if getattr(graph, "name_index", None) is not None:
         return graph
     model = getattr(graph, "model", None)
-    if model is None:
-        from ogr.r2.corpus_model import build_model
-
-        for cand in (os.environ.get("R2_CORPUS"), corpus, DEFAULT_CORPUS):
-            if cand and Path(str(cand)).is_file():
-                model = build_model(cand)
-                break
-    if model is None:
-        logging.getLogger(__name__).warning("empty probe: corpus file not found; no probe")
+    if model is not None:
+        graph.name_index = build_name_index(model)
         return graph
-    graph.name_index = build_name_index(model)
+    for cand in (os.environ.get("R2_CORPUS"), corpus, DEFAULT_CORPUS):
+        if cand and Path(str(cand)).is_file():
+            graph.name_index = _cached_index(str(Path(str(cand)).resolve()))
+            return graph
+    logging.getLogger(__name__).warning("empty probe: corpus file not found; no probe")
     return graph
 
 

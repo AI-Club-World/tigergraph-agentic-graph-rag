@@ -85,10 +85,20 @@ def test_unknown_mechanism_name_is_422(client):
     assert r.status_code == 422
 
 
-def test_non_default_mechanism_is_refused_until_applied(client, monkeypatch, mini_model):  # noqa: F811
-    _patch(monkeypatch, mini_model, [])
+def test_non_default_mechanism_runs_and_reports_switches(client, monkeypatch, mini_model, tmp_path):  # noqa: F811
+    _patch(monkeypatch, mini_model, [msg(finish(answer="Ann Alpha", citations=["E1"]), usage=(10, 1))])
     r = client.post("/r2/ask", json={"question": "q", "backend": "local", "mechanisms": {"graph_off": True}})
-    assert r.status_code == 501 and "not applied" in r.json()["detail"]
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["mechanisms"] == {"probe_hygiene": True, "graph_off": True}
+    assert any(s["tool"] == "mechanisms" for s in body["trace"])
+
+
+def test_replay_with_non_default_switch_is_422(client, monkeypatch, mini_model, tmp_path):  # noqa: F811
+    _patch(monkeypatch, mini_model, [])
+    monkeypatch.setenv("R2_LLM_CACHE", "replay")
+    r = client.post("/r2/ask", json={"question": "q", "backend": "local", "mechanisms": {"graph_off": True}})
+    assert r.status_code == 422 and "replay" in r.json()["detail"]
 
 
 def test_default_mechanisms_run_as_before(client, monkeypatch, mini_model, tmp_path):  # noqa: F811

@@ -217,6 +217,21 @@ options did not beat the baseline (87.2 to 90.2% against 92.1% for one run each)
 prompt, step cap off) matched it over three runs each (92.5% against 92.0%, tokens +2%). Figures:
 [`docs/round-2/runs/evaluated-not-adopted.md`](docs/round-2/runs/evaluated-not-adopted.md).
 
+### Live mechanism switches
+
+Two switches can be set per question, without restarting anything, so a judge can compare the agent with and without a mechanism:
+
+- `probe_hygiene` (default on): the empty-result probe and the repeated-call hygiene in the loop. Same as `R2_EMPTY_PROBE` and `R2_LOOP_HYGIENE`.
+- `graph_off` (default off): the agent gets only the text tools (`text_search`, `read_document`). Same as `R2_TOOLSET=text_only`.
+
+They are a closed list. An unknown name is refused (HTTP 422 on `POST /r2/ask`, exit 2 on the CLI). Raw environment names are not accepted. Only the switches a request names are overridden; the rest follow the environment, which by default is the submitted configuration.
+
+- Page: the two checkboxes beside the question box. Each answer shows the switches it ran with. When they differ from the defaults the page says: "Non-default settings, live model call, not the submitted configuration."
+- API: `{"question": "...", "backend": "tigergraph", "mechanisms": {"graph_off": true}}`. `GET /r2/status` reports `mechanisms_available` with the defaults.
+- CLI: `r2-run --mechanisms probe_hygiene=on,graph_off=off`. `MECHANISMS=graph_off=on ./run.sh <questions> <answers>` forwards the same.
+
+A switch is per request and per context: two requests with different switches never see each other's. The switches are fixed for the whole question. Each answer records the effective switches, and a trace step names them when a request chose them. `metrics.json` records one switch setting per answer set and refuses an answers file that mixes settings. A replay run (`R2_LLM_CACHE=replay`) refuses any non-default switch, because a replay reproduces only the recorded configuration. The switches are never chosen from the question text.
+
 ### Graph types that are empty by design
 
 `out/r2/graph_counts.json` lists some types with count 0: `Source`, `Dataset`, `SUPERSEDES`,

@@ -20,7 +20,7 @@ def test_probe_off_when_set_to_zero(mini, monkeypatch):
     monkeypatch.setenv("R2_EMPTY_PROBE", "0")
     mini.name_index = None
     attach_name_index(mini)
-    assert mini.name_index is None
+    assert mini.name_index is not None  # always attached; R2_EMPTY_PROBE=0 stops the probe from running
     out = json.loads(run_tool(mini, "find_events", {"event_contains": "Womens 800 meters"},
                               TraceRecorder("q")))
     assert out["total_rows"] == 0 and "Closest" not in json.dumps(out)

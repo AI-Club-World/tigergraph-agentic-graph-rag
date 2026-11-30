@@ -14,7 +14,12 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from ogr.r2.features import MECHANISM_DEFAULTS
 from ogr.r2.output import AnswerRecord
+
+
+class MixedMechanisms(ValueError):
+    """One answer set holds answers made with different mechanism switches; its metrics mean nothing."""
 
 
 @dataclass
@@ -68,6 +73,12 @@ def compute_set_metrics(records: list[AnswerRecord], total_run_time_s: float, pr
                         accuracy_pct: float | None = None, accuracy_method: str | None = None) -> dict:
     prices = prices or Prices()
     n = len(records)
+    settings = {tuple(sorted((r.mechanisms or MECHANISM_DEFAULTS).items())) for r in records}
+    if len(settings) > 1:
+        raise MixedMechanisms("the answers were made with different mechanism switches: "
+                              + "; ".join(str(dict(s)) for s in sorted(settings))
+                              + ". Use one switch setting per answers file.")
+    set_mechanisms = dict(next(iter(settings))) if settings else dict(MECHANISM_DEFAULTS)
 
     def avg(total: float, nd: int) -> float:
         return round(total / n, nd) if n else 0
@@ -78,7 +89,7 @@ def compute_set_metrics(records: list[AnswerRecord], total_run_time_s: float, pr
     llm_calls = sum(1 for r in records for s in r.trace if "input_tokens" in s)
     tg_calls = sum(1 for r in records for s in r.trace if s.get("tigergraph"))
     providers = provider_summary(records)
-    out: dict = {"questions": n, "accuracy_pct": accuracy_pct}
+    out: dict = {"questions": n, "accuracy_pct": accuracy_pct, "mechanisms": set_mechanisms}
     if accuracy_method is not None:
         out["accuracy_method"] = accuracy_method
     out.update({

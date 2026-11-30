@@ -8,6 +8,7 @@ The `local` backend (LocalR2Graph over the corpus) is DEV ONLY: its tool steps c
 
 from __future__ import annotations
 
+import contextvars
 import json
 import threading
 import time
@@ -102,7 +103,10 @@ def run_questions(questions: list[dict], out: str | Path, graph: R2Graph, model:
     t0 = time.perf_counter()
     if workers > 1:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            list(pool.map(one, todo))
+            # Each question runs in a copy of the caller's context, so per-request switches reach the workers.
+            futures = [pool.submit(contextvars.copy_context().run, one, q) for q in todo]
+            for future in futures:
+                future.result()
     else:
         for q in todo:
             one(q)

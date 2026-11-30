@@ -1534,9 +1534,9 @@ _R2_UNREACHABLE = ("connection", "connect", "timed out", "timeout", "unreachable
 
 
 # Per-request mechanism switches for the Round-2 agent (live judging). Names are a closed allowlist:
-# an unknown name is a 422, and raw environment variable names are never accepted. Defaults are the
-# submitted configuration. Phase 1 only validates; a non-default request is refused until the switches
-# are wired into the agent.
+# an unknown name is a 422, and raw environment variable names are never accepted. Only the switches a
+# request names are overridden; the rest follow the environment, which by default is the submitted
+# configuration. The answer reports the effective switches.
 R2_MECHANISM_DEFAULTS: dict[str, bool] = {"probe_hygiene": True, "graph_off": False}
 R2MechanismName = Literal["probe_hygiene", "graph_off"]
 
@@ -1551,7 +1551,9 @@ def _r2_unavailable(detail: str) -> HTTPException:
     return HTTPException(status_code=503, detail=detail)
 
 
-def _r2_run_sync(question: str, backend: str, config: RunConfig) -> dict[str, Any]:
+def _r2_run_sync(question: str, backend: str, config: RunConfig, switches: dict[str, bool]) -> dict[str, Any]:
+    from ogr.r2.features import MechanismError, mechanisms
+
     try:
         model = r2_run.make_model(config)
     except Exception as e:  # noqa: BLE001 - reported, never answered around
@@ -1561,7 +1563,11 @@ def _r2_run_sync(question: str, backend: str, config: RunConfig) -> dict[str, An
     except Exception as e:  # noqa: BLE001
         raise _r2_unavailable(f"Could not open the {backend} graph: {str(e)[:300]}") from e
     qid = "live-" + uuid.uuid4().hex[:8]
-    record = r2_answer_question(qid, question, graph, model, config)
+    try:
+        with mechanisms(switches):
+            record = r2_answer_question(qid, question, graph, model, config)
+    except MechanismError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     if record.error:
         text = record.error
         down = any(k in text.lower() for k in _R2_UNREACHABLE)
@@ -1578,16 +1584,10 @@ async def r2_ask(body: R2AskRequest, config: RunConfig = Depends(get_config)) ->
     question = body.question.strip()
     if not question:
         raise HTTPException(status_code=422, detail="question must not be empty")
-    requested = {**R2_MECHANISM_DEFAULTS, **(body.mechanisms or {})}
-    if requested != R2_MECHANISM_DEFAULTS:
-        raise HTTPException(
-            status_code=501,
-            detail="Mechanism switches other than the defaults are not applied yet; "
-                   "the submitted configuration runs with every switch at its default.",
-        )
     started = time.monotonic()
+    switches = dict(body.mechanisms or {})
     try:
-        result = await asyncio.to_thread(_r2_run_sync, question, body.backend, config)
+        result = await asyncio.to_thread(_r2_run_sync, question, body.backend, config, switches)
     except HTTPException as e:
         _r2_record(question, body.backend, "error", started, config, error=str(e.detail))
         raise

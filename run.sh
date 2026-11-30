@@ -5,6 +5,8 @@
 # The metrics set ("public" or "hidden") is inferred from the questions file name: a name containing
 # "hidden" -> hidden, "public" -> public; otherwise public if the first line has gold answers, else
 # hidden. Each run replaces its own block of metrics.json and keeps the other. Run from any directory.
+# MECHANISMS=probe_hygiene=on,graph_off=off forwards live switches (see README "Live mechanism switches");
+# unset, the environment decides, which is the submitted configuration.
 set -euo pipefail
 
 if [ $# -ne 2 ]; then
@@ -41,8 +43,10 @@ if [ -f "$ANSWERS" ]; then
     echo "run.sh: resuming $ANSWERS ($(wc -l < "$ANSWERS") answers already present; FRESH=1 to start over)" >&2
   fi
 fi
+MECH_ARGS=()
+if [ -n "${MECHANISMS:-}" ]; then MECH_ARGS=(--mechanisms "$MECHANISMS"); fi
 START=$(date +%s.%N)
-python3 -m ogr.cli r2-run --questions "$QUESTIONS" --out "$ANSWERS"
+python3 -m ogr.cli r2-run --questions "$QUESTIONS" --out "$ANSWERS" ${MECH_ARGS[@]+"${MECH_ARGS[@]}"}
 ELAPSED=$(python3 -c "import sys; print(round(float(sys.argv[1]) - float(sys.argv[2]), 1))" "$(date +%s.%N)" "$START")
 # total_run_time_s must cover the whole set: a resume adds its seconds to the earlier ones kept in
 # "<answers>.runtime" (FRESH=1 starts over). RUN_TIME_S=<seconds> overrides the figure explicitly.

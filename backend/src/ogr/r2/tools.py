@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from ogr.r2.features import flag_default_on
+from ogr.r2.features import flag_default_on, setting
 from ogr.r2.graph_backend import QueryResult, R2Graph, series_extremes
 from ogr.r2.local_graph import LocalR2Graph
 from ogr.r2.probe import probe_empty
@@ -138,7 +138,7 @@ _SCHEMAS["source_records"] = {**_SCHEMAS["source_records"], "properties": {
 def active_tool_names() -> list[str]:
     """Tools the agent exposes. Default: all. R2_TOOLSET=text_only (an off-by-default ablation switch)
     exposes only text_search and read_document, to compare the graph tools with text search."""
-    if os.environ.get("R2_TOOLSET", "").strip().lower() == "text_only":
+    if setting("R2_TOOLSET").strip().lower() == "text_only":
         return [n for n in TOOL_NAMES if n in TEXT_ONLY_TOOLS]
     return list(TOOL_NAMES)
 

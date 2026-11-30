@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ogr.common.config import get_default_config
 from ogr.r2 import run as r2_run
-from ogr.r2.metrics import Prices, compute_set_metrics, update_metrics_file
+from ogr.r2.metrics import MixedMechanisms, Prices, compute_set_metrics, update_metrics_file
 from ogr.r2.output import read_answers, validate
 from ogr.r2.score import ACCURACY_METHOD, score_set
 
@@ -30,6 +30,8 @@ def add_parsers(subparsers) -> None:
     rn.add_argument("--qids", default=None, help="Comma-separated qids to run")
     rn.add_argument("--workers", type=int, default=1, help="Parallel questions (default 1: deterministic)")
     rn.add_argument("--query-log", default=None, help="TigerGraph query log path (default R2_QUERY_LOG)")
+    rn.add_argument("--mechanisms", default="", help="Live switches, e.g. probe_hygiene=on,graph_off=off "
+                    "(default: the environment decides, i.e. the submitted configuration)")
 
     sc = subparsers.add_parser("r2-score", help="Score public answers against gold (own fact-level scorer)")
     sc.add_argument("--questions", required=True, help="questions_public.jsonl (with gold answers)")
@@ -85,7 +87,11 @@ def run_metrics(args: argparse.Namespace) -> int:
     if args.set_name == "public" and args.questions:
         accuracy = score_set(_rows(args.questions), [r.to_dict() for r in records])["accuracy_pct"]
         method = ACCURACY_METHOD
-    metrics = compute_set_metrics(records, run_time, prices, accuracy, method)
+    try:
+        metrics = compute_set_metrics(records, run_time, prices, accuracy, method)
+    except MixedMechanisms as e:
+        print(f"r2-metrics: {e}", file=sys.stderr)
+        return 1
     update_metrics_file(args.out, args.set_name, metrics, notes)
     print(f"{args.set_name}: {metrics['questions']} questions -> {args.out}")
     return 0
@@ -114,10 +120,23 @@ def run_run(args: argparse.Namespace) -> int:
         questions = questions[: args.limit]
     if args.backend == "local":
         print("LOCAL BACKEND: dev only, no TigerGraph; these answers are not a submission", file=sys.stderr)
-    graph = r2_run.make_graph(args.backend, args.corpus, config)
-    model = r2_run.make_model(config)
+    from ogr.r2.features import MechanismError, mechanisms, parse_mechanisms
+
+    try:
+        switches = parse_mechanisms(args.mechanisms)
+    except MechanismError as e:
+        print(f"r2-run: {e}", file=sys.stderr)
+        return 2
     log = QueryLog(args.query_log, run_id=r2_run.new_run_id()) if args.backend == "tigergraph" else None
-    s = r2_run.run_questions(questions, args.out, graph, model, config, querylog=log, workers=args.workers)
+    try:
+        with mechanisms(switches):
+            graph = r2_run.make_graph(args.backend, args.corpus, config)
+            model = r2_run.make_model(config)
+            s = r2_run.run_questions(questions, args.out, graph, model, config, querylog=log,
+                                     workers=args.workers)
+    except MechanismError as e:
+        print(f"r2-run: {e}", file=sys.stderr)
+        return 2
     print(f"r2-run [{args.backend}]: {s['answered_now']} answered, {s['skipped']} skipped (already in "
           f"{args.out}); statuses {s['statuses']}; tokens in/out {s['input_tokens']}/{s['output_tokens']}; "
           f"{s['seconds']}s")

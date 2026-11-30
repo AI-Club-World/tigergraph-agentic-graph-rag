@@ -20,6 +20,7 @@ from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from ogr.common.config import RunConfig, get_default_config
 from ogr.common.llm import invoke_and_count
 from ogr.r2 import llm_cache
+from ogr.r2.features import effective_mechanisms, pinned_settings, requested_mechanisms
 from ogr.r2.graph_backend import R2Graph
 from ogr.r2.output import STATUSES, AnswerRecord
 from ogr.r2.querylog import QueryLog
@@ -203,11 +204,31 @@ def _finish_args(response: Any) -> dict[str, Any] | None:
 
 def answer_question(qid: str, question: str, graph: R2Graph, model: Any, config: RunConfig | None = None,
                     *, querylog: QueryLog | None = None, max_steps: int | None = None) -> AnswerRecord:
-    """Answer one question. Always returns a record; never raises."""
+    """Answer one question. Always returns a record; never raises. The Round-2 settings are pinned for the
+    whole question, and the effective mechanism switches are recorded on the answer and in the trace."""
+    with pinned_settings():
+        switches = effective_mechanisms()
+        record = _answer_question(qid, question, graph, model, config, querylog=querylog, max_steps=max_steps,
+                                  switches=switches)
+    record.mechanisms = switches
+    return record
+
+
+def _describe_switches(switches: dict[str, bool]) -> str:
+    return "; ".join(f"{name}={'on' if on else 'off'}" for name, on in switches.items())
+
+
+def _answer_question(qid: str, question: str, graph: R2Graph, model: Any, config: RunConfig | None,
+                     *, querylog: QueryLog | None, max_steps: int | None,
+                     switches: dict[str, bool]) -> AnswerRecord:
     config = config or get_default_config()
     budget = max_steps if max_steps is not None else default_max_steps()
     started = time.perf_counter()
     trace = TraceRecorder(qid, querylog)
+    requested = requested_mechanisms()
+    if requested is not None:  # a per-request choice is traced; environment-only settings do not change it
+        trace.local("mechanisms", 0, note=f"requested {_describe_switches(requested)}; "
+                                          f"effective {_describe_switches(switches)}")
     ctx = ToolContext()
     begin = getattr(type(model), "begin_question", None)
     if begin is not None:  # provider fallback chain: re-probe the primary only between questions

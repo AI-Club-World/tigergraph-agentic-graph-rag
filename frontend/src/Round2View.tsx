@@ -233,6 +233,8 @@ export function R2Trace({ steps }: { steps: R2TraceStep[] }) {
 }
 
 export function R2Result({ result, mechanisms }: { result: R2Answer; mechanisms?: R2Mechanisms }) {
+  // The switches the answer itself reports win; the form's choice is only a fallback for older records.
+  const shown = result.mechanisms ?? mechanisms
   const llmCalls = result.trace.filter((s) => s.input_tokens !== undefined || s.output_tokens !== undefined).length
   const tgQueries = result.trace.filter((s) => s.tigergraph).length
   const totals: [string, string][] = [
@@ -250,7 +252,7 @@ export function R2Result({ result, mechanisms }: { result: R2Answer; mechanisms?
           <h3 className="panel-x-title">Answer</h3>
           <R2StatusBadge status={result.status} />
         </header>
-        {mechanisms && <MechanismBadges mechanisms={mechanisms} />}
+        {shown && <MechanismBadges mechanisms={shown} />}
         {result.explanation && (
           <p className="r2-why">
             <span className="muted small">Why this status: </span>
