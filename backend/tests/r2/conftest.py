@@ -119,3 +119,10 @@ import pytest  # noqa: E402
 def _no_settle_wait(monkeypatch):
     """The build waits for server-side counts to settle; stand-in clients need no wait."""
     monkeypatch.setattr("ogr.r2.build.SETTLE_INTERVAL_S", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def _gated_vote_off(monkeypatch):
+    """The existing suites pin the flag-off call sequence; R2_GATED_VOTE is tested in test_gated_vote.py,
+    which sets it explicitly."""
+    monkeypatch.delenv("R2_GATED_VOTE", raising=False)

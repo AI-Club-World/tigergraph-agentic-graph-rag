@@ -25,7 +25,10 @@ from ogr.r2.features import (
     STATUS_VERIFY_PROMPT,
     evidence_summary,
     flag,
+    gated_vote,
     parse_verdict,
+    vote_enabled,
+    vote_temperature,
 )
 from ogr.r2.graph_backend import R2Graph
 from ogr.r2.output import STATUSES, AnswerRecord
@@ -90,6 +93,20 @@ NO_NEW_EVIDENCE_NOTE = ("The last tool calls showed no new document. Call finish
 def system_prompt() -> str:
     """SYSTEM_PROMPT, plus the count_rows rule when that tool is enabled (R2_COUNT_ROWS)."""
     return SYSTEM_PROMPT + ("\n" + COUNT_ROWS_PROMPT if flag("R2_COUNT_ROWS") else "")
+
+
+def _vote_finish(finish: dict[str, Any], base: list, model: Any, trace: TraceRecorder, config: RunConfig,
+                 ctx: ToolContext) -> dict[str, Any]:
+    """R2_GATED_VOTE hook (default off): resample the finish from the same messages at a higher temperature
+    when gated. Every sample is an llm_vote step through _call."""
+    try:
+        bound = model.bind_tools([{"type": "function", "function": FINISH_SPEC}], tool_choice="finish",
+                                 temperature=vote_temperature())
+    except Exception as e:
+        trace.local("gated_vote", 0, note=f"skipped: per-call temperature not supported ({type(e).__name__})")
+        return finish
+    return gated_vote(finish, base, lambda msgs: _finish_args(_call(bound, msgs, trace, config, "llm_vote")),
+                      ctx.results, trace)
 
 
 def _verify_status(question: str, finish: dict[str, Any], messages: list, model: Any, trace: TraceRecorder,
@@ -291,6 +308,7 @@ def answer_question(qid: str, question: str, graph: R2Graph, model: Any, config:
         used = 0
         finish: dict[str, Any] | None = None
         stop_no_new = flag("R2_NO_NEW_EVIDENCE_STOP")
+        base = messages  # the messages the finish comes from (unchanged after the loop's break)
         while finish is None and used < budget and ctx.zero_streak < force_at and ctx.no_new_streak < 3:
             response = _call(bound, messages, trace, config, "plan" if used == 0 else "llm_step")
             finish = _finish_args(response)
@@ -312,13 +330,15 @@ def answer_question(qid: str, question: str, graph: R2Graph, model: Any, config:
                     messages.append(HumanMessage(content=NO_NEW_EVIDENCE_NOTE))
         if finish is None:
             forced = _bind(model, [{"type": "function", "function": FINISH_SPEC}], "finish")
-            response = _call(forced, [*messages, HumanMessage(content=FORCE_MESSAGE)], trace, config,
-                             "llm_answer")
+            base = [*messages, HumanMessage(content=FORCE_MESSAGE)]
+            response = _call(forced, base, trace, config, "llm_answer")
             finish = _finish_args(response)
             if finish is None:
                 text = str(getattr(response, "content", "") or "").strip()
                 finish = {"status": "partial", "answer": text,
                           "explanation": "The model did not call finish; its last text is returned."}
+        if vote_enabled():
+            finish = _vote_finish(finish, base, model, trace, config, ctx)
         if flag("R2_STATUS_VERIFY"):
             finish = _verify_status(question, finish, messages, model, trace, config, ctx)
         return _finalize(qid, finish, ctx, trace, started)
