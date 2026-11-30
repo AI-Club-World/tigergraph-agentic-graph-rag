@@ -5,7 +5,7 @@
 ## Setup
 
 - Date: 2026-11-28 (UTC)
-- Model: `nvidia/nemotron-3.5-super-vl-120b-a12b` (`LLM_MODEL`), `LLM_MAX_TOKENS=4096`
+- Model: a nemotron-family model (exact id in the traces), `LLM_MAX_TOKENS=4096`
 - Backend: `--backend local`, corpus `docs/round-2/data/corpus.jsonl`, questions `docs/round-2/data/questions_public.jsonl`
 - Qids: the 36 with `dev` in `docs/round-2/data/public_split.json`. Run exit 0 on the first pass (no resume needed).
 - Probe: one function-tool request returned `tool_calls` and `usage`, HTTP 200, about 2.9 s.

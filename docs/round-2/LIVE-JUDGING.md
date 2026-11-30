@@ -15,8 +15,11 @@ Results are not repeated here: see `submission/round-2/metrics.json` for the num
    loop hygiene (`R2_EMPTY_PROBE`, `R2_LOOP_HYGIENE`) are on by default in code; leave them unset.
 2. TigerGraph workspace running (a stopped workspace answers HTTP 500/502 on `/api/restpp/echo`).
 3. Corpus loaded: `./build.sh docs/round-2/data/corpus.jsonl`; compare `out/r2/graph_counts.json`
-   with the live counts.
-4. Checkout the submission tag `round2-submission` with a clean working tree (the tag was moved from the earlier v5 commit d9c1b99, whose model was retired, to this submission).
+   with the live counts. A plain `./build.sh` **resets** the graph: it removes the optional vector layer, so
+   the `vector_search` switch is unavailable until `./build.sh --embeddings docs/round-2/data/corpus.jsonl`
+   has run. When comparing counts, expect the base types to equal `graph_counts.json`, plus (only after the
+   embeddings step) `Embedding_BGELarge` 18,811 and `HAS_EMBEDDING` 18,811 with its reverse edge type.
+4. Checkout the submission tag `round2-submission` with a clean working tree (the tag was moved from the earlier v5 commit d9c1b99, whose model was retired, to this submission). The answers were produced by commit 740860d; the tagged commit also holds later code (listed in `submission/round-2/RUN-INFO.md`, "Code after this run") whose default prompt and tool specs are byte-identical, and a strict replay of the hidden set from the shipped cache reproduces 50/50 with it.
 5. Backend and UI:
    ```bash
    python -m uvicorn ogr.api.main:app --app-dir backend/src --host 127.0.0.1 --port 8000
@@ -88,7 +91,7 @@ Check the submission files at any time:
 
 ## 3b. Show your evidence
 
-After an answer, `python3 scripts/evidence_chain.py --answers <answers.jsonl> --qid <QID> --query-log out/r2/tg_query_log.jsonl --corpus docs/round-2/data/corpus.jsonl`
+After an answer, `python3 scripts/evidence_chain.py --answers <answers.jsonl> --qid <QID> --query-log submission/round-2/tg_query_log.jsonl --corpus docs/round-2/data/corpus.jsonl`
 prints, offline, the chain from question to answer as Markdown: each tool call (tool, parameters, rows,
 TigerGraph query name and timestamp, latency, serving provider), each cited document with its title and, for
 dated source records, authority, publication time and any "effective" statement, then status and answer.

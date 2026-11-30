@@ -14,7 +14,7 @@ README, section "Round 2: build, run, submit".
 | 2 | `answers_public.jsonl`: answers to the 50 public questions | `./run.sh docs/round-2/data/questions_public.jsonl answers_public.jsonl` | `answers_public.jsonl` |
 | 3 | `answers_hidden.jsonl`: answers to the 50 hidden questions | `./run.sh docs/round-2/data/questions_hidden.jsonl answers_hidden.jsonl` | `answers_hidden.jsonl` |
 | 4 | `metrics.json`: a summary of both runs | written by `run.sh` (`r2-metrics`); the public block includes our accuracy and `accuracy_method`, hidden accuracy is `null` | `out/r2/metrics.json` |
-| 5 | A git tag on the repo for the code that produced both answer files | `round2-submission` moved from d9c1b99 (the earlier v5 submission, whose model was retired) to the commit that merges the final branch into `round-2` | tag `round2-submission` |
+| 5 | A git tag on the repo for the code that produced both answer files | `round2-submission` moved from d9c1b99 (the earlier v5 submission, whose model was retired) to the final commit of `round-2`. That commit holds code changes made after the answers were produced (commit 740860d); the default prompt and tool specs are byte-identical to the run's and a strict replay of the hidden set at the final code commit reproduces 50/50 (see `RUN-INFO.md`, "Code after this run") | tag `round2-submission` |
 | 6 | The TigerGraph query log from both runs, timestamps matching the traces | written by the run (`ogr.r2.querylog`); one file for both runs, `run_id` tells them apart | `out/r2/tg_query_log.jsonl` |
 | 7 | Vertex and edge counts by type after loading `corpus.jsonl` | `./build.sh docs/round-2/data/corpus.jsonl` | `out/r2/graph_counts.json` |
 
@@ -54,7 +54,8 @@ Ticked items are done and were verified against the files in `submission/round-2
 - [x] No question-specific rules in `backend/src/ogr/r2/` (no regex on question wording, no qids, no built-in answers).
 - [x] README matches the code; links and commands checked.
 - [x] Ablation (graph tools against text search only, public set): [`runs/ablation.md`](runs/ablation.md). Optional extra, not a submission file.
-- [ ] Tag `round2-submission` moved from d9c1b99 (earlier v5 submission, model retired) to the final `round-2` commit (the owner moves it).
+- [x] Benchmark record of every mechanism tried and what was adopted: [`runs/mechanism-benchmarks.html`](runs/mechanism-benchmarks.html). Optional extra, not a submission file.
+- [ ] Tag `round2-submission` moved from d9c1b99 (earlier v5 submission, model retired) to the final `round-2` commit (the owner moves it). The answers were produced by 740860d; the tagged commit also contains the later code listed in `RUN-INFO.md`, with identical default prompt and tool specs and a strict hidden replay of 50/50.
 - [ ] Package assembled and sent: repo link, the two answer files, `metrics.json`, the query log and the graph counts.
 
 ## 3. Live judging

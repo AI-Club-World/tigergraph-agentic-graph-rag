@@ -75,7 +75,7 @@ code{font:.85em var(--mono)}
 <section>
   <div class="eyebrow">1 · Where each mechanism plugs in</div>
   <h2>The agent and its switch points</h2>
-  <p>The agent is a tool-calling loop. The model plans, calls fixed installed GSQL queries on TigerGraph (plus text search), reads the rows, and finishes with a status, an answer and citations. Every mechanism attaches at one of four points, marked A to D, and sits behind its own off-by-default switch. A test proves that with all switches off the agent behaves exactly like the submission.</p>
+  <p>The agent is a tool-calling loop. The model plans, calls fixed installed GSQL queries on TigerGraph (plus text search), reads the rows, and finishes with a status, an answer and citations. Every mechanism attaches at one of four points, marked A to D. The default configuration is the submission: the empty-result probe and loop hygiene are on, everything else is off. Three live switches remain (probe and hygiene, graph traversal off, vector search); the mechanisms that were measured and rejected were pruned from the code after evaluation and remain in the branch history. A golden-file test asserts that the default prompt and tool specs equal those of the run that produced the answers.</p>
   <figure class="fig">
   <svg class="diagram" viewBox="0 0 900 420" role="img" aria-labelledby="archT"><title id="archT">Agent pipeline with mechanism attachment points</title>
     <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
@@ -370,10 +370,10 @@ code{font:.85em var(--mono)}
   <div class="eyebrow">4 · What we kept</div>
   <h2>Why the submission looks the way it does</h2>
   <ol class="rank">
-    <li><b>A model that is still served.</b> The original v5 model was retired by the provider (HTTP 410). The submission was regenerated on a currently served model with the same code behaviour; it matched v5 accuracy within noise at roughly half the latency.</li>
-    <li><b>Correctness fixes over clever features.</b> The unknown-as-zero bug, failed calls counting as "found nothing", and silent empty results from a paused TigerGraph were fixed. None of the 13 extra features beat the baseline on accuracy without costing tokens.</li>
+    <li><b>A model that is still served.</b> The original v5 model was retired by the provider (HTTP 410). The submission was regenerated on a currently served model, with the empty-result probe and loop hygiene on; it matched v5 accuracy within noise at roughly half the latency.</li>
+    <li><b>Correctness fixes over clever features.</b> The unknown-as-zero bug, failed calls counting as "found nothing", and silent empty results from a paused TigerGraph were fixed. Of the extra features, only the empty-result probe and loop hygiene passed (fewer tokens, accuracy within noise) and are in the submission; none of the others beat the baseline on accuracy without costing tokens.</li>
     <li><b>Proof instead of claims.</b> Every model and TigerGraph step is traced; <code>validate_submission</code> recomputes every metric; a strict replay of the shipped recording reproduced all 50 hidden answers, citations and query sequences.</li>
-    <li><b>Honest negatives.</b> Twelve mechanisms that looked good in papers or single runs were measured and dropped. This record is the evidence.</li>
+    <li><b>Honest negatives.</b> Twelve other mechanisms that looked good in papers or single runs were measured and dropped. This record is the evidence.</li>
   </ol>
 </section>
 
@@ -386,8 +386,8 @@ code{font:.85em var(--mono)}
       <tr><td>Graph tools (installed GSQL queries) as the primary retrieval path</td><td class="n">90.5 vs 64.0% text-only</td><td>57% of text-only tokens</td><td><span class="pill ad">in submission</span></td><td>Core design; largest measured effect.</td></tr>
       <tr><td>Correctness fixes (D) on the v5 prompt</td><td class="n">92.47 vs 91.97%, 3 v 3</td><td>no material change</td><td><span class="pill ad">in submission</span></td><td>No accuracy loss; removes known wrong-answer paths.</td></tr>
       <tr><td>LLM record/replay of the submitted run</td><td class="n">hidden 50/50 reproduced</td><td>none at run time</td><td><span class="pill ad">in submission</span></td><td>Lets the submitted answers be reproduced exactly from the tagged code.</td></tr>
-      <tr><td>Vector search as an extra tool (TigerGraph vector index)</td><td class="n">+2.3 pts [+0.4, +4.4], 7 v 7</td><td>+745 tokens/q (+5%); needs an embedding endpoint</td><td><span class="pill nt">measured, not adopted</span></td><td>Gain measured on the public set only; adopting it means a new graph layer and full regeneration of the submitted run.</td></tr>
-      <tr><td>Empty-result probe + loop hygiene</td><td class="n">+0.6 pts [−1.4, +2.7]</td><td>−7.3% tokens [−1,917, −240 per q]</td><td><span class="pill nt">measured, not adopted</span></td><td>Token saving confirmed; measured after the submitted run was frozen.</td></tr>
+      <tr><td>Vector search as an extra tool (TigerGraph vector index)</td><td class="n">+2.3 pts [+0.4, +4.4], 7 v 7</td><td>+745 tokens/q (+5%); needs an embedding endpoint</td><td><span class="pill nt">live switch, off by default</span></td><td>Available as a live switch (default off); not in the submitted answers. Gain measured on the public set only; it needs the optional vector layer and an embedding service.</td></tr>
+      <tr><td>Empty-result probe + loop hygiene</td><td class="n">+0.6 pts [−1.4, +2.7]</td><td>−7.3% tokens [−1,917, −240 per q]</td><td><span class="pill ad">in submission (default on)</span></td><td>−7.3% tokens [−1,917, −240], accuracy within noise (3 v 3); regenerated run 740860d.</td></tr>
       <tr><td>Twelve other mechanisms (voting, status check, citation filter, n-gram index, etc.)</td><td class="n">CI includes or is below zero</td><td>most add tokens</td><td><span class="pill rj">rejected</span></td><td>No accuracy gain beyond run-to-run noise; see sections 3 and 4.</td></tr>
     </tbody>
   </table></div>
