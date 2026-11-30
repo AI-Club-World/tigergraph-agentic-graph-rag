@@ -31,7 +31,7 @@ Round 2 adds the `ogr.r2` package, the `r2_*` GSQL queries and the two scripts. 
 | Accuracy (40%) | The corpus is parsed once, deterministically, into a typed graph (events, medals per athlete, entities and claims, source records). Counting, ranking, series and list questions are answered by GSQL queries over that structure, not by reading text. The LLM plans which tools to call and writes the answer from their rows. Prompt rules are general (complete lists, authority over recency, provisional is not final). | `backend/src/ogr/r2/agent.py`, `tools.py`, `backend/src/ogr/graph/queries/r2_*.gsql` |
 | Honesty (10%) | Three statuses. `not_in_corpus` forces a `null` answer; an empty answer becomes `not_in_corpus` (a `status_rewritten` trace step says so); an answered or partial record with no valid citation gets the doc_ids of the last tool result as a fallback (a `citations_backfilled` step, at most 5); an unknown status becomes `partial`. Citations are kept only if a tool returned that `doc_id` during the question. Absence of evidence is not treated as a negative fact. | `agent.py` (`_finalize`) |
 | Evidence (10%) | Every answer carries the `doc_id`s that support it, plus a trace step per tool call with the query name, parameters and row count. Every TigerGraph call is also a timestamped line in `out/r2/tg_query_log.jsonl`. | `trace.py`, `querylog.py`, `scripts/validate_submission.py` |
-| Repeatability (15%) | `build.sh` and `run.sh` at the root, locked dependencies in `backend/requirements.lock`, every key in `.env.example`, temperature 0, fixed tool order, a resumable run, and a git tag for the submitted code. A reproduced answer can be compared with the submitted one for any `qid`. Graph determinism is checked by `scripts/repro_check.py --graph-only --qids all`: all 125 distinct TigerGraph calls behind the 50 public answers, re-executed twice, return identical rows ([runs/ablation.md](docs/round-2/runs/ablation.md)). | [`docs/round-2/LIVE-JUDGING.md`](docs/round-2/LIVE-JUDGING.md) |
+| Repeatability (15%) | `build.sh` and `run.sh` at the root, locked dependencies in `backend/requirements.lock`, every key in `.env.example`, temperature 0, fixed tool order, a resumable run, and a git tag for the submitted code. A reproduced answer can be compared with the submitted one for any `qid`. Graph determinism is checked by `scripts/repro_check.py --graph-only --qids all`: for the current public run all 119 distinct TigerGraph calls (125 in total) behind the 50 answers, re-executed twice, return identical rows ([`RUN-INFO.md`](submission/round-2/RUN-INFO.md); method and the earlier submission's result in [runs/ablation.md](docs/round-2/runs/ablation.md)). | [`docs/round-2/LIVE-JUDGING.md`](docs/round-2/LIVE-JUDGING.md) |
 | Efficiency (10%) | Token counts come from the provider's usage fields for every LLM call (an estimate is marked in the trace when a provider reports none) and sum exactly to the answer totals (the validator checks it). Tool results are trimmed before they go back to the model (empty and repeated fields dropped, at most 40 rows, long text cut at 2,000 characters (1,500 and 8 rows for text search), 16k characters in total, truncation stated). Retrieval is graph queries, so no embedding calls are made. | `tools.py` (`compact_result`), `metrics.py` |
 | Live judging (15%) | One command to answer any new question on the live graph (`r2-run`, the `/round2` page or `POST /r2/ask`). | [`docs/round-2/LIVE-JUDGING.md`](docs/round-2/LIVE-JUDGING.md) |
 
@@ -50,9 +50,9 @@ The files of the submitted run are in [`submission/round-2/`](submission/round-2
 | Answers with a TigerGraph step | 50 | 50 |
 | Run time | 507 s | 785 s |
 
-The graph is the one from the clean build (about 800 s); it was not rebuilt for this run, and the workspace also holds an experimental extra layer that the code does not read (see `RUN-INFO.md`). Cost is reported as 0 because no per-token prices were configured (`R2_LLM_*_USD_PER_M`); tokens are the efficiency measure we stand behind.
+The graph is the one from the clean build (about 800 s); it was not rebuilt for this run, and its live counts were verified equal to `graph_counts.json` before the runs (see `RUN-INFO.md`). Cost is reported as 0 because no per-token prices were configured (`R2_LLM_*_USD_PER_M`); tokens are the efficiency measure we stand behind.
 
-**Efficiency, honestly.** A question costs about 13k tokens on the public set and 19k on the hidden set, over about three LLM calls and three TigerGraph queries. The earlier submitted run (model since retired) used 14,340 and 16,454 tokens per question for 92.2% self-scored public accuracy: this run is about 10% lower on the public set and 16% higher on the hidden set, where seven not_in_corpus and four partial answers (repeated `find_events` and `text_search` calls) are the costly ones. Public accuracy varies by 1 to 4 points between repeated runs of the same code, so 91.3% here is within the noise of the 92 to 95% seen in the evaluation runs. All public accuracy figures are self-scored with our own scorer; hidden accuracy was not computed. Tool results are read back into the model, so questions that need many rows (lists, series) cost the most. Latency is lower than in the earlier run because the current model is faster and no rate-limit waits occurred. Runs use one worker (`--workers 1`, the default) for determinism, so latency is the per-question wall-clock time.
+**Efficiency, honestly.** A question costs about 13k tokens on the public set and 19k on the hidden set, over about three LLM calls and three TigerGraph queries. The earlier submitted run (model since retired) used 14,340 and 16,454 tokens per question for 92.2% self-scored public accuracy: this run is about 10% lower on the public set and 16% higher on the hidden set, where seven not_in_corpus and four partial answers (repeated `find_events` and `text_search` calls) are the costly ones. Public accuracy varies by 1 to 4 points between repeated runs of the same code, so 91.3% here is within the noise of the 87.8 to 95.6% seen over the twelve evaluation runs (per-run values in [`docs/round-2/runs/evaluated-not-adopted.md`](docs/round-2/runs/evaluated-not-adopted.md)). All public accuracy figures are self-scored with our own scorer; hidden accuracy was not computed. Tool results are read back into the model, so questions that need many rows (lists, series) cost the most. Latency is lower than in the earlier run because the current model is faster and no rate-limit waits occurred. Runs use one worker (`--workers 1`, the default) for determinism, so latency is the per-question wall-clock time.
 
 ### Ablation: does the graph help?
 
@@ -72,7 +72,7 @@ The development history (build fixes, tool parity, dev and check results) is in 
 
 ## Round 2: build, run, submit
 
-**1. Setup.** Copy `.env.example` to `.env` and fill in the TigerGraph and LLM values, then install the locked dependencies (Python 3.11+):
+**1. Setup.** The committed `.env` holds only non-secret defaults, and environment variables override it: put your keys in your own environment, or copy `.env.example` and fill in the TigerGraph and LLM values, then install the locked dependencies (Python 3.11+):
 
 ```bash
 cp .env.example .env     # then edit: TG_HOST, TG_* credentials, LLM_*
@@ -163,8 +163,8 @@ gets `llm_cache: {hits, misses}` when a replay was used.
 
 **Disclosure.** Replay reproduces the *recorded model outputs* and their *recorded token counts*; it does not
 re-run the model, and the latency of a hit is the lookup time. A run with `R2_LLM_CACHE=off` is live and may differ
-from the submitted answers. TigerGraph is queried live in both modes. No cache file is committed unless the
-submission explicitly ships one.
+from the submitted answers. TigerGraph is queried live in both modes. The submission ships the cache of its hidden run,
+`submission/round-2/llm_cache_hidden.jsonl` (hidden questions only; there is none for the public run).
 
 ### Which model produced the answers, and how to configure one
 
@@ -197,8 +197,8 @@ TigerGraph running, the corpus loaded (`./build.sh docs/round-2/data/corpus.json
 cd backend && python3 -m ogr.cli r2-run --questions ../docs/round-2/data/questions_hidden.jsonl \
   --out /tmp/repro.jsonl --qids <QID> --query-log /tmp/repro_tg_log.jsonl
 
-# replay (optional, needs the recorded cache file): the recorded model responses, TigerGraph still live
-R2_LLM_CACHE=replay R2_LLM_CACHE_STRICT=1 R2_LLM_CACHE_FILE=<cache.jsonl> \
+# replay: the recorded model responses of the hidden run (shipped in submission/round-2), TigerGraph still live
+R2_LLM_CACHE=replay R2_LLM_CACHE_STRICT=1 R2_LLM_CACHE_FILE=../submission/round-2/llm_cache_hidden.jsonl \
   python3 -m ogr.cli r2-run --questions ../docs/round-2/data/questions_hidden.jsonl \
   --out /tmp/repro.jsonl --qids <QID> --query-log /tmp/repro_tg_log.jsonl
 ```

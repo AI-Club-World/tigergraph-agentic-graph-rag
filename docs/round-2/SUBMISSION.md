@@ -14,7 +14,7 @@ README, section "Round 2: build, run, submit".
 | 2 | `answers_public.jsonl`: answers to the 50 public questions | `./run.sh docs/round-2/data/questions_public.jsonl answers_public.jsonl` | `answers_public.jsonl` |
 | 3 | `answers_hidden.jsonl`: answers to the 50 hidden questions | `./run.sh docs/round-2/data/questions_hidden.jsonl answers_hidden.jsonl` | `answers_hidden.jsonl` |
 | 4 | `metrics.json`: a summary of both runs | written by `run.sh` (`r2-metrics`); the public block includes our accuracy and `accuracy_method`, hidden accuracy is `null` | `out/r2/metrics.json` |
-| 5 | A git tag on the repo for the code that produced both answer files | `git tag round2-submission`, then push the tag | tag `round2-submission` |
+| 5 | A git tag on the repo for the code that produced both answer files | `git tag round2-submission-v2` on the commit that merges the final branch into `round-2`, then push the tag (`round2-submission` stays on d9c1b99, the earlier v5 submission whose model was retired) | tag `round2-submission-v2` |
 | 6 | The TigerGraph query log from both runs, timestamps matching the traces | written by the run (`ogr.r2.querylog`); one file for both runs, `run_id` tells them apart | `out/r2/tg_query_log.jsonl` |
 | 7 | Vertex and edge counts by type after loading `corpus.jsonl` | `./build.sh docs/round-2/data/corpus.jsonl` | `out/r2/graph_counts.json` |
 
@@ -37,8 +37,11 @@ Ticked items are done and were verified against the files in `submission/round-2
 - [x] `cd backend && ruff check src tests && python3 -m pytest -q -p no:cacheprovider` passes.
 
 **Final runs (same code, same settings, working tree clean and committed)**
+
+`R2_LLM_CACHE=record` was set on the hidden run only; it records model responses and has no behavioural effect.
+
 - [x] Start clean: delete `out/r2/tg_query_log.jsonl` and `out/r2/metrics.json` (the log is append-only) and run with `FRESH=1`.
-- [x] `./build.sh docs/round-2/data/corpus.jsonl` from scratch; `out/r2/graph_counts.json` written.
+- [x] `./build.sh docs/round-2/data/corpus.jsonl` from scratch; `out/r2/graph_counts.json` written (build code unchanged since a9b91f2, only `build.sh`'s `.env` handling changed; the graph was not rebuilt for the final runs).
 - [x] `FRESH=1 ./run.sh docs/round-2/data/questions_public.jsonl answers_public.jsonl`.
 - [x] `FRESH=1 ./run.sh docs/round-2/data/questions_hidden.jsonl answers_hidden.jsonl` (once).
 - [x] 50 lines in each answers file, no qid missing (a failed question is not written; `r2-run` exits 1 and names it).
@@ -51,8 +54,8 @@ Ticked items are done and were verified against the files in `submission/round-2
 - [x] No question-specific rules in `backend/src/ogr/r2/` (no regex on question wording, no qids, no built-in answers).
 - [x] README matches the code; links and commands checked.
 - [x] Ablation (graph tools against text search only, public set): [`runs/ablation.md`](runs/ablation.md). Optional extra, not a submission file.
-- [x] Tag `round2-submission` on the committed code, pushed (commit d9c1b99).
-- [ ] Tag `round2-submission` still marks the earlier code (d9c1b99); the owner decides whether to move it to the new candidate commit on r2-improve.
+- [x] Tag `round2-submission` (d9c1b99) marks the earlier v5 submission, whose model was retired; it stays as it is.
+- [ ] Tag `round2-submission-v2` on the commit that merges this branch into `round-2` (the owner creates it).
 - [ ] Package assembled and sent: repo link, the two answer files, `metrics.json`, the query log and the graph counts.
 
 ## 3. Live judging

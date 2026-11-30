@@ -5,8 +5,7 @@ with TigerGraph running and the full corpus loaded. Operational steps only; the
 architecture is described in the README ("Round 2 architecture") and in
 `docs/round-2/SOLUTION-DESIGN.md`.
 
-Results are not repeated here: see `submission/round-2/metrics.json` (once
-generated) for the numbers of the submitted runs.
+Results are not repeated here: see `submission/round-2/metrics.json` for the numbers of the submitted runs.
 
 ## 1. Before the call
 
@@ -16,7 +15,7 @@ generated) for the numbers of the submitted runs.
 2. TigerGraph workspace running (a stopped workspace answers HTTP 500/502 on `/api/restpp/echo`).
 3. Corpus loaded: `./build.sh docs/round-2/data/corpus.jsonl`; compare `out/r2/graph_counts.json`
    with the live counts.
-4. Checkout the submission tag `round2-submission` with a clean working tree.
+4. Checkout the submission tag `round2-submission-v2` with a clean working tree (`round2-submission` is the earlier v5 submission, whose model was retired).
 5. Backend and UI:
    ```bash
    python -m uvicorn ogr.api.main:app --app-dir backend/src --host 127.0.0.1 --port 8000
@@ -49,7 +48,7 @@ cd backend && python3 -m ogr.cli r2-run \
 
 Compare `/tmp/repro.jsonl` with the `<QID>` line of `answers_hidden.jsonl` (status, answer,
 citations, trace tools, `query`, `params`, `rows`) and `/tmp/repro_tg_log.jsonl` with the
-`<QID>` lines of `out/r2/tg_query_log.jsonl`. LLM wording and token counts can differ between
+`<QID>` lines of `submission/round-2/tg_query_log.jsonl`. LLM wording and token counts can differ between
 runs even at temperature 0; graph rows for the same query and parameters do not.
 
 Repeatability checks for the public answers (run from the repository root; exit 0 = match,
@@ -76,8 +75,8 @@ questions file is refused.
 
 ## 3c. Reproducing the submission exactly
 
-A live model can word an answer differently from the submitted one. If a recorded cache is shipped with the
-submission, `R2_LLM_CACHE=replay R2_LLM_CACHE_FILE=<file> R2_LLM_CACHE_STRICT=1` re-runs a question with the
+A live model can word an answer differently from the submitted one. The submission ships the recorded cache of its
+hidden run, `submission/round-2/llm_cache_hidden.jsonl`: `R2_LLM_CACHE=replay R2_LLM_CACHE_FILE=<path to it> R2_LLM_CACHE_STRICT=1` (run from `backend/`: `../submission/round-2/llm_cache_hidden.jsonl`) re-runs a question with the
 recorded model responses (TigerGraph is still queried live) and fails on any call that was not recorded.
 Say so plainly: replay reproduces the recorded model outputs and token counts, it is not a fresh model run.
 `R2_LLM_CACHE=off` (the default) runs live. See the README section "Reproducing the submission exactly".

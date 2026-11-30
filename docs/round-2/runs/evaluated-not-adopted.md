@@ -61,6 +61,8 @@ model for every arm, paired bootstrap over the questions:
 | E | 91.5 | 0.99 | 14,855 | 8 |
 | E+SR | 91.5 | 3.91 | 14,337 | 9 |
 
+Per-run public accuracy (%): E 92.0, 90.4, 92.2; E+SR 91.2, 95.6, 87.8 (BASE and D runs are listed above). Over the twelve runs of BASE, D, E and E+SR the range is 87.8 to 95.6.
+
 - E against D: -0.010 with a 95% confidence interval of -0.054 to +0.024 (as reported by the evaluation runner);
   the paired intervals of the arms straddle zero, so there is no measurable accuracy gain.
 - Canonical ordering did not reduce run-to-run instability, and `pub-047` regressed in all three runs under it.

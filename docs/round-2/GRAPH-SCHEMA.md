@@ -92,6 +92,8 @@ Some directed edge types also have a `reverse_` edge (for example `reverse_WON`,
 | `FROM_SOURCE` | `Document` → `Source` | | 0 |
 | `HAS_EMBEDDING` | `Chunk` → `Embedding_*` | | 0 |
 
+NEXT_EDITION (1,497) and PREV_EDITION (1,499) are counted separately: each edge comes from the event's own `next` or `prev` infobox year and exists only when that year resolves to another event of the same sport and event name (`backend/src/ogr/ingest/load.py`), so the two counts differ by the events that resolve in one direction only.
+
 ## Reading the counts
 
 - **`WON` has one row per medal.** A relay team is one medal; two bronzes in one event are two rows. `place` (1 to 3)
