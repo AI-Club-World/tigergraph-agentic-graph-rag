@@ -8,7 +8,7 @@ import pytest
 
 from tests.r2.conftest import event
 from ogr.common.config import RunConfig
-from ogr.r2.agent import answer_question, step_max_tokens
+from ogr.r2.agent import answer_question
 from ogr.r2.corpus_model import build_model
 from ogr.r2.graph_backend import QueryResult
 from ogr.r2.local_graph import LocalR2Graph
@@ -91,31 +91,7 @@ def test_no_backfill_for_not_in_corpus_or_valid_citations(mini):
     assert rec.citations == ["E1"] and not [s for s in rec.trace if s["tool"] == "citations_backfilled"]
 
 
-def test_step_cap_env(monkeypatch):
-    monkeypatch.delenv("R2_STEP_MAX_TOKENS", raising=False)
-    assert step_max_tokens() == 0  # experimental, off by default
-    monkeypatch.setenv("R2_STEP_MAX_TOKENS", "1500")
-    assert step_max_tokens() == 1500
-    monkeypatch.setenv("R2_STEP_MAX_TOKENS", "bad")
-    assert step_max_tokens() == 0
-
-
-def test_loop_binding_gets_cap_and_forced_finish_does_not(mini, monkeypatch):
-    monkeypatch.setenv("R2_STEP_MAX_TOKENS", "1500")
-    seen: list[dict] = []
-
-    class M(FakeModel):
-        def bind_tools(self, specs, tool_choice=None, **kw):
-            seen.append(kw)
-            return super().bind_tools(specs, tool_choice)
-
-    model = M([msg(call("find_events", "a")), msg(finish(answer="done"))])
-    answer_question("q", "?", mini, model, CONFIG, max_steps=1)
-    assert seen[0] == {"max_tokens": 1500} and seen[-1] == {}
-
-
 def test_default_loop_binding_has_no_cap(mini, monkeypatch):
-    monkeypatch.delenv("R2_STEP_MAX_TOKENS", raising=False)
     seen: list[dict] = []
 
     class M(FakeModel):

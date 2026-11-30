@@ -20,13 +20,6 @@ from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from ogr.common.config import RunConfig, get_default_config
 from ogr.common.llm import invoke_and_count
 from ogr.r2 import llm_cache
-from ogr.r2.features import (
-    COUNT_ROWS_PROMPT,
-    STATUS_VERIFY_PROMPT,
-    evidence_summary,
-    flag,
-    parse_verdict,
-)
 from ogr.r2.graph_backend import R2Graph
 from ogr.r2.output import STATUSES, AnswerRecord
 from ogr.r2.querylog import QueryLog
@@ -83,43 +76,6 @@ FORCE_MESSAGE = ("The tool budget is used up, or repeated searches found nothing
                  "best answer the evidence supports.")
 
 
-NO_NEW_EVIDENCE_NOTE = ("The last tool calls showed no new document. Call finish now with the best "
-                        "answer the evidence supports.")
-
-
-def system_prompt() -> str:
-    """SYSTEM_PROMPT, plus the count_rows rule when that tool is enabled (R2_COUNT_ROWS)."""
-    return SYSTEM_PROMPT + ("\n" + COUNT_ROWS_PROMPT if flag("R2_COUNT_ROWS") else "")
-
-
-def _verify_status(question: str, finish: dict[str, Any], messages: list, model: Any, trace: TraceRecorder,
-                   config: RunConfig, ctx: ToolContext) -> dict[str, Any]:
-    """R2_STATUS_VERIFY: when the answer says not_in_corpus or partial, one short call over the row headers
-    asks whether any row holds the requested information. Only a 'yes' naming a doc_id the model was
-    actually shown triggers one more forced finish, which is accepted when it gives a real answer."""
-    status = str(finish.get("status") or "").strip().lower()
-    summary = evidence_summary(ctx.results)
-    if status not in ("not_in_corpus", "partial") or not summary:
-        return finish
-    reason = str(finish.get("explanation") or "")[:300]
-    prompt = [SystemMessage(content=STATUS_VERIFY_PROMPT),
-              HumanMessage(content=f"Question: {question}\n\nClaimed status: {status}. Reason: {reason}"
-                                   f"\n\nRows:\n{summary}")]
-    found, doc_id = parse_verdict(str(getattr(_call(model, prompt, trace, config, "status_verify"),
-                                              "content", "") or ""))
-    if not found or doc_id not in ctx.seen_doc_ids:
-        return finish
-    forced = _bind(model, [{"type": "function", "function": FINISH_SPEC}], "finish")
-    note = (f"A reviewer found that {doc_id} may hold the requested information. Re-read it if needed, then "
-            "call finish with the best supported answer; keep status partial or not_in_corpus only if it "
-            "truly does not.")
-    again = _finish_args(_call(forced, [*messages, HumanMessage(content=note)], trace, config, "llm_answer"))
-    if again and str(again.get("status") or "").strip().lower() == "answered" \
-            and not _empty(again.get("answer")):
-        return again
-    return finish
-
-
 def default_max_steps() -> int:
     try:
         return max(1, int(os.environ.get("R2_MAX_STEPS") or 8))
@@ -127,22 +83,7 @@ def default_max_steps() -> int:
         return 8
 
 
-def step_max_tokens() -> int:
-    """EXPERIMENTAL output-token cap for the loop turns before the final answer (R2_STEP_MAX_TOKENS;
-    default 0 = off). The forced finish turn keeps LLM_MAX_TOKENS."""
-    try:
-        return max(0, int(os.environ.get("R2_STEP_MAX_TOKENS") or 0))
-    except ValueError:
-        return 0
-
-
-def _bind(model: Any, specs: list[dict[str, Any]], choice: str | None = None,
-          max_tokens: int = 0) -> Any:
-    if max_tokens:
-        try:
-            return model.bind_tools(specs, max_tokens=max_tokens)
-        except Exception:
-            logger.debug("per-call max_tokens not supported; using the model default")
+def _bind(model: Any, specs: list[dict[str, Any]], choice: str | None = None) -> Any:
     if choice:
         try:
             return model.bind_tools(specs, tool_choice=choice)
@@ -277,28 +218,18 @@ def answer_question(qid: str, question: str, graph: R2Graph, model: Any, config:
 
             finish = run_text_loop(question, graph, model, config, trace, ctx, budget, _call, SYSTEM_PROMPT)
             return _finalize(qid, finish, ctx, trace, started)
-        first = question
-        index_model = getattr(graph, "ngram_model", None)
-        if index_model is not None:
-            from ogr.r2.ngram_index import enabled, index_hits
-
-            hits = index_hits(index_model, question) if enabled() else ""
-            first = question + ("\n\n" + hits if hits else "")
-        messages: list[Any] = [SystemMessage(content=system_prompt()), HumanMessage(content=first)]
-        bound = _bind(model, [*active_specs(), {"type": "function", "function": FINISH_SPEC}],
-                      max_tokens=step_max_tokens())
+        messages: list[Any] = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=question)]
+        bound = _bind(model, [*active_specs(), {"type": "function", "function": FINISH_SPEC}])
         force_at = force_after_zero()
         used = 0
         finish: dict[str, Any] | None = None
-        stop_no_new = flag("R2_NO_NEW_EVIDENCE_STOP")
-        while finish is None and used < budget and ctx.zero_streak < force_at and ctx.no_new_streak < 3:
+        while finish is None and used < budget and ctx.zero_streak < force_at:
             response = _call(bound, messages, trace, config, "plan" if used == 0 else "llm_step")
             finish = _finish_args(response)
             calls = getattr(response, "tool_calls", None) or []
             if finish is not None or not calls:
                 break
             messages.append(response)
-            seen_before = len(ctx.seen_doc_ids)
             for call in calls:
                 if used >= budget:
                     out = json.dumps({"error": "tool budget used up; call finish"})
@@ -306,10 +237,6 @@ def answer_question(qid: str, question: str, graph: R2Graph, model: Any, config:
                     used += 1
                     out = run_tool(graph, call.get("name", ""), call.get("args"), trace, ctx)
                 messages.append(ToolMessage(content=out, tool_call_id=call.get("id") or call.get("name", "")))
-            if stop_no_new:
-                ctx.no_new_streak = 0 if len(ctx.seen_doc_ids) > seen_before else ctx.no_new_streak + 1
-                if ctx.no_new_streak == 2:
-                    messages.append(HumanMessage(content=NO_NEW_EVIDENCE_NOTE))
         if finish is None:
             forced = _bind(model, [{"type": "function", "function": FINISH_SPEC}], "finish")
             response = _call(forced, [*messages, HumanMessage(content=FORCE_MESSAGE)], trace, config,
@@ -319,8 +246,6 @@ def answer_question(qid: str, question: str, graph: R2Graph, model: Any, config:
                 text = str(getattr(response, "content", "") or "").strip()
                 finish = {"status": "partial", "answer": text,
                           "explanation": "The model did not call finish; its last text is returned."}
-        if flag("R2_STATUS_VERIFY"):
-            finish = _verify_status(question, finish, messages, model, trace, config, ctx)
         return _finalize(qid, finish, ctx, trace, started)
     except Exception as e:  # fault isolation: one bad question must not stop the run
         return _failure(qid, e, trace, started)

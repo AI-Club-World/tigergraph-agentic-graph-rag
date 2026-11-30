@@ -78,3 +78,5 @@ Decision: none of the behaviour-changing additions is adopted. The submitted age
 
 All rounds, including the later combination screen (vector search, empty-result probe, loop hygiene and the
 other switches), are collected with diagrams in [`mechanism-benchmarks.html`](mechanism-benchmarks.html).
+
+The code for rejected mechanisms was removed after evaluation; it remains in branch history (`r2-improve-combo`).

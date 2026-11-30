@@ -15,10 +15,13 @@ from __future__ import annotations
 
 import re
 from difflib import SequenceMatcher
+from pathlib import Path
 from typing import Any
 
 from ogr.common.names import normalize_answer
 from ogr.r2.graph_backend import search_groups
+
+DEFAULT_CORPUS = Path(__file__).resolve().parents[4] / "docs" / "round-2" / "data" / "corpus.jsonl"
 
 __all__ = ["PROBE_TOOLS", "MAX_CANDIDATES", "THRESHOLD", "NameIndex", "build_name_index", "attach_name_index",
            "probe_empty"]
@@ -106,16 +109,14 @@ def attach_name_index(graph: Any, corpus: Any = None) -> Any:
     readable corpus there is simply no probe."""
     import logging
     import os
-    from pathlib import Path
 
     from ogr.r2.features import flag_default_on
 
     if not flag_default_on("R2_EMPTY_PROBE") or getattr(graph, "name_index", None) is not None:
         return graph
-    model = getattr(graph, "model", None) or getattr(graph, "ngram_model", None)
+    model = getattr(graph, "model", None)
     if model is None:
         from ogr.r2.corpus_model import build_model
-        from ogr.r2.ngram_index import DEFAULT_CORPUS
 
         for cand in (os.environ.get("R2_CORPUS"), corpus, DEFAULT_CORPUS):
             if cand and Path(str(cand)).is_file():

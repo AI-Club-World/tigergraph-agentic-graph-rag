@@ -208,10 +208,9 @@ submitted answer and trace and, for the evidence, run `scripts/evidence_chain.py
 
 ### Experimental options and what was evaluated
 
-`R2_COUNT_ROWS`, `R2_NO_NEW_EVIDENCE_STOP`, `R2_STATUS_VERIFY`, `R2_AUTHORITY_ORDER`, `R2_NGRAM_INDEX` and
-`R2_STEP_MAX_TOKENS` are experimental and off by default; the submitted behaviour does not depend on them. `R2_EMPTY_PROBE` and `R2_LOOP_HYGIENE` are the exception: on by default in code, `0` turns each off.
+`R2_EMPTY_PROBE` and `R2_LOOP_HYGIENE` are on by default in code; `0` turns each off. `R2_TOOLSET=text_only` is an off-by-default ablation switch. The mechanisms that were measured and not adopted (`R2_COUNT_ROWS`, `R2_NO_NEW_EVIDENCE_STOP`, `R2_STATUS_VERIFY`, `R2_AUTHORITY_ORDER`, `R2_NGRAM_INDEX`, `R2_STEP_MAX_TOKENS`, prompt v6) were removed from the code after evaluation; the code remains in the branch history (`r2-improve-combo`).
 
-**Evaluated, not adopted.** A revised prompt (`r2-agent-v6`) and the feature options above were compared with the
+**Evaluated, not adopted.** A revised prompt (`r2-agent-v6`) and the feature options named above were compared with the
 `r2-agent-v5` baseline on the public set and did not beat it, so v5 stays. Because the model behind the first
 submission is retired, v6, the options and the fixes were compared again with one available model: v6 and the
 options did not beat the baseline (87.2 to 90.2% against 92.1% for one run each), and the adopted code (fixes, v5
