@@ -38,7 +38,7 @@ class TestFindEvents:
         assert j1["bronze"] == [{"name": "Lee Mu", "noc": "JPN"}, {"name": "Max Nu", "noc": "JPN"}]
         assert j1["gold"] == [{"name": "Jon Kappa", "noc": "JPN"}]
         assert (j1["games"], j1["venue"], j1["nations"], j1["competitors"], j1["synthetic"]) == (
-            "2020-Summer", "Main Arena", 30, 0, False)
+            "2020-Summer", "Main Arena", 30, None, False)
 
     def test_synthetic_flag_comes_from_the_record(self, mini):
         assert all(r["synthetic"] for r in mini.find_events(year=2028).rows)

@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from ogr.r2.features import COUNT_ROWS_SPEC, authority_order, count_rows, flag
 from ogr.r2.graph_backend import QueryResult, R2Graph, series_extremes
 from ogr.r2.local_graph import LocalR2Graph
 from ogr.r2.trace import TraceRecorder
@@ -121,9 +122,15 @@ FINISH_SPEC: dict[str, Any] = {
     }, ["status", "explanation"]),
 }
 
+_AS_OF = {"type": "string", "description": "optional ISO date or time: records published after it had not "
+                                             "taken effect yet and are marked after_as_of"}
+
 TOOL_SPECS = [{"type": "function", "function": s} for s in _SPECS]
 TOOL_NAMES = [s["name"] for s in _SPECS]
 _SCHEMAS = {s["name"]: s["parameters"] for s in _SPECS}
+_SCHEMAS["count_rows"] = COUNT_ROWS_SPEC["parameters"]
+_SCHEMAS["source_records"] = {**_SCHEMAS["source_records"], "properties": {
+    **_SCHEMAS["source_records"]["properties"], "as_of": _AS_OF}}
 
 
 def active_tool_names() -> list[str]:
@@ -131,12 +138,18 @@ def active_tool_names() -> list[str]:
     exposes only text_search and read_document, to compare the graph tools with text search."""
     if os.environ.get("R2_TOOLSET", "").strip().lower() == "text_only":
         return [n for n in TOOL_NAMES if n in TEXT_ONLY_TOOLS]
-    return list(TOOL_NAMES)
+    return [*TOOL_NAMES, *(["count_rows"] if flag("R2_COUNT_ROWS") else [])]
 
 
 def active_specs() -> list[dict[str, Any]]:
     names = set(active_tool_names())
-    return [s for s in TOOL_SPECS if s["function"]["name"] in names]
+    specs = [s for s in TOOL_SPECS if s["function"]["name"] in names]
+    if flag("R2_AUTHORITY_ORDER"):  # source_records gains the as_of parameter
+        specs = [{"type": "function", "function": {**s["function"], "parameters": _SCHEMAS["source_records"]}}
+                 if s["function"]["name"] == "source_records" else s for s in specs]
+    if "count_rows" in names:
+        specs.append({"type": "function", "function": COUNT_ROWS_SPEC})
+    return specs
 
 
 def _env_int(name: str, default: int) -> int:
@@ -164,6 +177,31 @@ class ToolContext:
     results: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     seen_doc_ids: list[str] = field(default_factory=list)
     zero_streak: int = 0  # consecutive retrieval calls that returned no rows
+    last_docs: list[str] = field(default_factory=list)  # doc_ids of the last successful result shown
+
+    def backfill_citations(self, cap: int = 5) -> list[str]:
+        """Deterministic fallback when the model cites nothing valid: the doc_ids (first `cap`, in
+        row order) of the last successful tool result the model was shown."""
+        return list(self.last_docs[:cap])
+
+    def note_shown(self, shown: list[dict[str, Any]]) -> None:
+        """Record the shown rows of one successful result: all seen doc_ids, and the last result's."""
+        self.note_docs(shown)
+        ids = self._doc_ids(shown)
+        if ids:
+            self.last_docs = ids
+
+    @staticmethod
+    def _doc_ids(value: Any) -> list[str]:
+        out: list[str] = []
+        probe = ToolContext()
+        probe.note_docs(value)
+        for d in probe.seen_doc_ids:
+            if d not in out:
+                out.append(d)
+        return out
+
+    no_new_streak: int = 0  # consecutive tool turns that showed no new doc_id (R2_NO_NEW_EVIDENCE_STOP)
 
     def next_id(self) -> str:
         return f"r{len(self.results) + 1}"
@@ -197,7 +235,9 @@ def _clean(value: Any, state: dict[str, bool], text_cap: int = TEXT_CAP) -> Any:
         value = {k: v for k, v in value.items()
                  if not any(k == drop and (by is None or by in value) for drop, by in _REDUNDANT)}
         out = {k: _clean(v, state, text_cap) for k, v in value.items()}
-        return {k: v for k, v in out.items() if v not in (None, "", [], {}, 0, False)}
+        # Keep a real 0 (a count of zero is data); drop empties and False flags (the default, token noise).
+        return {k: v for k, v in out.items()
+                if v is not False and (isinstance(v, int | float) or v not in (None, "", [], {}))}
     if isinstance(value, list):
         return [_clean(v, state, text_cap) for v in value]
     if isinstance(value, str) and len(value) > text_cap:
@@ -294,10 +334,25 @@ def _rank(ctx: ToolContext, args: dict[str, Any], trace: TraceRecorder) -> str:
     info = {"ranked_by": field_name, "order": "desc" if desc else "asc",
             "rows_without_field": len(rows) - len(ranked)}
     text, shown = compact_result(ranked[:max(1, top)], new_id, info)
-    ctx.note_docs(shown)
+    ctx.note_shown(shown)
     trace.local("rank_rows", int((time.perf_counter() - started) * 1000),
                 note=f"{rid} by {field_name} {'desc' if desc else 'asc'}, top {top} of {len(ranked)}")
     return text
+
+
+def _count(ctx: ToolContext, args: dict[str, Any], trace: TraceRecorder) -> str:
+    started = time.perf_counter()
+    rows = args.get("rows")
+    if not isinstance(rows, list) or not rows:
+        rid = args.get("result_id")
+        rows = ctx.results.get(str(rid)) if rid else None
+        if rows is None:
+            return _dump({"error": f"give result_id (known: {sorted(ctx.results)}) or rows"})
+    result = count_rows([r for r in rows if isinstance(r, dict)], args["field"])
+    trace.local("count_rows", int((time.perf_counter() - started) * 1000),
+                note=f"{args.get('result_id') or 'rows'} by {args['field']}: {result['total_rows']} rows, "
+                     f"{result['distinct_values']} distinct, {result['rows_unknown']} unknown")
+    return _dump(result)
 
 
 def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: TraceRecorder,
@@ -311,6 +366,9 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
         return _dump({"error": problem})
     if name == "rank_rows":
         return _rank(ctx, params, trace)
+    if name == "count_rows":
+        return _count(ctx, params, trace)
+    as_of = str(params.pop("as_of", "") or "") if name == "source_records" else ""
     if name == "read_document":
         params["max_chars"] = min(int(params.get("max_chars") or READ_CHARS), 6000)
 
@@ -327,26 +385,34 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
     _record(graph, trace, name, result.query, result.params, result.row_count, int(round(result.ms)),
             started_at, error)
     rid = ctx.next_id()
-    ctx.results[rid] = result.rows
+    rows = result.rows
     extra: dict[str, Any] = {}
+    if name == "source_records" and flag("R2_AUTHORITY_ORDER"):
+        rows, info = authority_order(rows, as_of)
+        extra.update(info)
+    ctx.results[rid] = rows
     if name == "event_series" and result.rows:
         extra["extremes"] = {"nations": series_extremes(result.rows, "nations"),
                              "competitors": series_extremes(result.rows, "competitors")}
     if error:
         extra["error"] = error[:300]
     if name in RETRIEVAL_TOOLS:
-        ctx.zero_streak = ctx.zero_streak + 1 if result.row_count == 0 else 0
-        if ctx.zero_streak >= stop_after_zero():
+        if not error:  # a failed call says nothing about the corpus: leave the streak alone
+            ctx.zero_streak = ctx.zero_streak + 1 if result.row_count == 0 else 0
+        if not error and ctx.zero_streak >= stop_after_zero():
             extra["note"] = (f"{ctx.zero_streak} searches in a row returned no rows: the corpus most likely "
                              "does not hold this. Call finish now with what you have (not_in_corpus or "
                              "partial) unless you already found evidence.")
     elif name == "read_document":
         ctx.zero_streak = 0
     if name == "text_search":
-        text, shown = compact_result(result.rows, rid, extra, SEARCH_ROWS, SEARCH_TEXT_CAP)
+        text, shown = compact_result(rows, rid, extra, SEARCH_ROWS, SEARCH_TEXT_CAP)
     else:
-        text, shown = compact_result(result.rows, rid, extra)
-    ctx.note_docs(shown)
+        text, shown = compact_result(rows, rid, extra)
+    if error:
+        ctx.note_docs(shown)
+    else:
+        ctx.note_shown(shown)
     return text
 
 

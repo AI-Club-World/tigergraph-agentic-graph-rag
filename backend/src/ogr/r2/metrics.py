@@ -40,6 +40,30 @@ def percentile(values: list[float], p: float) -> float:
     return ordered[max(0, math.ceil(p / 100 * len(ordered)) - 1)]
 
 
+def provider_summary(records: list[AnswerRecord]) -> dict[str, dict]:
+    """{provider: {"model", "steps", "questions"}} from the LLM trace steps; {} when none is named."""
+    steps: dict[str, int] = {}
+    questions: dict[str, set[str]] = {}
+    models: dict[str, set[str]] = {}
+    for r in records:
+        for s in r.trace:
+            name = s.get("provider")
+            if "input_tokens" in s and name:
+                steps[name] = steps.get(name, 0) + 1
+                questions.setdefault(name, set()).add(r.qid)
+                if s.get("model"):
+                    models.setdefault(name, set()).add(s["model"])
+    return {name: {"models": sorted(models.get(name, ())), "steps": steps[name],
+                   "questions": len(questions[name])} for name in sorted(steps)}
+
+
+def cache_summary(records: list[AnswerRecord]) -> dict[str, int]:
+    """LLM cache counters over the LLM steps; {} unless some step was a replay hit or miss."""
+    hit = sum(1 for r in records for s in r.trace if s.get("cache") == "hit")
+    miss = sum(1 for r in records for s in r.trace if s.get("cache") == "miss")
+    return {"hits": hit, "misses": miss} if hit or miss else {}
+
+
 def compute_set_metrics(records: list[AnswerRecord], total_run_time_s: float, prices: Prices | None = None,
                         accuracy_pct: float | None = None, accuracy_method: str | None = None) -> dict:
     prices = prices or Prices()
@@ -53,6 +77,7 @@ def compute_set_metrics(records: list[AnswerRecord], total_run_time_s: float, pr
     lat = [r.latency_ms for r in records]
     llm_calls = sum(1 for r in records for s in r.trace if "input_tokens" in s)
     tg_calls = sum(1 for r in records for s in r.trace if s.get("tigergraph"))
+    providers = provider_summary(records)
     out: dict = {"questions": n, "accuracy_pct": accuracy_pct}
     if accuracy_method is not None:
         out["accuracy_method"] = accuracy_method
@@ -72,6 +97,11 @@ def compute_set_metrics(records: list[AnswerRecord], total_run_time_s: float, pr
         "cost_usd_total": round(in_total * prices.input_usd_per_m / 1e6
                                 + out_total * prices.output_usd_per_m / 1e6, 4),
     })
+    cache = cache_summary(records)
+    if cache:  # only when the run used the replay cache
+        out["llm_cache"] = cache
+    if providers:  # only when the traces name the serving provider (runs made before that omit it)
+        out["llm_providers"] = providers
     return out
 
 

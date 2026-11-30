@@ -29,7 +29,7 @@ Round 2 adds the `ogr.r2` package, the `r2_*` GSQL queries and the two scripts. 
 | Criterion (weight) | What the system does | Where to look |
 |---|---|---|
 | Accuracy (40%) | The corpus is parsed once, deterministically, into a typed graph (events, medals per athlete, entities and claims, source records). Counting, ranking, series and list questions are answered by GSQL queries over that structure, not by reading text. The LLM plans which tools to call and writes the answer from their rows. Prompt rules are general (complete lists, authority over recency, provisional is not final). | `backend/src/ogr/r2/agent.py`, `tools.py`, `backend/src/ogr/graph/queries/r2_*.gsql` |
-| Honesty (10%) | Three statuses. `not_in_corpus` forces a `null` answer; an empty answer becomes `not_in_corpus`; an unknown status becomes `partial`. Citations are kept only if a tool returned that `doc_id` during the question. Absence of evidence is not treated as a negative fact. | `agent.py` (`_finalize`) |
+| Honesty (10%) | Three statuses. `not_in_corpus` forces a `null` answer; an empty answer becomes `not_in_corpus` (a `status_rewritten` trace step says so); an answered or partial record with no valid citation gets the doc_ids of the last tool result as a fallback (a `citations_backfilled` step, at most 5); an unknown status becomes `partial`. Citations are kept only if a tool returned that `doc_id` during the question. Absence of evidence is not treated as a negative fact. | `agent.py` (`_finalize`) |
 | Evidence (10%) | Every answer carries the `doc_id`s that support it, plus a trace step per tool call with the query name, parameters and row count. Every TigerGraph call is also a timestamped line in `out/r2/tg_query_log.jsonl`. | `trace.py`, `querylog.py`, `scripts/validate_submission.py` |
 | Repeatability (15%) | `build.sh` and `run.sh` at the root, locked dependencies in `backend/requirements.lock`, every key in `.env.example`, temperature 0, fixed tool order, a resumable run, and a git tag for the submitted code. A reproduced answer can be compared with the submitted one for any `qid`. Graph determinism is checked by `scripts/repro_check.py --graph-only --qids all`: all 125 distinct TigerGraph calls behind the 50 public answers, re-executed twice, return identical rows ([runs/ablation.md](docs/round-2/runs/ablation.md)). | [`docs/round-2/LIVE-JUDGING.md`](docs/round-2/LIVE-JUDGING.md) |
 | Efficiency (10%) | Token counts come from the provider's usage fields for every LLM call (an estimate is marked in the trace when a provider reports none) and sum exactly to the answer totals (the validator checks it). Tool results are trimmed before they go back to the model (empty and repeated fields dropped, at most 40 rows, long text cut at 2,000 characters (1,500 and 8 rows for text search), 16k characters in total, truncation stated). Retrieval is graph queries, so no embedding calls are made. | `tools.py` (`compact_result`), `metrics.py` |
@@ -37,22 +37,22 @@ Round 2 adds the `ogr.r2` package, the `r2_*` GSQL queries and the two scripts. 
 
 ## Submitted run
 
-The files of the submitted run are in [`submission/round-2/`](submission/round-2/RUN-INFO.md): both answer files, `metrics.json`, `tg_query_log.jsonl`, `graph_counts.json` and the public score file. One clean build, then one public and one hidden run, with the nemotron model served through NVIDIA's API at temperature 0 and the default `R2_MAX_STEPS` (prompt `r2-agent-v5`). The figures below are copied from `submission/round-2/metrics.json`, which is authoritative.
+The files of the submitted run are in [`submission/round-2/`](submission/round-2/RUN-INFO.md): both answer files, `metrics.json`, `tg_query_log.jsonl`, `graph_counts.json` and the public score file. One public and one hidden run on the graph of the clean build, with a nemotron-family model served through NVIDIA's hosted API at temperature 0 and the default `R2_MAX_STEPS` (prompt `r2-agent-v5`, code `ec40c33`). The earlier submitted run (92.2% public, model since retired) is kept as history in `RUN-INFO.md`. The figures below are copied from `submission/round-2/metrics.json`, which is authoritative.
 
 | | Public (50) | Hidden (50) |
 |---|---|---|
-| Accuracy | 92.2%, **self-scored** with our own fact-level scorer (`accuracy_method` in `metrics.json`); the organisers' key may differ | not computed by us |
-| Statuses (`answered` / `partial` / `not_in_corpus`) | 43 / 3 / 4 | 43 / 3 / 4 |
-| Tokens per question (average) | 14,340 | 16,454 |
-| Latency average / p50 / p95 | 35.6 s / 22.9 s / 87.9 s | 38.0 s / 19.4 s / 103.6 s |
-| LLM calls / TigerGraph queries per question | 2.80 / 2.64 | 2.90 / 3.10 |
-| Trace steps per question | 5.48 | 6.02 |
+| Accuracy | 91.3%, **self-scored** with our own fact-level scorer (`accuracy_method` in `metrics.json`); the organisers' key may differ | not computed by us |
+| Statuses (`answered` / `partial` / `not_in_corpus`) | 44 / 2 / 4 | 39 / 4 / 7 |
+| Tokens per question (average) | 12,929 | 19,066 |
+| Latency average / p50 / p95 | 10.1 s / 9.9 s / 18.9 s | 15.7 s / 12.2 s / 41.3 s |
+| LLM calls / TigerGraph queries per question | 2.70 / 2.50 | 3.26 / 3.56 |
+| Trace steps per question | 5.34 | 6.98 |
 | Answers with a TigerGraph step | 50 | 50 |
-| Run time | 1,780 s | 2,111 s |
+| Run time | 507 s | 785 s |
 
-The build took about 800 s. Cost is reported as 0 because no per-token prices were configured (`R2_LLM_*_USD_PER_M`); tokens are the efficiency measure we stand behind.
+The graph is the one from the clean build (about 800 s); it was not rebuilt for this run, and the workspace also holds an experimental extra layer that the code does not read (see `RUN-INFO.md`). Cost is reported as 0 because no per-token prices were configured (`R2_LLM_*_USD_PER_M`); tokens are the efficiency measure we stand behind.
 
-**Efficiency, honestly.** A question costs about 14k tokens on the public set and 16k on the hidden set, over about three LLM calls and three TigerGraph queries. This is more than the earlier run of the same system (13,153 tokens per question, 88.8% self-scored accuracy): the final version spends roughly 9% more tokens per public question for higher self-scored accuracy (92.2%). All public accuracy figures are self-scored with our own scorer; hidden accuracy was not computed. Tool results are read back into the model, so questions that need many rows (lists, series) cost the most; results are trimmed before they return, but not otherwise reduced. Latency is higher than in the earlier run and includes waits for the model provider's rate limits (HTTP 429, retried inside the agent), so it reflects the provider as much as the system. Runs are sequential (`--workers 1`) for determinism, so latency is the per-question wall-clock time.
+**Efficiency, honestly.** A question costs about 13k tokens on the public set and 19k on the hidden set, over about three LLM calls and three TigerGraph queries. The earlier submitted run (model since retired) used 14,340 and 16,454 tokens per question for 92.2% self-scored public accuracy: this run is about 10% lower on the public set and 16% higher on the hidden set, where seven not_in_corpus and four partial answers (repeated `find_events` and `text_search` calls) are the costly ones. Public accuracy varies by 1 to 4 points between repeated runs of the same code, so 91.3% here is within the noise of the 92 to 95% seen in the evaluation runs. All public accuracy figures are self-scored with our own scorer; hidden accuracy was not computed. Tool results are read back into the model, so questions that need many rows (lists, series) cost the most. Latency is lower than in the earlier run because the current model is faster and no rate-limit waits occurred. Runs use one worker (`--workers 1`, the default) for determinism, so latency is the per-question wall-clock time.
 
 ### Ablation: does the graph help?
 
@@ -92,7 +92,7 @@ python3 -m pip install -r backend/requirements.lock && python3 -m pip install --
 ./run.sh docs/round-2/data/questions_hidden.jsonl answers_hidden.jsonl
 ```
 
-That is six commands from a clean checkout. `run.sh` resumes an existing answers file (`FRESH=1` starts clean). Both scripts run from any directory and load `.env`. The hidden file is read only to be answered.
+That is six commands from a clean checkout. `run.sh` resumes an existing answers file (`FRESH=1` starts clean); `total_run_time_s` accumulates across a resume (kept in `<answers>.runtime`; `RUN_TIME_S=<seconds>` overrides it). Both scripts run from any directory and load `.env`. The hidden file is read only to be answered.
 
 Individual steps (flags checked with `--help`):
 
@@ -124,13 +124,117 @@ python3 -m uvicorn ogr.api.main:app --app-dir backend/src --host 127.0.0.1 --por
 cd frontend && npm ci && npm run dev
 ```
 
+### LLM provider fallback
+
+The generic `LLM_*` variables are the primary provider (the Kaggle server of `tools/kaggle/README.md`, a hosted API, or
+anything OpenAI-compatible). `LLM_FALLBACKS=nvidia,gemini` adds ordered fallback profiles; profile `NAME` reads
+`LLM_<NAME>_BASE_URL`, `LLM_<NAME>_API_KEY`, `LLM_<NAME>_MODEL` and, optionally, `_PROVIDER`, `_MAX_TOKENS`,
+`_REQUESTS_PER_MINUTE`, `_THINKING`, `_SUPPORTS_TOOL_CALLING`; unset optional values inherit the primary. `_BASE_URL` and `_MODEL` are required and never inherited: a profile missing either is skipped with a startup warning (inheriting would only hit the same dead endpoint). Names are arbitrary.
+`.env.example` carries placeholders for two profiles. Empty `LLM_FALLBACKS` (the default) means no fallback.
+
+A call fails over only when the provider is the problem: connection errors, timeouts, HTTP 5xx (including 502/524 from
+tunnels) and 429 once the normal retries are used up; other 4xx errors are not retried on another provider. Failover is
+sticky: the fallback keeps serving until `LLM_FALLBACK_COOLDOWN_S` (default 300) has passed, and the primary is probed
+again only at the start of a question, never mid-question. Each LLM trace step records `provider` (profile name, or
+`primary`) and `model`; a call that failed over says so in its `note`; and `metrics.json` gets `llm_providers`
+(models, LLM steps and questions per provider) whenever the traces name one. **A submission run should state which
+provider(s) served it** (`llm_providers` in `metrics.json` and `RUN-INFO.md`); answers produced by different models are
+not interchangeable evidence of repeatability.
+
+**Evidence chain.** `python3 scripts/evidence_chain.py --answers answers_public.jsonl --qid <QID>` renders, offline, the path from question to answer: every tool call (parameters, rows, TigerGraph query and timestamp from `out/r2/tg_query_log.jsonl`, latency), the cited documents (title, and authority/publication time for source records with `--corpus`) and the final status and answer.
+
+### Reproducing the submission exactly
+
+A live model does not return the same text twice, so a re-run of the same code can differ in wording and
+tool choices. To reproduce a run exactly, the agent has an LLM record/replay cache (`R2_LLM_CACHE`):
+
+- `off` (default): every call is live; nothing is read or written.
+- `record`: calls are live and each response (content, tool calls, token usage) is appended to
+  `R2_LLM_CACHE_FILE` (default `out/r2/llm_cache.jsonl`, append-only JSONL).
+- `replay`: a call whose key is in the file is served from it; a miss is called live and marked `cache: miss`
+  in the trace. With `R2_LLM_CACHE_STRICT=1` a miss is an error instead.
+
+The key is a SHA-256 over the canonical JSON of the messages, the tool specs, the model name and the generation
+parameters. Tool results reach the model in the graph layer's deterministic row order, so a replay normally finds its
+recordings; if a tool result differs from the recorded run, the key differs and the call is a miss (an error in strict mode).
+Every LLM trace step records
+`cache: hit|miss|off` (`off` for any live call made without replay, including while recording), and `metrics.json`
+gets `llm_cache: {hits, misses}` when a replay was used.
+
+**Disclosure.** Replay reproduces the *recorded model outputs* and their *recorded token counts*; it does not
+re-run the model, and the latency of a hit is the lookup time. A run with `R2_LLM_CACHE=off` is live and may differ
+from the submitted answers. TigerGraph is queried live in both modes. No cache file is committed unless the
+submission explicitly ships one.
+
+### Which model produced the answers, and how to configure one
+
+The submitted answers were produced by a hosted chat model of the **NVIDIA Nemotron family** through NVIDIA's
+OpenAI-compatible API (`https://integrate.api.nvidia.com/v1`), with native tool calling, temperature 0 and the
+default `R2_MAX_STEPS`; run details are in `submission/round-2/RUN-INFO.md`, and the traces and `metrics.json` record the
+exact model id for reproduction. This model is currently served by the provider. The model of the earlier submission is
+retired (Observed by the evaluation runner on 29 Nov 2026: a chat completion with that id returned HTTP 410 Gone and it
+was absent from the provider's `/models` listing); its figures are kept as history only. A model can be retired again, so
+a later run may need another available model and its answers can differ. See
+[`docs/round-2/runs/evaluated-not-adopted.md`](docs/round-2/runs/evaluated-not-adopted.md) for the comparison on a still-served model.
+
+To run on a model that is available now, set the primary LLM in `.env` (see `.env.example`):
+
+- **NVIDIA hosted API:** `LLM_PROVIDER=openai_compatible`, `LLM_BASE_URL=https://integrate.api.nvidia.com/v1`,
+  `LLM_API_KEY=<your NVIDIA key>`, `LLM_MODEL=<a model id from NVIDIA's catalogue that supports tool calling>`,
+  `LLM_SUPPORTS_TOOL_CALLING=true`.
+- **Kaggle server:** `LLM_BASE_URL=<tunnel url>/v1`, `LLM_MODEL=<the served model name>` and the other settings in
+  `tools/kaggle/README.md`. It serves a different model from the one that produced the submitted answers: use it for
+  demos, not for exact reproduction (that needs the NVIDIA hosted model recorded in `metrics.json` and the traces).
+- **Either, with a fallback:** `LLM_FALLBACKS=nvidia,gemini` and the matching `LLM_<NAME>_*` variables (see "LLM provider
+  fallback"). A submission run should name the provider(s) that served it (`llm_providers` in `metrics.json`).
+
+### Reproducing a submitted answer in the judging call
+
+TigerGraph running, the corpus loaded (`./build.sh docs/round-2/data/corpus.jsonl`), `.env` filled in:
+
+```bash
+# live: the model answers again (wording and tool choices can differ from the submitted run)
+cd backend && python3 -m ogr.cli r2-run --questions ../docs/round-2/data/questions_hidden.jsonl \
+  --out /tmp/repro.jsonl --qids <QID> --query-log /tmp/repro_tg_log.jsonl
+
+# replay (optional, needs the recorded cache file): the recorded model responses, TigerGraph still live
+R2_LLM_CACHE=replay R2_LLM_CACHE_STRICT=1 R2_LLM_CACHE_FILE=<cache.jsonl> \
+  python3 -m ogr.cli r2-run --questions ../docs/round-2/data/questions_hidden.jsonl \
+  --out /tmp/repro.jsonl --qids <QID> --query-log /tmp/repro_tg_log.jsonl
+```
+
+Replay reproduces recorded model outputs, not a new model run; say so when showing it. Then compare with the
+submitted answer and trace and, for the evidence, run `scripts/evidence_chain.py` (see "Evidence chain").
+
+### Experimental options and what was evaluated
+
+`R2_COUNT_ROWS`, `R2_NO_NEW_EVIDENCE_STOP`, `R2_STATUS_VERIFY`, `R2_AUTHORITY_ORDER`, `R2_NGRAM_INDEX` and
+`R2_STEP_MAX_TOKENS` are experimental and off by default; the submitted behaviour does not depend on them.
+
+**Evaluated, not adopted.** A revised prompt (`r2-agent-v6`) and the feature options above were compared with the
+`r2-agent-v5` baseline on the public set and did not beat it, so v5 stays. Because the model behind the first
+submission is retired, v6, the options and the fixes were compared again with one available model: v6 and the
+options did not beat the baseline (87.2 to 90.2% against 92.1% for one run each), and the adopted code (fixes, v5
+prompt, step cap off) matched it over three runs each (92.5% against 92.0%, tokens +2%). Figures:
+[`docs/round-2/runs/evaluated-not-adopted.md`](docs/round-2/runs/evaluated-not-adopted.md).
+
+### Graph types that are empty by design
+
+`out/r2/graph_counts.json` lists some types with count 0: `Source`, `Dataset`, `SUPERSEDES`,
+`CONTRADICTS`, `FROM_SOURCE`, `IN_DATASET`, `HAS_EMBEDDING` and the five `Embedding_*` vertex types.
+They belong to the shared schema (`backend/src/ogr/graph/schema.gsql`) used by the Round-1 pipelines
+(embeddings, dataset tagging, conflict links). The Round-2 build is deterministic and uses no LLM and
+no embeddings, so it never writes them; source authority and publication time live on `SourceRecord`
+and its `REPORTS_ON` edges, and conflicts between records are weighed by the agent at answer time.
+They are kept so one schema serves both rounds.
+
 ## Round 2 architecture
 
 **Documents to graph data** (`ogr.r2.corpus_model`, `ogr.r2.build`; design in [`docs/round-2/SOLUTION-DESIGN.md`](docs/round-2/SOLUTION-DESIGN.md)). `r2-build` parses the corpus deterministically (no LLM, no embeddings), resets the graph, installs the schema and the `r2_*` GSQL queries, and loads: documents and text chunks; Olympic events, Games, sports and venues from the infobox; athletes with `WON` edges (medal, NOC) from the medallist fields; the dated LA 2028 source records with an authority class (`official`, `operational`, `secondary`, `unreliable`) taken from the `Source:` line and `REPORTS_ON` links to the events they mention; and, for every other infobox (films, office holders, people), one entity with one claim per field. Vertex and edge counts are written to `out/r2/graph_counts.json`.
 
 **Tools** (`ogr.r2.tools`). Ten read tools, each one installed GSQL query: `find_events`, `medals_by_nation`, `event_series`, `athlete_medals`, `repeat_winners`, `entity_facts`, `find_entities`, `source_records`, `text_search`, `read_document`. Two local helpers are recorded as non-TigerGraph steps: `rank_rows` (sorts an earlier result) and `finish`. Parameters and row shapes: [`docs/round-2/TECHNICAL-SPEC.md`](docs/round-2/TECHNICAL-SPEC.md) section 2.
 
-**How the agent decides** (`ogr.r2.agent`). A short general system prompt and the question go to the chat model with native tool calling at temperature 0 (`R2_TOOL_MODE=text` switches to prompt-based JSON tool calls for models without it). The model picks tools, sees the results, and calls `finish` with `status`, `answer` (text or JSON), `explanation` and `citations`. There is no hand-written router. After `R2_MAX_STEPS` tool calls (default 8) a final `finish` is forced. Fixed guards then apply: citations are limited to `doc_id`s the tools actually returned; `not_in_corpus` always has a `null` answer; an empty answer becomes `not_in_corpus`; an unknown status becomes `partial`; a JSON-looking answer string is parsed. A question whose run fails (after bounded retries on rate limits) is not written to the answers file: the run continues, `r2-run` exits 1 naming the failed questions, and rerunning the same command retries only those.
+**How the agent decides** (`ogr.r2.agent`). A short general system prompt and the question go to the chat model with native tool calling at temperature 0 (`R2_TOOL_MODE=text` switches to prompt-based JSON tool calls for models without it). The model picks tools, sees the results, and calls `finish` with `status`, `answer` (text or JSON), `explanation` and `citations`. There is no hand-written router. After `R2_MAX_STEPS` tool calls (default 8) a final `finish` is forced. The system prompt is `r2-agent-v5`. `R2_STEP_MAX_TOKENS` (experimental, default `0` = off) caps the output tokens of tool-calling turns before the final answer; the final `finish` keeps `LLM_MAX_TOKENS`. Counts of 0 (nations, competitors) mean "not recorded" and are reported as unknown, never ranked as zero. Fixed guards then apply: citations are limited to `doc_id`s the tools actually returned; `not_in_corpus` always has a `null` answer; an empty answer becomes `not_in_corpus`; an unknown status becomes `partial`; a JSON-looking answer string is parsed. A question whose run fails (after bounded retries on rate limits) is not written to the answers file: the run continues, `r2-run` exits 1 naming the failed questions, and rerunning the same command retries only those.
 
 **Statuses.** `answered`: fully supported. `partial`: some requested parts are not in the corpus (the answer says which). `not_in_corpus`: nothing in the corpus answers it.
 

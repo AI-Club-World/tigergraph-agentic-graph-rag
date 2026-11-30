@@ -8,6 +8,7 @@ overrides an existing variable — cannot pull a developer's real keys from
 import os
 
 os.environ["HF_HUB_OFFLINE"] = "1"
+os.environ.setdefault("OGR_SKIP_DOTENV", "1")  # .env values must not leak into tests
 for _key in (
     "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "NVIDIA_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY",
     "EMBEDDING_HOST_URL", "EMBEDDING_REMOTE", "EMBEDDING_CLOUDFLARE",
