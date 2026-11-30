@@ -61,5 +61,5 @@ def test_both_off_equals_the_submission_behaviour(mini, monkeypatch):
     assert {**second, "result_id": ""} == {**first, "result_id": ""}  # the repeat runs again, same rows
     assert ctx.duplicates_refused == 0 and ctx.probes_fired == 0
     # neither mechanism touches the prompt or the tool specs
-    assert "probe" not in agent.system_prompt().lower() and "hygiene" not in agent.system_prompt().lower()
+    assert "probe" not in agent.SYSTEM_PROMPT.lower() and "hygiene" not in agent.SYSTEM_PROMPT.lower()
     assert [s["function"]["name"] for s in tools.active_specs()] == tools.active_tool_names()
