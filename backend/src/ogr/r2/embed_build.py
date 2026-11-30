@@ -10,7 +10,8 @@ The vectors are cached in `out/r2/embeddings/<model>/` (an append-only `vectors.
 `index.jsonl` of chunk id and text hash), so a rebuild (which resets the graph) re-embeds nothing: the
 second run reads the cache and only re-uploads. Chunks go in deterministic order (document id, seq),
 in batches with retry and exponential backoff; an interrupted run resumes after the last stored batch.
-The embedding host reports no token usage, so the build's token cost is an ESTIMATE (characters / 4).
+The embedding host reports no token usage, so tokens are counted with the bge tokenizer when it is available
+(`tokens_source: counted`), else approximated as characters / 4 (`approx`).
 """
 
 from __future__ import annotations
@@ -32,8 +33,8 @@ from ogr.common.embedding_models import resolve_model
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["EmbeddingCache", "EmbedReport", "cache_dir", "estimate_tokens", "embed_chunks_cached",
-           "ordered_chunks", "run_embed", "cosine_top"]
+__all__ = ["EmbeddingCache", "EmbedReport", "cache_dir", "estimate_tokens", "count_tokens",
+           "embed_chunks_cached", "ordered_chunks", "run_embed", "cosine_top"]
 
 MODEL_KEY = "bge-large-en-v1.5"      # -> Embedding_BGELarge, 1024-dim
 BATCH = 50
@@ -46,6 +47,30 @@ BACKOFF_S = 2.0
 def estimate_tokens(text: str) -> int:
     """About four characters per token; the embedding host reports no usage, so this is an estimate."""
     return max(1, math.ceil(len(text) / 4))
+
+
+_TOKENIZER: Any = False   # False = not tried yet, None = unavailable
+
+
+def _tokenizer() -> Any:
+    global _TOKENIZER
+    if _TOKENIZER is False:
+        try:  # the bge tokenizer from the local Hugging Face cache or the hub; needs no model weights
+            from tokenizers import Tokenizer
+
+            _TOKENIZER = Tokenizer.from_pretrained(resolve_model(MODEL_KEY).hf_id)
+        except Exception:  # noqa: BLE001 - offline or not installed: fall back to the approximation
+            _TOKENIZER = None
+    return _TOKENIZER
+
+
+def count_tokens(text: str) -> tuple[int, str]:
+    """(input tokens the embedding model sees, 'counted' | 'approx'). 'counted' = the model's own tokenizer
+    (special tokens included, text truncated at the 512-token limit); 'approx' = chars / 4."""
+    tok = _tokenizer()
+    if tok is not None:
+        return min(len(tok.encode(text).ids), 512), "counted"
+    return estimate_tokens(text), "approx"
 
 
 def cache_dir(model_key: str = MODEL_KEY) -> Path:
@@ -182,7 +207,8 @@ class EmbedReport:
     embedded_now: int = 0
     from_cache: int = 0
     seconds: float = 0.0
-    est_input_tokens: int = 0       # ESTIMATE of this run's embedding input tokens (chars / 4)
+    est_input_tokens: int = 0       # this run's embedding input tokens (see tokens_source)
+    tokens_source: str = ""         # counted (bge tokenizer) | approx (chars / 4)
     uploaded: int = 0
     graph_embeddings: int = 0
     notes: list[str] = field(default_factory=list)
@@ -208,7 +234,10 @@ def embed_chunks_cached(chunks: list[Any], cache: EmbeddingCache,
         for n, (group, vectors) in enumerate(zip(batches, pool.map(work, batches), strict=True), 1):
             cache.append([(c.chunk_id, c.text, v) for c, v in zip(group, vectors, strict=True)])
             report.embedded_now += len(group)
-            report.est_input_tokens += sum(estimate_tokens(c.text) for c in group)
+            counts = [count_tokens(c.text) for c in group]
+            report.est_input_tokens += sum(n for n, _ in counts)
+            sources = {src for _, src in counts} | ({report.tokens_source} - {""})
+            report.tokens_source = "counted" if sources == {"counted"} else "approx"
             if n % 10 == 0 or n == len(batches):
                 logger.info("embedded %d/%d chunks", report.embedded_now, len(todo))
     report.seconds = round(time.perf_counter() - t0, 1)

@@ -200,7 +200,7 @@ def test_tool_mode_offers_one_line_spec_and_traces_an_llm_step_and_a_tigergraph_
     assert {"doc_id", "title", "chunk_id", "text"} <= set(row)
     llm, query = trace.to_list()
     assert llm["tool"] == "semantic_search_embed" and llm["tigergraph"] is False
-    assert llm["input_tokens"] > 0 and llm["output_tokens"] == 0 and "ESTIMATED" in llm["note"]
+    assert llm["input_tokens"] > 0 and llm["output_tokens"] == 0 and llm["tokens_source"] in ("counted", "approx")
     assert query["tool"] == "semantic_search" and query["query"] == "r2_semantic_search"
     assert trace.totals()["input_tokens"] == llm["input_tokens"]
 

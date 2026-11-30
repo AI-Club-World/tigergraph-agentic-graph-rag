@@ -16,7 +16,8 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from ogr.r2.embed_build import MODEL_KEY, estimate_tokens
+from ogr.common.embedding_models import resolve_model
+from ogr.r2.embed_build import MODEL_KEY, count_tokens
 from ogr.r2.trace import TraceRecorder
 
 __all__ = ["SEMANTIC_SPEC", "mode", "embed_query_traced", "set_embedder"]
@@ -56,17 +57,21 @@ def _real_embedder(text: str) -> list[float]:
 
 
 def embed_query_traced(query: str, trace: TraceRecorder) -> list[float]:
-    """Embed the query as one traced `llm` step. Raises on failure (after recording the failed step)."""
+    """Embed the query as one traced `llm` step. Raises on failure (after recording the failed step).
+    The embedding host reports no usage, so input tokens are counted with the bge tokenizer (the query as
+    the model sees it, with its retrieval prompt) when available, else approximated; `tokens_source` says
+    which."""
+    tokens, source = count_tokens(resolve_model(MODEL_KEY).query_prefix + query)
     t0 = time.perf_counter()
     embed = _EMBEDDER or _real_embedder
     try:
         vector = embed(query)
     except Exception as e:
-        trace.llm("semantic_search_embed", estimate_tokens(query), 0, int((time.perf_counter() - t0) * 1000),
+        trace.llm("semantic_search_embed", tokens, 0, int((time.perf_counter() - t0) * 1000),
                   note=f"embedding failed: {type(e).__name__}: {str(e)[:150]}", provider="embedding_host",
-                  model=MODEL_KEY)
+                  model=MODEL_KEY, tokens_source=source)
         raise
-    trace.llm("semantic_search_embed", estimate_tokens(query), 0, int((time.perf_counter() - t0) * 1000),
-              note="query embedding; input tokens ESTIMATED (chars/4), the embedding host reports no usage",
-              provider="embedding_host", model=MODEL_KEY)
+    trace.llm("semantic_search_embed", tokens, 0, int((time.perf_counter() - t0) * 1000),
+              note=f"query embedding; the host reports no usage, input tokens {source}",
+              provider="embedding_host", model=MODEL_KEY, tokens_source=source)
     return vector

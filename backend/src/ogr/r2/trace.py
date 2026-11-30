@@ -58,13 +58,16 @@ class TraceRecorder:
         return step
 
     def llm(self, tool: str, input_tokens: int, output_tokens: int, ms: int, note: str | None = None,
-            provider: str | None = None, model: str | None = None, cache: str | None = None) -> dict:
+            provider: str | None = None, model: str | None = None, cache: str | None = None,
+            tokens_source: str | None = None) -> dict:
         step = {"tool": tool, "tigergraph": False, "input_tokens": int(input_tokens),
                 "output_tokens": int(output_tokens), "ms": int(ms), "note": note}
         if provider:  # which provider profile and model served this call (fallback chain)
             step["provider"] = provider
         if model:
             step["model"] = model
+        if tokens_source:  # only when the provider reported no usage: counted | approx
+            step["tokens_source"] = tokens_source
         if cache:  # LLM record/replay cache state of this call: hit | miss | off
             step["cache"] = cache
         return self._add(step)
