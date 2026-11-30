@@ -472,3 +472,13 @@ def test_full_mode_still_requires_the_hidden_files(tmp_path):
     paths["hidden_answers"].unlink()
     report = _run_validate(paths)
     assert report.errors
+
+
+def test_metrics_without_the_optional_mechanisms_field_still_validate(tmp_path):
+    """Files made before the mechanism switches carry no `mechanisms` key in metrics.json."""
+    paths = _make_valid_fixture(tmp_path)
+    metrics = json.loads(paths["metrics"].read_text(encoding="utf-8"))
+    for section in ("public", "hidden"):
+        assert metrics[section].pop("mechanisms")  # the fixture is made by the current code
+    paths["metrics"].write_text(json.dumps(metrics), encoding="utf-8")
+    assert _run_validate(paths).errors == []

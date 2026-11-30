@@ -411,6 +411,8 @@ def _check_metrics(
             accuracy_method=acc_method,
         )
         for key, expected in recomputed.items():
+            if key == "mechanisms" and key not in sec:
+                continue  # optional: files made before the mechanism switches carry no such field
             if key not in sec:
                 errors.append(f"metrics.json[{set_name}]: missing key '{key}'")
                 continue
