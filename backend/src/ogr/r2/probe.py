@@ -1,4 +1,4 @@
-"""Empty-result probing (R2_EMPTY_PROBE, default off; idea from NVIDIA auto-ontology's empty-result probe).
+"""Empty-result probing (R2_EMPTY_PROBE, default on; idea from NVIDIA auto-ontology's empty-result probe).
 
 When a search-type tool returns no rows, the tool response also lists up to MAX_CANDIDATES stored values
 nearest to what was asked, and for text_search the query words that occur in no document, so the model can
@@ -108,9 +108,9 @@ def attach_name_index(graph: Any, corpus: Any = None) -> Any:
     import os
     from pathlib import Path
 
-    from ogr.r2.features import flag
+    from ogr.r2.features import flag_default_on
 
-    if not flag("R2_EMPTY_PROBE") or getattr(graph, "name_index", None) is not None:
+    if not flag_default_on("R2_EMPTY_PROBE") or getattr(graph, "name_index", None) is not None:
         return graph
     model = getattr(graph, "model", None) or getattr(graph, "ngram_model", None)
     if model is None:

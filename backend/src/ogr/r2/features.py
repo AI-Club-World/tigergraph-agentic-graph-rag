@@ -12,14 +12,20 @@ from typing import Any
 
 from ogr.r2.graph_backend import instant_key
 
-__all__ = ["flag", "COUNT_ROWS_SPEC", "COUNT_ROWS_PROMPT", "count_rows", "AUTHORITY_ORDER_NOTE",
-           "authority_order", "evidence_summary", "STATUS_VERIFY_PROMPT", "parse_verdict"]
+__all__ = ["flag", "flag_default_on", "COUNT_ROWS_SPEC", "COUNT_ROWS_PROMPT", "count_rows",
+           "AUTHORITY_ORDER_NOTE", "authority_order", "evidence_summary", "STATUS_VERIFY_PROMPT", "parse_verdict"]
 
 AUTHORITY_RANK = {"official": 0, "operational": 1, "secondary": 2, "unreliable": 3}
 
 
 def flag(name: str) -> bool:
     return (os.environ.get(name) or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def flag_default_on(name: str) -> bool:
+    """A flag that is ON unless the variable is set to a false value (0, false, no, off). The default lives
+    here, in code, so it does not depend on .env (run.sh does not source it)."""
+    return (os.environ.get(name) or "").strip().lower() not in ("0", "false", "no", "off")
 
 
 # --- count_rows ---------------------------------------------------------------

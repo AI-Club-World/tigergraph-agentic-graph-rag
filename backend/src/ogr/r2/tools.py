@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from ogr.r2.features import COUNT_ROWS_SPEC, authority_order, count_rows, flag
+from ogr.r2.features import COUNT_ROWS_SPEC, authority_order, count_rows, flag, flag_default_on
 from ogr.r2.graph_backend import QueryResult, R2Graph, series_extremes
 from ogr.r2.local_graph import LocalR2Graph
 from ogr.r2.probe import probe_empty
@@ -369,7 +369,7 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
     params, problem = _coerce(name, args if isinstance(args, dict) else {})
     if problem:
         return _dump({"error": problem})
-    if flag("R2_LOOP_HYGIENE"):
+    if flag_default_on("R2_LOOP_HYGIENE"):
         key = name + json.dumps(params, sort_keys=True, ensure_ascii=False, default=str)
         if key in ctx.calls_seen:
             ctx.duplicates_refused += 1
@@ -417,7 +417,7 @@ def run_tool(graph: R2Graph, name: str, args: dict[str, Any] | None, trace: Trac
                              "partial) unless you already found evidence.")
     elif name == "read_document":
         ctx.zero_streak = 0
-    if flag("R2_EMPTY_PROBE") and not error and result.row_count == 0:
+    if flag_default_on("R2_EMPTY_PROBE") and not error and result.row_count == 0:
         started_probe = time.perf_counter()
         sentence = probe_empty(getattr(graph, "name_index", None), name, params)
         if sentence:

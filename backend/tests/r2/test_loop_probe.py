@@ -16,8 +16,8 @@ def graph_with_index(mini, monkeypatch, on=True):
     return attach_name_index(mini)
 
 
-def test_probe_off_by_default(mini, monkeypatch):
-    monkeypatch.delenv("R2_EMPTY_PROBE", raising=False)
+def test_probe_off_when_set_to_zero(mini, monkeypatch):
+    monkeypatch.setenv("R2_EMPTY_PROBE", "0")
     mini.name_index = None
     attach_name_index(mini)
     assert mini.name_index is None
@@ -86,7 +86,7 @@ def test_duplicate_call_refused_when_enabled(mini, monkeypatch):
 
 
 def test_duplicate_runs_again_when_disabled(mini, monkeypatch):
-    monkeypatch.delenv("R2_LOOP_HYGIENE", raising=False)
+    monkeypatch.setenv("R2_LOOP_HYGIENE", "0")
     trace, ctx = TraceRecorder("q"), ToolContext()
     run_tool(mini, "find_events", {"sport": "Judo"}, trace, ctx)
     out = run_tool(mini, "find_events", {"sport": "Judo"}, trace, ctx)

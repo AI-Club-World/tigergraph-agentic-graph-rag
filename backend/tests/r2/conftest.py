@@ -119,3 +119,11 @@ import pytest  # noqa: E402
 def _no_settle_wait(monkeypatch):
     """The build waits for server-side counts to settle; stand-in clients need no wait."""
     monkeypatch.setattr("ogr.r2.build.SETTLE_INTERVAL_S", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def _probe_and_hygiene_off(monkeypatch):
+    """The existing suites pin the flag-off (submission) call sequence; both mechanisms default to ON in code
+    and are tested in test_loop_probe.py and test_adopted_defaults.py, which set the variables explicitly."""
+    monkeypatch.setenv("R2_EMPTY_PROBE", "0")
+    monkeypatch.setenv("R2_LOOP_HYGIENE", "0")
