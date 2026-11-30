@@ -13,7 +13,8 @@ from typing import Any
 from ogr.r2.graph_backend import instant_key
 
 __all__ = ["flag", "flag_default_on", "COUNT_ROWS_SPEC", "COUNT_ROWS_PROMPT", "count_rows",
-           "AUTHORITY_ORDER_NOTE", "authority_order", "evidence_summary", "STATUS_VERIFY_PROMPT", "parse_verdict"]
+           "AUTHORITY_ORDER_NOTE", "authority_order", "evidence_summary", "STATUS_VERIFY_PROMPT",
+           "parse_verdict"]
 
 AUTHORITY_RANK = {"official": 0, "operational": 1, "secondary": 2, "unreliable": 3}
 
