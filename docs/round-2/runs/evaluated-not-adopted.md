@@ -73,3 +73,8 @@ Decision: none of the behaviour-changing additions is adopted. The submitted age
 (code `39a5c6c`). Source resolution is evaluated, not adopted; its graph data and code remain on the branch
 `r2-graph-sources`. Only changes with no effect on the agent's behaviour were kept: the LLM record/replay cache
 (off by default), the evidence-chain and multi-run analysis scripts, the configuration fixes and the documentation.
+
+## Full benchmark record
+
+All rounds, including the later combination screen (vector search, empty-result probe, loop hygiene and the
+other switches), are collected with diagrams in [`mechanism-benchmarks.html`](mechanism-benchmarks.html).

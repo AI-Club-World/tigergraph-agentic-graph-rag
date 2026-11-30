@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Round 2 Mechanism Benchmarks</title>
+<style>
+/* Layout: single reading column (max 980px) with wide figures; lab-notebook feel, graph-node accents. */
+:root{
+  --bg:#f6f7f5; --panel:#ffffff; --fg:#1d2321; --muted:#5d6763; --line:#d5dbd8;
+  --accent:#0f7b6c; --pos:#0f7b6c; --neg:#b4472f; --nil:#7a8580; --hl:#e7f3f0;
+  --display:Georgia, "Times New Roman", serif; --body:system-ui, -apple-system, "Segoe UI", sans-serif; --mono:ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#121614; --panel:#1a201d; --fg:#e4ebe8; --muted:#9aa6a1; --line:#2e3834;
+  --accent:#4cc3ae; --pos:#4cc3ae; --neg:#ef8a70; --nil:#8b9893; --hl:#18302a; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#121614; --panel:#1a201d; --fg:#e4ebe8; --muted:#9aa6a1; --line:#2e3834;
+  --accent:#4cc3ae; --pos:#4cc3ae; --neg:#ef8a70; --nil:#8b9893; --hl:#18302a; color-scheme:dark }
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+main{max-width:980px;margin:0 auto;display:grid;gap:40px}
+h1,h2{font-family:var(--display);font-weight:600;text-wrap:balance;margin:0}
+h1{font-size:2.1rem;line-height:1.15} h2{font-size:1.45rem} h3{font-size:1rem;margin:0}
+p{margin:0;max-width:68ch} .muted{color:var(--muted)}
+section{display:grid;gap:14px;min-width:0}
+.eyebrow{font:500 .75rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.lede{font-size:1.05rem;max-width:72ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:grid;gap:2px}
+.kpi b{font:600 1.5rem var(--mono);font-variant-numeric:tabular-nums}
+.kpi span{color:var(--muted);font-size:.85rem}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;overflow-x:auto;min-width:0}
+.fig figcaption{color:var(--muted);font-size:.85rem;margin-top:8px;max-width:80ch}
+figure{margin:0}
+svg.chart,svg.diagram{width:100%;min-width:640px;height:auto;display:block}
+.chart text,.diagram text{font-family:var(--body);fill:var(--fg)}
+.chart .tick{font:11px var(--mono);fill:var(--muted)} .chart .rowlab{font-size:12.5px} .chart .val{font:11px var(--mono);fill:var(--muted)}
+.chart .grid{stroke:var(--line);stroke-width:1} .chart .zero{stroke:var(--fg);stroke-width:1.2;stroke-dasharray:3 3}
+.chart .ci{stroke-width:3;stroke-linecap:round} .ci.pos{stroke:var(--pos)} .ci.neg{stroke:var(--neg)} .ci.nil{stroke:var(--nil)}
+.pt.pos{fill:var(--pos)} .pt.neg{fill:var(--neg)} .pt.nil{fill:var(--nil)}
+.diagram .box{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.diagram .core{fill:var(--hl);stroke:var(--accent);stroke-width:1.5}
+.diagram .arrow{stroke:var(--muted);stroke-width:1.5;fill:none}
+.diagram .ah{fill:var(--muted)}
+.diagram .mk{font:600 11px var(--mono)} .diagram .small{font-size:11.5px;fill:var(--muted)}
+.diagram .tag-pos{fill:var(--pos)} .diagram .tag-neg{fill:var(--neg)} .diagram .tag-nil{fill:var(--nil)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:.88rem;min-width:720px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font:500 .75rem var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--bg)}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font:500 .72rem var(--mono);white-space:nowrap;border:1px solid}
+.pill.ad{color:var(--pos);border-color:var(--pos)} .pill.rj{color:var(--neg);border-color:var(--neg)} .pill.nt{color:var(--nil);border-color:var(--nil)}
+ol.rank{display:grid;gap:12px;padding-left:1.2em;margin:0} ol.rank li{max-width:75ch}
+.note{border-left:3px solid var(--accent);padding:8px 14px;background:var(--panel)}
+code{font:.85em var(--mono)}
+</style>
+</head>
+<body>
+<main>
+<header style="display:grid;gap:12px">
+  <div class="eyebrow">TigerGraph Agentic GraphRAG · Round 2 · benchmark record supporting the submission</div>
+  <h1>Every mechanism we tried, and why we submitted what we did</h1>
+  <p class="lede">Over three days we built and measured 20 mechanisms on top of the agent: prompt changes, tool changes, graph additions, vector search, loop controls and answer checks. Each was switched on alone, then in combinations, and compared against a baseline run at the same time on the 50 public questions. This page records the numbers and the reasoning behind each decision.</p>
+  <div class="kpis">
+    <div class="kpi"><b>±2.4 pts</b><span>run-to-run spread of identical code: the noise every result had to beat</span></div>
+    <div class="kpi"><b>90.5 vs 64.0%</b><span>graph tools vs text-only on the same 41 questions, at 57% of the tokens</span></div>
+    <div class="kpi"><b>~75 runs</b><span>full public-set runs across all experiments, plus 3 hidden-set runs</span></div>
+    <div class="kpi"><b>50 / 50</b><span>hidden answers reproduced exactly by strict replay of the submitted run</span></div>
+  </div>
+</header>
+
+<section>
+  <div class="eyebrow">1 · Where each mechanism plugs in</div>
+  <h2>The agent and its switch points</h2>
+  <p>The agent is a tool-calling loop. The model plans, calls fixed installed GSQL queries on TigerGraph (plus text search), reads the rows, and finishes with a status, an answer and citations. Every mechanism attaches at one of four points, marked A to D, and sits behind its own off-by-default switch. A test proves that with all switches off the agent behaves exactly like the submission.</p>
+  <figure class="fig">
+  <svg class="diagram" viewBox="0 0 900 420" role="img" aria-labelledby="archT"><title id="archT">Agent pipeline with mechanism attachment points</title>
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+    <rect x="20" y="40" width="130" height="56" rx="8" class="box"/><text x="85" y="66" text-anchor="middle">Question</text><text x="85" y="84" text-anchor="middle" class="small">natural language</text>
+    <rect x="200" y="30" width="190" height="76" rx="8" class="core"/><text x="295" y="58" text-anchor="middle">LLM planner loop</text><text x="295" y="78" text-anchor="middle" class="small">prompt v5 · max 8 steps</text><text x="295" y="94" text-anchor="middle" class="small">temperature 0</text>
+    <rect x="450" y="20" width="200" height="96" rx="8" class="box"/><text x="550" y="44" text-anchor="middle">Tools</text><text x="550" y="64" text-anchor="middle" class="small">10 installed GSQL queries</text><text x="550" y="80" text-anchor="middle" class="small">text_search · read_document</text><text x="550" y="96" text-anchor="middle" class="small">(+ semantic_search, + extras)</text>
+    <rect x="710" y="30" width="170" height="76" rx="8" class="core"/><text x="795" y="60" text-anchor="middle">TigerGraph</text><text x="795" y="80" text-anchor="middle" class="small">3,530 docs · 18,811 chunks</text>
+    <rect x="450" y="190" width="200" height="66" rx="8" class="box"/><text x="550" y="216" text-anchor="middle">Result shaping</text><text x="550" y="236" text-anchor="middle" class="small">rows → compact JSON for the model</text>
+    <rect x="200" y="190" width="190" height="66" rx="8" class="box"/><text x="295" y="216" text-anchor="middle">Finish</text><text x="295" y="236" text-anchor="middle" class="small">status · answer · citations</text>
+    <rect x="20" y="190" width="130" height="66" rx="8" class="box"/><text x="85" y="216" text-anchor="middle">Answer + trace</text><text x="85" y="236" text-anchor="middle" class="small">every step logged</text>
+    <path d="M150,68 L198,68" class="arrow" marker-end="url(#ar)"/>
+    <path d="M390,68 L448,68" class="arrow" marker-end="url(#ar)"/>
+    <path d="M650,68 L708,68" class="arrow" marker-end="url(#ar)"/>
+    <path d="M795,106 L795,223 L652,223" class="arrow" marker-end="url(#ar)"/>
+    <path d="M550,190 C550,150 330,150 310,108" class="arrow" marker-end="url(#ar)"/>
+    <path d="M260,106 L260,188" class="arrow" marker-end="url(#ar)"/>
+    <path d="M200,223 L152,223" class="arrow" marker-end="url(#ar)"/>
+    <circle cx="200" cy="30" r="13" class="core"/><text x="200" y="34" text-anchor="middle" class="mk">A</text>
+    <circle cx="650" cy="20" r="13" class="core"/><text x="650" y="24" text-anchor="middle" class="mk">B</text>
+    <circle cx="650" cy="190" r="13" class="core"/><text x="650" y="194" text-anchor="middle" class="mk">C</text>
+    <circle cx="200" cy="190" r="13" class="core"/><text x="200" y="194" text-anchor="middle" class="mk">D</text>
+    <text x="20" y="300" class="mk">A · Prompt and loop</text>
+    <text x="20" y="320" class="small">prompt v6 shape line, v6 wording, step cap,</text><text x="20" y="336" class="small">stop-when-nothing-new, loop hygiene, reasoning off</text>
+    <text x="250" y="300" class="mk">B · Tools and graph</text>
+    <text x="250" y="320" class="small">vector search, source resolution, counting tool,</text><text x="250" y="336" class="small">n-gram index, official-source ordering</text>
+    <text x="500" y="300" class="mk">C · Result shaping</text>
+    <text x="500" y="320" class="small">empty-result probe, fixed result order, compaction,</text><text x="500" y="336" class="small">dedup, observation masking, block-select</text>
+    <text x="740" y="300" class="mk">D · Finish</text>
+    <text x="740" y="320" class="small">status check, voting,</text><text x="740" y="336" class="small">citation filter, back-fill</text>
+    <text x="20" y="384" class="small">Green = adopted or candidate · grey = no measurable effect · red = measurably harmful (see sections 3–5).</text>
+  </svg>
+  <figcaption>The planner sees only compact tool results, so mechanisms at C change the model's prompt directly. Every TigerGraph call and every model call, including embedding calls, is a traced step with its own token count.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="eyebrow">2 · How we measured</div>
+  <h2>Method: same questions, same model, paired comparisons</h2>
+  <p>Accuracy is our deterministic fact-level scorer on the 50 public questions (partial credit; status must match). The hidden set was never opened by any tuning step; it was run only through the official <code>run.sh</code>.</p>
+  <div class="note"><p><b>The finding that shaped the method:</b> identical code scored between 87.8% and 95.6% across twelve runs (SD about 2.4 points). A single run cannot detect a 2-point effect. One baseline also drifted 2 points between sessions. From round 3 onwards every arm was compared per question against baseline runs made in the same time window, with a 95% bootstrap confidence interval over questions. A mechanism was adopted only if accuracy did not drop (CI at or above zero) and tokens did not rise.</p></div>
+  <figure class="fig">
+  <svg class="diagram" viewBox="0 0 900 190" role="img" aria-labelledby="tlT"><title id="tlT">Experiment rounds in order</title>
+    <line x1="40" y1="60" x2="860" y2="60" class="arrow"/>
+    <g>
+      <circle cx="60" cy="60" r="9" class="core"/><text x="60" y="36" text-anchor="middle" class="mk">R0</text>
+      <text x="60" y="90" text-anchor="middle" class="small">v5 submission</text><text x="60" y="106" text-anchor="middle" class="small">+ graph ablation</text>
+      <circle cx="190" cy="60" r="9" class="box"/><text x="190" y="36" text-anchor="middle" class="mk">R1</text>
+      <text x="190" y="90" text-anchor="middle" class="small">token savers</text><text x="190" y="106" text-anchor="middle" class="small">single runs</text>
+      <circle cx="320" cy="60" r="9" class="box"/><text x="320" y="36" text-anchor="middle" class="mk">R2</text>
+      <text x="320" y="90" text-anchor="middle" class="small">audit fixes A/B/C</text><text x="320" y="106" text-anchor="middle" class="small">1 run each</text>
+      <circle cx="450" cy="60" r="9" class="core"/><text x="450" y="36" text-anchor="middle" class="mk">R3</text>
+      <text x="450" y="90" text-anchor="middle" class="small">D vs BASE</text><text x="450" y="106" text-anchor="middle" class="small">3 v 3 pairs</text>
+      <circle cx="580" cy="60" r="9" class="box"/><text x="580" y="36" text-anchor="middle" class="mk">R4</text>
+      <text x="580" y="90" text-anchor="middle" class="small">research round 2</text><text x="580" y="106" text-anchor="middle" class="small">3 runs per arm</text>
+      <circle cx="710" cy="60" r="9" class="box"/><text x="710" y="36" text-anchor="middle" class="mk">R5</text>
+      <text x="710" y="90" text-anchor="middle" class="small">probe + hygiene</text><text x="710" y="106" text-anchor="middle" class="small">3 v 3</text>
+      <circle cx="840" cy="60" r="9" class="core"/><text x="840" y="36" text-anchor="middle" class="mk">R6</text>
+      <text x="840" y="90" text-anchor="middle" class="small">combination screen</text><text x="840" y="106" text-anchor="middle" class="small">7 v 7 confirm</text>
+    </g>
+    <text x="40" y="156" class="small">Rigour increased each round: single runs (R1–R2) → paired 3-run arms (R3–R5) → concurrent controls and forward selection (R6).</text>
+  </svg>
+  </figure>
+</section>
+
+<section>
+  <div class="eyebrow">3 · Results by round</div>
+  <h2>Round 0–3: the submission and the first fixes</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Round</th><th>Version</th><th>Accuracy (public)</th><th>Tokens / q</th><th>Latency p50 / p95</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td>R0</td><td>v5 submission (model later retired)</td><td class="n">92.2%</td><td class="n">14,340</td><td class="n">22.9 / 87.9 s</td><td><span class="pill nt">superseded</span> model now returns HTTP 410</td></tr>
+      <tr><td>R0</td><td>Graph tools vs text-only (41 q)</td><td class="n">90.5 vs 64.0%</td><td class="n">15,035 vs 26,307</td><td class="n">2.68 vs 5.41 TG calls</td><td><span class="pill ad">core design</span> the graph is why the system works</td></tr>
+      <tr><td>R1</td><td>Compact tool results</td><td class="n">92.9 → 77.6%</td><td class="n">saved</td><td class="n">—</td><td><span class="pill rj">rejected</span> lost rows the answer needed</td></tr>
+      <tr><td>R1</td><td>Dedup / observation masking</td><td class="n">−7 pts</td><td class="n">+8% / −4%</td><td class="n">—</td><td><span class="pill rj">rejected</span> no saving at 2–4 steps per question</td></tr>
+      <tr><td>R1</td><td>Reasoning off</td><td class="n">−4 pts</td><td class="n">−6%</td><td class="n">—</td><td><span class="pill rj">rejected</span></td></tr>
+      <tr><td>R1</td><td>Block-select</td><td class="n">−2 pts</td><td class="n">−17%</td><td class="n">—</td><td><span class="pill rj">rejected</span> cut lists, caused re-queries</td></tr>
+      <tr><td>R1</td><td>N-gram index, small self-hosted model (49 q)</td><td class="n">41.8 → 61.1%</td><td class="n">+21%</td><td class="n">—</td><td><span class="pill nt">model-specific</span> no gain on the submission model (R6)</td></tr>
+      <tr><td>R2</td><td>BASE (same code, current model)</td><td class="n">92.1%</td><td class="n">14,420</td><td class="n">12.1 / 32.6 s</td><td>reference</td></tr>
+      <tr><td>R2</td><td>A: bug fixes + prompt v6</td><td class="n">87.2%</td><td class="n">14,395</td><td class="n">9.3 / 28.9 s</td><td><span class="pill rj">rejected</span> v6 shape line changed answer format</td></tr>
+      <tr><td>R2</td><td>B: A + 4 features</td><td class="n">90.2%</td><td class="n">16,093</td><td class="n">12.0 / 27.7 s</td><td><span class="pill rj">rejected</span> +12% tokens</td></tr>
+      <tr><td>R2</td><td>C: B + status check</td><td class="n">86.2%</td><td class="n">14,160</td><td class="n">11.2 / 24.4 s</td><td><span class="pill rj">rejected</span> flipped right answers to "not in corpus"</td></tr>
+      <tr><td>R3</td><td>BASE, 3 runs (92.1 / 89.5 / 94.3)</td><td class="n">91.97%</td><td class="n">13,702</td><td class="n">—</td><td>reference</td></tr>
+      <tr><td>R3</td><td>D: bug fixes, v5 prompt, 3 runs (94.2 / 89.9 / 93.3)</td><td class="n">92.47%</td><td class="n">14,022</td><td class="n">—</td><td><span class="pill ad">adopted</span> no worse, plus correctness fixes</td></tr>
+      <tr><td>R4</td><td>E: D + fixed order + citation filter, 3 runs</td><td class="n">91.5%</td><td class="n">14,855</td><td class="n">—</td><td><span class="pill rj">rejected</span> pub-047 regressed 3/3; filter never fired</td></tr>
+      <tr><td>R4</td><td>E + source resolution, 3 runs</td><td class="n">91.5%</td><td class="n">14,337</td><td class="n">—</td><td><span class="pill rj">rejected</span> SD 3.9, more variance</td></tr>
+      <tr><td>Final</td><td>Submitted run (code ec40c33)</td><td class="n">91.3%</td><td class="n">12,929</td><td class="n">9.9 / 18.9 s</td><td><span class="pill ad">submitted</span> hidden 39/4/7, replay 50/50</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Round 5–6: every mechanism on the same footing</h2>
+  <p>Round 5 tested two ideas from NVIDIA's auto-ontology project: an empty-result probe (a search that finds nothing returns the closest stored names instead) and loop hygiene (exact repeat calls are refused). Round 6 put all 15 switches on one branch and screened each against the probe-and-hygiene base, two runs per arm, then combined the survivors one at a time.</p>
+  <figure class="fig">
+    <h3>Screen: accuracy change of each mechanism added alone</h3>
+    <svg viewBox="0 0 760 402" role="img" aria-labelledby="f1" class="chart">
+<line x1="230.0" y1="26" x2="230.0" y2="372" class="grid"/>
+<text x="230.0" y="20" class="tick" text-anchor="middle">-7</text>
+<line x1="256.2" y1="26" x2="256.2" y2="372" class="grid"/>
+<text x="256.2" y="20" class="tick" text-anchor="middle">-6</text>
+<line x1="282.3" y1="26" x2="282.3" y2="372" class="grid"/>
+<text x="282.3" y="20" class="tick" text-anchor="middle">-5</text>
+<line x1="308.5" y1="26" x2="308.5" y2="372" class="grid"/>
+<text x="308.5" y="20" class="tick" text-anchor="middle">-4</text>
+<line x1="334.6" y1="26" x2="334.6" y2="372" class="grid"/>
+<text x="334.6" y="20" class="tick" text-anchor="middle">-3</text>
+<line x1="360.8" y1="26" x2="360.8" y2="372" class="grid"/>
+<text x="360.8" y="20" class="tick" text-anchor="middle">-2</text>
+<line x1="386.9" y1="26" x2="386.9" y2="372" class="grid"/>
+<text x="386.9" y="20" class="tick" text-anchor="middle">-1</text>
+<line x1="413.1" y1="26" x2="413.1" y2="372" class="zero"/>
+<text x="413.1" y="20" class="tick" text-anchor="middle">0</text>
+<line x1="439.2" y1="26" x2="439.2" y2="372" class="grid"/>
+<text x="439.2" y="20" class="tick" text-anchor="middle">+1</text>
+<line x1="465.4" y1="26" x2="465.4" y2="372" class="grid"/>
+<text x="465.4" y="20" class="tick" text-anchor="middle">+2</text>
+<line x1="491.5" y1="26" x2="491.5" y2="372" class="grid"/>
+<text x="491.5" y="20" class="tick" text-anchor="middle">+3</text>
+<line x1="517.7" y1="26" x2="517.7" y2="372" class="grid"/>
+<text x="517.7" y="20" class="tick" text-anchor="middle">+4</text>
+<line x1="543.8" y1="26" x2="543.8" y2="372" class="grid"/>
+<text x="543.8" y="20" class="tick" text-anchor="middle">+5</text>
+<line x1="570.0" y1="26" x2="570.0" y2="372" class="grid"/>
+<text x="570.0" y="20" class="tick" text-anchor="middle">+6</text>
+<text x="570.0" y="394" class="tick" text-anchor="end">accuracy change, points (2 runs each, paired by question)</text>
+<text x="220" y="51.0" class="rowlab" text-anchor="end">Vector search (tool)</text>
+<line x1="436.6" y1="47.0" x2="549.1" y2="47.0" class="ci pos"/>
+<circle cx="488.9" cy="47.0" r="5" class="pt pos"/>
+<text x="557.1" y="51.0" class="val">+2.9 [+0.9, +5.2]</text>
+<text x="220" y="77.0" class="rowlab" text-anchor="end">Source resolution</text>
+<line x1="420.9" y1="73.0" x2="546.5" y2="73.0" class="ci pos"/>
+<circle cx="481.1" cy="73.0" r="5" class="pt pos"/>
+<text x="554.5" y="77.0" class="val">+2.6 [+0.3, +5.1]</text>
+<text x="220" y="103.0" class="rowlab" text-anchor="end">Vector search (fallback)</text>
+<line x1="394.8" y1="99.0" x2="517.7" y2="99.0" class="ci nil"/>
+<circle cx="454.9" cy="99.0" r="5" class="pt nil"/>
+<text x="525.7" y="103.0" class="val">+1.6 [-0.7, +4.0]</text>
+<text x="220" y="129.0" class="rowlab" text-anchor="end">Fixed result order</text>
+<line x1="379.1" y1="125.0" x2="517.7" y2="125.0" class="ci nil"/>
+<circle cx="447.1" cy="125.0" r="5" class="pt nil"/>
+<text x="525.7" y="129.0" class="val">+1.3 [-1.3, +4.0]</text>
+<text x="220" y="155.0" class="rowlab" text-anchor="end">Prompt v6 wording</text>
+<line x1="358.2" y1="151.0" x2="517.7" y2="151.0" class="ci nil"/>
+<circle cx="436.6" cy="151.0" r="5" class="pt nil"/>
+<text x="525.7" y="155.0" class="val">+0.9 [-2.1, +4.0]</text>
+<text x="220" y="181.0" class="rowlab" text-anchor="end">Counting tool</text>
+<line x1="350.3" y1="177.0" x2="512.5" y2="177.0" class="ci nil"/>
+<circle cx="434.0" cy="177.0" r="5" class="pt nil"/>
+<text x="520.5" y="181.0" class="val">+0.8 [-2.4, +3.8]</text>
+<text x="220" y="207.0" class="rowlab" text-anchor="end">Response-length cap</text>
+<line x1="358.2" y1="203.0" x2="499.4" y2="203.0" class="ci nil"/>
+<circle cx="431.4" cy="203.0" r="5" class="pt nil"/>
+<text x="507.4" y="207.0" class="val">+0.7 [-2.1, +3.3]</text>
+<text x="220" y="233.0" class="rowlab" text-anchor="end">Answer-shape line</text>
+<line x1="298.0" y1="229.0" x2="499.4" y2="229.0" class="ci nil"/>
+<circle cx="402.6" cy="229.0" r="5" class="pt nil"/>
+<text x="507.4" y="233.0" class="val">-0.4 [-4.4, +3.3]</text>
+<text x="220" y="259.0" class="rowlab" text-anchor="end">Citation filter</text>
+<line x1="256.2" y1="255.0" x2="509.8" y2="255.0" class="ci nil"/>
+<circle cx="392.2" cy="255.0" r="5" class="pt nil"/>
+<text x="517.8" y="259.0" class="val">-0.8 [-6.0, +3.7]</text>
+<text x="220" y="285.0" class="rowlab" text-anchor="end">Status check</text>
+<line x1="284.9" y1="281.0" x2="470.6" y2="281.0" class="ci nil"/>
+<circle cx="386.9" cy="281.0" r="5" class="pt nil"/>
+<text x="478.6" y="285.0" class="val">-1.0 [-4.9, +2.2]</text>
+<text x="220" y="311.0" class="rowlab" text-anchor="end">Stop when nothing new</text>
+<line x1="274.5" y1="307.0" x2="449.7" y2="307.0" class="ci neg"/>
+<circle cx="371.2" cy="307.0" r="5" class="pt neg"/>
+<text x="457.7" y="311.0" class="val">-1.6 [-5.3, +1.4]</text>
+<text x="220" y="337.0" class="rowlab" text-anchor="end">Official-source ordering</text>
+<line x1="258.8" y1="333.0" x2="449.7" y2="333.0" class="ci neg"/>
+<circle cx="358.2" cy="333.0" r="5" class="pt neg"/>
+<text x="457.7" y="337.0" class="val">-2.1 [-5.9, +1.4]</text>
+<text x="220" y="363.0" class="rowlab" text-anchor="end">N-gram index</text>
+<line x1="240.5" y1="359.0" x2="449.7" y2="359.0" class="ci neg"/>
+<circle cx="352.9" cy="359.0" r="5" class="pt neg"/>
+<text x="457.7" y="363.0" class="val">-2.3 [-6.6, +1.4]</text>
+</svg>
+    <figcaption>Dot = mean change versus the pooled 6-run base (91.4%); line = 95% bootstrap CI over questions. Only lines entirely right of zero count as a gain. These screen arms ran in different time windows from the base, so the two green rows were re-tested against concurrent controls below.</figcaption>
+  </figure>
+  <figure class="fig">
+    <h3>Confirmation: against baselines run at the same time</h3>
+    <svg viewBox="0 0 760 168" role="img" aria-labelledby="f2" class="chart">
+<line x1="230.0" y1="26" x2="230.0" y2="138" class="grid"/>
+<text x="230.0" y="20" class="tick" text-anchor="middle">-7</text>
+<line x1="256.2" y1="26" x2="256.2" y2="138" class="grid"/>
+<text x="256.2" y="20" class="tick" text-anchor="middle">-6</text>
+<line x1="282.3" y1="26" x2="282.3" y2="138" class="grid"/>
+<text x="282.3" y="20" class="tick" text-anchor="middle">-5</text>
+<line x1="308.5" y1="26" x2="308.5" y2="138" class="grid"/>
+<text x="308.5" y="20" class="tick" text-anchor="middle">-4</text>
+<line x1="334.6" y1="26" x2="334.6" y2="138" class="grid"/>
+<text x="334.6" y="20" class="tick" text-anchor="middle">-3</text>
+<line x1="360.8" y1="26" x2="360.8" y2="138" class="grid"/>
+<text x="360.8" y="20" class="tick" text-anchor="middle">-2</text>
+<line x1="386.9" y1="26" x2="386.9" y2="138" class="grid"/>
+<text x="386.9" y="20" class="tick" text-anchor="middle">-1</text>
+<line x1="413.1" y1="26" x2="413.1" y2="138" class="zero"/>
+<text x="413.1" y="20" class="tick" text-anchor="middle">0</text>
+<line x1="439.2" y1="26" x2="439.2" y2="138" class="grid"/>
+<text x="439.2" y="20" class="tick" text-anchor="middle">+1</text>
+<line x1="465.4" y1="26" x2="465.4" y2="138" class="grid"/>
+<text x="465.4" y="20" class="tick" text-anchor="middle">+2</text>
+<line x1="491.5" y1="26" x2="491.5" y2="138" class="grid"/>
+<text x="491.5" y="20" class="tick" text-anchor="middle">+3</text>
+<line x1="517.7" y1="26" x2="517.7" y2="138" class="grid"/>
+<text x="517.7" y="20" class="tick" text-anchor="middle">+4</text>
+<line x1="543.8" y1="26" x2="543.8" y2="138" class="grid"/>
+<text x="543.8" y="20" class="tick" text-anchor="middle">+5</text>
+<line x1="570.0" y1="26" x2="570.0" y2="138" class="grid"/>
+<text x="570.0" y="20" class="tick" text-anchor="middle">+6</text>
+<text x="570.0" y="160" class="tick" text-anchor="end">accuracy change, points (paired by question)</text>
+<text x="220" y="51.0" class="rowlab" text-anchor="end">Vector search (tool), 7 v 7</text>
+<line x1="423.5" y1="47.0" x2="528.2" y2="47.0" class="ci pos"/>
+<circle cx="473.2" cy="47.0" r="5" class="pt pos"/>
+<text x="536.2" y="51.0" class="val">+2.3 [+0.4, +4.4]</text>
+<text x="220" y="77.0" class="rowlab" text-anchor="end">Source resolution, 4 runs</text>
+<line x1="397.4" y1="73.0" x2="525.5" y2="73.0" class="ci nil"/>
+<circle cx="457.5" cy="73.0" r="5" class="pt nil"/>
+<text x="533.5" y="77.0" class="val">+1.7 [-0.6, +4.3]</text>
+<text x="220" y="103.0" class="rowlab" text-anchor="end">Empty-result probe, 3 v 3</text>
+<line x1="376.5" y1="99.0" x2="483.7" y2="99.0" class="ci nil"/>
+<circle cx="428.8" cy="99.0" r="5" class="pt nil"/>
+<text x="491.7" y="103.0" class="val">+0.6 [-1.4, +2.7]</text>
+<text x="220" y="129.0" class="rowlab" text-anchor="end">Voting, 2 runs</text>
+<line x1="264.0" y1="125.0" x2="486.3" y2="125.0" class="ci neg"/>
+<circle cx="394.8" cy="125.0" r="5" class="pt neg"/>
+<text x="494.3" y="129.0" class="val">-0.7 [-5.7, +2.8]</text>
+</svg>
+    <figcaption>Vector search held up over 7 paired runs (every run scored above the control mean). Source resolution fell back inside noise once re-run; its tool was called only 3 times in 4 runs. Voting cost 3,227 extra tokens per question for no gain.</figcaption>
+  </figure>
+  <figure class="fig">
+    <h3>Token cost of the mechanisms that moved tokens</h3>
+    <svg viewBox="0 0 760 194" role="img" aria-labelledby="f3" class="chart">
+<line x1="230.0" y1="26" x2="230.0" y2="164" class="grid"/>
+<text x="230.0" y="20" class="tick" text-anchor="middle">-3000</text>
+<line x1="267.8" y1="26" x2="267.8" y2="164" class="grid"/>
+<text x="267.8" y="20" class="tick" text-anchor="middle">-2000</text>
+<line x1="305.6" y1="26" x2="305.6" y2="164" class="grid"/>
+<text x="305.6" y="20" class="tick" text-anchor="middle">-1000</text>
+<line x1="343.3" y1="26" x2="343.3" y2="164" class="zero"/>
+<text x="343.3" y="20" class="tick" text-anchor="middle">0</text>
+<line x1="381.1" y1="26" x2="381.1" y2="164" class="grid"/>
+<text x="381.1" y="20" class="tick" text-anchor="middle">+1000</text>
+<line x1="418.9" y1="26" x2="418.9" y2="164" class="grid"/>
+<text x="418.9" y="20" class="tick" text-anchor="middle">+2000</text>
+<line x1="456.7" y1="26" x2="456.7" y2="164" class="grid"/>
+<text x="456.7" y="20" class="tick" text-anchor="middle">+3000</text>
+<line x1="494.4" y1="26" x2="494.4" y2="164" class="grid"/>
+<text x="494.4" y="20" class="tick" text-anchor="middle">+4000</text>
+<line x1="532.2" y1="26" x2="532.2" y2="164" class="grid"/>
+<text x="532.2" y="20" class="tick" text-anchor="middle">+5000</text>
+<line x1="570.0" y1="26" x2="570.0" y2="164" class="grid"/>
+<text x="570.0" y="20" class="tick" text-anchor="middle">+6000</text>
+<text x="570.0" y="186" class="tick" text-anchor="end">tokens per question vs base</text>
+<text x="220" y="51.0" class="rowlab" text-anchor="end">Empty-result probe</text>
+<line x1="270.9" y1="47.0" x2="334.3" y2="47.0" class="ci pos"/>
+<circle cx="303.3" cy="47.0" r="5" class="pt pos"/>
+<text x="342.3" y="51.0" class="val">-1,060 [-1,917, -240]</text>
+<text x="220" y="77.0" class="rowlab" text-anchor="end">Vector search (tool), 7 v 7</text>
+<line x1="347.5" y1="73.0" x2="397.0" y2="73.0" class="ci neg"/>
+<circle cx="371.5" cy="73.0" r="5" class="pt neg"/>
+<text x="405.0" y="77.0" class="val">+745 [+110, +1,421]</text>
+<text x="220" y="103.0" class="rowlab" text-anchor="end">N-gram index</text>
+<line x1="233.6" y1="99.0" x2="376.4" y2="99.0" class="ci nil"/>
+<circle cx="312.2" cy="99.0" r="5" class="pt nil"/>
+<text x="384.4" y="103.0" class="val">-824 [-2,904, +875]</text>
+<text x="220" y="129.0" class="rowlab" text-anchor="end">Voting</text>
+<line x1="384.3" y1="125.0" x2="560.6" y2="125.0" class="ci neg"/>
+<circle cx="465.2" cy="125.0" r="5" class="pt neg"/>
+<text x="568.6" y="129.0" class="val">+3,227 [+1,085, +5,751]</text>
+<text x="220" y="155.0" class="rowlab" text-anchor="end">Counting tool</text>
+<line x1="409.6" y1="151.0" x2="565.2" y2="151.0" class="ci neg"/>
+<circle cx="479.2" cy="151.0" r="5" class="pt neg"/>
+<text x="573.2" y="155.0" class="val">+3,596 [+1,755, +5,873]</text>
+</svg>
+    <figcaption>The empty-result probe is the only mechanism with a confirmed token saving (−7.3%). Vector search costs +745 tokens per question (+5%) but lowers the slowest 5% of questions from 44.5k to 38.8k tokens.</figcaption>
+  </figure>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Combination (2 runs, vs concurrent controls)</th><th>Accuracy</th><th>Tokens / q</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td>Vector search + response-length cap</td><td class="n">+1.9 [−0.9, +4.9]</td><td class="n">+2,811</td><td><span class="pill rj">no better than vector search alone</span></td></tr>
+      <tr><td>Vector search + fixed result order</td><td class="n">+1.6 [−1.3, +4.5]</td><td class="n">+2,310</td><td><span class="pill rj">no better</span></td></tr>
+      <tr><td>Vector search + source resolution</td><td class="n">+1.4 [−1.0, +3.9]</td><td class="n">+3,626</td><td><span class="pill rj">no better</span></td></tr>
+      <tr><td>Vector search + prompt v6 wording</td><td class="n">0.0 [−2.9, +3.2]</td><td class="n">+2,323</td><td><span class="pill rj">no better</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <div class="eyebrow">4 · What we kept</div>
+  <h2>Why the submission looks the way it does</h2>
+  <ol class="rank">
+    <li><b>A model that is still served.</b> The original v5 model was retired by the provider (HTTP 410). The submission was regenerated on a currently served model with the same code behaviour; it matched v5 accuracy within noise at roughly half the latency.</li>
+    <li><b>Correctness fixes over clever features.</b> The unknown-as-zero bug, failed calls counting as "found nothing", and silent empty results from a paused TigerGraph were fixed. None of the 13 extra features beat the baseline on accuracy without costing tokens.</li>
+    <li><b>Proof instead of claims.</b> Every model and TigerGraph step is traced; <code>validate_submission</code> recomputes every metric; a strict replay of the shipped recording reproduced all 50 hidden answers, citations and query sequences.</li>
+    <li><b>Honest negatives.</b> Twelve mechanisms that looked good in papers or single runs were measured and dropped. This record is the evidence.</li>
+  </ol>
+</section>
+
+<section>
+  <div class="eyebrow">5 · Status of each result</div>
+  <h2>What is in the submission, and what was measured but not adopted</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Mechanism</th><th>Measured effect (public set)</th><th>Cost</th><th>Status</th><th>Reason</th></tr></thead>
+    <tbody>
+      <tr><td>Graph tools (installed GSQL queries) as the primary retrieval path</td><td class="n">90.5 vs 64.0% text-only</td><td>57% of text-only tokens</td><td><span class="pill ad">in submission</span></td><td>Core design; largest measured effect.</td></tr>
+      <tr><td>Correctness fixes (D) on the v5 prompt</td><td class="n">92.47 vs 91.97%, 3 v 3</td><td>no material change</td><td><span class="pill ad">in submission</span></td><td>No accuracy loss; removes known wrong-answer paths.</td></tr>
+      <tr><td>LLM record/replay of the submitted run</td><td class="n">hidden 50/50 reproduced</td><td>none at run time</td><td><span class="pill ad">in submission</span></td><td>Lets the submitted answers be reproduced exactly from the tagged code.</td></tr>
+      <tr><td>Vector search as an extra tool (TigerGraph vector index)</td><td class="n">+2.3 pts [+0.4, +4.4], 7 v 7</td><td>+745 tokens/q (+5%); needs an embedding endpoint</td><td><span class="pill nt">measured, not adopted</span></td><td>Gain measured on the public set only; adopting it means a new graph layer and full regeneration of the submitted run.</td></tr>
+      <tr><td>Empty-result probe + loop hygiene</td><td class="n">+0.6 pts [−1.4, +2.7]</td><td>−7.3% tokens [−1,917, −240 per q]</td><td><span class="pill nt">measured, not adopted</span></td><td>Token saving confirmed; measured after the submitted run was frozen.</td></tr>
+      <tr><td>Twelve other mechanisms (voting, status check, citation filter, n-gram index, etc.)</td><td class="n">CI includes or is below zero</td><td>most add tokens</td><td><span class="pill rj">rejected</span></td><td>No accuracy gain beyond run-to-run noise; see sections 3 and 4.</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>Known limitation.</b> Questions where sources disagree are the largest remaining loss (for example pub-048 scores zero in nearly every run). No mechanism we tested fixed it.</p>
+  <p class="muted">All numbers are on the 50 public questions with the hosted model recorded in each run's trace. The hidden set was run only through <code>run.sh</code> and was never used for tuning. Detailed records: <code>evaluated-not-adopted.md</code>, <code>ablation.md</code> and <code>improvement-batch.md</code> in this folder.</p>
+</section>
+</main>
+</body>
+</html>
