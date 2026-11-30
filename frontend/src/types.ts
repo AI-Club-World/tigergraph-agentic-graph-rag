@@ -251,6 +251,10 @@ export interface R2TraceStep {
   note?: string | null
 }
 
+/** Per-request mechanism switches (POST /r2/ask). Names are a closed list; defaults are the submitted configuration. */
+export type R2MechanismName = 'probe_hygiene' | 'graph_off'
+export type R2Mechanisms = Record<R2MechanismName, boolean>
+
 export interface R2Answer {
   qid: string
   status: R2Status

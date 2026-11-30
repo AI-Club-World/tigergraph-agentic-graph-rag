@@ -78,3 +78,30 @@ def test_status(client, monkeypatch):
     monkeypatch.setattr(api_main, "_get_client", lambda config: object())
     body = client.get("/r2/status").json()
     assert body["schema_installed"] is True and body["model"]
+
+
+def test_unknown_mechanism_name_is_422(client):
+    r = client.post("/r2/ask", json={"question": "q", "mechanisms": {"R2_EMPTY_PROBE": False}})
+    assert r.status_code == 422
+
+
+def test_non_default_mechanism_is_refused_until_applied(client, monkeypatch, mini_model):  # noqa: F811
+    _patch(monkeypatch, mini_model, [])
+    r = client.post("/r2/ask", json={"question": "q", "backend": "local", "mechanisms": {"graph_off": True}})
+    assert r.status_code == 501 and "not applied" in r.json()["detail"]
+
+
+def test_default_mechanisms_run_as_before(client, monkeypatch, mini_model, tmp_path):  # noqa: F811
+    _patch(monkeypatch, mini_model, [msg(finish(answer="Ann Alpha", citations=["E1"]), usage=(10, 1))])
+    r = client.post("/r2/ask", json={"question": "q", "backend": "local",
+                                     "mechanisms": {"probe_hygiene": True, "graph_off": False}})
+    assert r.status_code == 200, r.text
+
+
+def test_status_reports_mechanism_defaults(client, monkeypatch):
+    import ogr.graph.schema as schema
+
+    monkeypatch.setattr(schema, "has_r2_answer_schema", lambda c: True)
+    monkeypatch.setattr(api_main, "_get_client", lambda config: object())
+    body = client.get("/r2/status").json()
+    assert body["mechanisms_available"] == {"probe_hygiene": True, "graph_off": False}

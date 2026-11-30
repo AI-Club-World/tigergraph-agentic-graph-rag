@@ -184,3 +184,45 @@ describe('Round2View', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The public answers are not in this checkout')
   })
 })
+
+describe('Round2View mechanism switches', () => {
+  function mount() {
+    render(
+      <MemoryRouter>
+        <Round2View />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText('Question'), { target: { value: 'q' } })
+  }
+
+  it('starts with the submitted defaults: probe and hygiene on, graph off', () => {
+    mount()
+    expect(screen.getByRole('checkbox', { name: 'Empty-result probe + loop hygiene' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Graph off (text-only ablation)' })).not.toBeChecked()
+  })
+
+  it('sends the defaults when nothing is changed', async () => {
+    mocked.askRound2.mockResolvedValue(record())
+    mount()
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    await screen.findByText('Answer')
+    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: false })
+    expect(screen.queryByText(/Non-default settings/)).not.toBeInTheDocument()
+  })
+
+  it('sends graph off and labels the result as non-default', async () => {
+    mocked.askRound2.mockResolvedValue(record())
+    mount()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Graph off (text-only ablation)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    expect(await screen.findByText(/Non-default settings, live model call, not the submitted configuration/))
+      .toBeInTheDocument()
+    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: true })
+    expect(screen.getByText('Graph off (text-only ablation): on')).toBeInTheDocument()
+  })
+
+  it('shows the steps total in the answer', async () => {
+    await ask(record())
+    expect(await screen.findByText('Steps')).toBeInTheDocument()
+  })
+})

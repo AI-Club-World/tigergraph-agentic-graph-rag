@@ -1533,9 +1533,18 @@ _R2_UNREACHABLE = ("connection", "connect", "timed out", "timeout", "unreachable
                    "name resolution", "ssl", "401", "403", "502", "503", "504")
 
 
+# Per-request mechanism switches for the Round-2 agent (live judging). Names are a closed allowlist:
+# an unknown name is a 422, and raw environment variable names are never accepted. Defaults are the
+# submitted configuration. Phase 1 only validates; a non-default request is refused until the switches
+# are wired into the agent.
+R2_MECHANISM_DEFAULTS: dict[str, bool] = {"probe_hygiene": True, "graph_off": False}
+R2MechanismName = Literal["probe_hygiene", "graph_off"]
+
+
 class R2AskRequest(BaseModel):
     question: str
     backend: Literal["tigergraph", "local"] = "tigergraph"
+    mechanisms: dict[R2MechanismName, bool] | None = None
 
 
 def _r2_unavailable(detail: str) -> HTTPException:
@@ -1569,6 +1578,13 @@ async def r2_ask(body: R2AskRequest, config: RunConfig = Depends(get_config)) ->
     question = body.question.strip()
     if not question:
         raise HTTPException(status_code=422, detail="question must not be empty")
+    requested = {**R2_MECHANISM_DEFAULTS, **(body.mechanisms or {})}
+    if requested != R2_MECHANISM_DEFAULTS:
+        raise HTTPException(
+            status_code=501,
+            detail="Mechanism switches other than the defaults are not applied yet; "
+                   "the submitted configuration runs with every switch at its default.",
+        )
     started = time.monotonic()
     try:
         result = await asyncio.to_thread(_r2_run_sync, question, body.backend, config)
@@ -1609,7 +1625,7 @@ async def r2_status(config: RunConfig = Depends(get_config)) -> dict[str, Any]:
 
     ok, error = await asyncio.to_thread(installed)
     return {"schema_installed": ok, "model": config.llm_model, "llm_provider": config.llm_provider,
-            "error": error}
+            "error": error, "mechanisms_available": dict(R2_MECHANISM_DEFAULTS)}
 
 
 # Provenance helpers for the Round-2 page. Both are read-only and make no LLM or TigerGraph call:

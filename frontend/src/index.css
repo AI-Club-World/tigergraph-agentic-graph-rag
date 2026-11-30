@@ -1472,6 +1472,11 @@ table.matrix .section-row th { background: var(--bg-sunken); text-align: left; f
 .r2-totals dt { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
 .r2-totals dd { margin: 0; font-size: 1.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .r2-loading { display: flex; align-items: center; gap: 0.5rem; }
+.r2-switches { border: 0; margin: 0.6rem 0 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.2rem; }
+.r2-switches legend { float: left; width: 100%; padding: 0; margin-bottom: 0.3rem; }
+.r2-switch { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.9rem; cursor: pointer; }
+.r2-switch-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0 0 0.6rem; }
+.r2-nondefault { width: 100%; margin: 0.2rem 0 0; }
 .r2-trace { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .r2-step { display: flex; gap: 0.7rem; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: 4px; }
 .r2-step-tg { border-left: 3px solid var(--gain); background: var(--gain-bg); }

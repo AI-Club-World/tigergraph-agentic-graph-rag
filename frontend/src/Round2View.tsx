@@ -2,13 +2,24 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Notice } from './components/Notice'
 import { ms, num } from './format'
 import { whyLine } from './r2Format'
+import { isDefaultMechanisms, R2_MECHANISM_DEFAULTS } from './r2Mechanisms'
 import {
   askRound2,
   fetchRound2Doc,
   loadRound2Submission,
   type R2Doc,
 } from './services/r2Service'
-import type { R2Answer, R2Status, R2TraceStep } from './types'
+import type { R2Answer, R2Mechanisms, R2MechanismName, R2Status, R2TraceStep } from './types'
+
+const MECHANISM_LABEL: Record<R2MechanismName, string> = {
+  probe_hygiene: 'Empty-result probe + loop hygiene',
+  graph_off: 'Graph off (text-only ablation)',
+}
+
+const MECHANISM_HELP: Record<R2MechanismName, string> = {
+  probe_hygiene: 'Name-index probe for empty lookups, and repeated-call hygiene in the loop. On by default.',
+  graph_off: 'The agent gets no graph tools and answers from text only. Off by default.',
+}
 
 const STATUS_LABEL: Record<R2Status, string> = {
   answered: 'Answered',
@@ -23,6 +34,52 @@ const STATUS_HELP: Record<R2Status, string> = {
 }
 
 type Mode = 'ask' | 'submission'
+
+/** Checkboxes for the per-request switches. The defaults are the submitted configuration. */
+export function MechanismSwitches({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: R2Mechanisms
+  onChange: (next: R2Mechanisms) => void
+  disabled?: boolean
+}) {
+  return (
+    <fieldset className="r2-switches" disabled={disabled}>
+      <legend className="muted small">Mechanisms for this question</legend>
+      {(Object.keys(MECHANISM_LABEL) as R2MechanismName[]).map((name) => (
+        <label key={name} className="r2-switch" title={MECHANISM_HELP[name]}>
+          <input
+            type="checkbox"
+            checked={value[name]}
+            onChange={(e) => onChange({ ...value, [name]: e.target.checked })}
+          />{' '}
+          {MECHANISM_LABEL[name]}
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+/** The switches a result was produced with, and a plain label when they differ from the submitted defaults. */
+export function MechanismBadges({ mechanisms }: { mechanisms: R2Mechanisms }) {
+  const nondefault = !isDefaultMechanisms(mechanisms)
+  return (
+    <div className="r2-switch-badges">
+      {(Object.keys(MECHANISM_LABEL) as R2MechanismName[]).map((name) => (
+        <span key={name} className={mechanisms[name] === R2_MECHANISM_DEFAULTS[name] ? 'tag' : 'tag tag-warn'}>
+          {MECHANISM_LABEL[name]}: {mechanisms[name] ? 'on' : 'off'}
+        </span>
+      ))}
+      {nondefault && (
+        <p className="muted small r2-nondefault">
+          Non-default settings, live model call, not the submitted configuration.
+        </p>
+      )}
+    </div>
+  )
+}
 
 export function R2StatusBadge({ status }: { status: R2Status }) {
   // The text is the primary signal; colour and the leading mark only reinforce it.
@@ -175,7 +232,7 @@ export function R2Trace({ steps }: { steps: R2TraceStep[] }) {
   )
 }
 
-export function R2Result({ result }: { result: R2Answer }) {
+export function R2Result({ result, mechanisms }: { result: R2Answer; mechanisms?: R2Mechanisms }) {
   const llmCalls = result.trace.filter((s) => s.input_tokens !== undefined || s.output_tokens !== undefined).length
   const tgQueries = result.trace.filter((s) => s.tigergraph).length
   const totals: [string, string][] = [
@@ -183,6 +240,7 @@ export function R2Result({ result }: { result: R2Answer }) {
     ['Tokens out', num(result.output_tokens)],
     ['Latency', ms(result.latency_ms)],
     ['LLM calls', num(llmCalls)],
+    ['Steps', num(result.trace.length)],
     ['TigerGraph queries', num(tgQueries)],
   ]
   return (
@@ -192,6 +250,7 @@ export function R2Result({ result }: { result: R2Answer }) {
           <h3 className="panel-x-title">Answer</h3>
           <R2StatusBadge status={result.status} />
         </header>
+        {mechanisms && <MechanismBadges mechanisms={mechanisms} />}
         {result.explanation && (
           <p className="r2-why">
             <span className="muted small">Why this status: </span>
@@ -295,6 +354,8 @@ export function Round2View() {
   const [result, setResult] = useState<R2Answer | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [mechanisms, setMechanisms] = useState<R2Mechanisms>(R2_MECHANISM_DEFAULTS)
+  const [ranWith, setRanWith] = useState<R2Mechanisms | undefined>(undefined)
   const run = useRef(0)
 
   async function submit(event: FormEvent) {
@@ -302,12 +363,17 @@ export function Round2View() {
     const q = question.trim()
     if (!q || loading) return
     const mine = ++run.current
+    const asked = { ...mechanisms }
     setLoading(true)
     setError(null)
     setResult(null)
+    setRanWith(undefined)
     try {
-      const answer = await askRound2(q)
-      if (mine === run.current) setResult(answer)
+      const answer = await askRound2(q, asked)
+      if (mine === run.current) {
+        setResult(answer)
+        setRanWith(asked)
+      }
     } catch (e) {
       if (mine === run.current) setError(e instanceof Error ? e.message : 'Could not reach the API')
     } finally {
@@ -361,6 +427,7 @@ export function Round2View() {
                   {loading ? 'Working…' : 'Ask'}
                 </button>
               </div>
+              <MechanismSwitches value={mechanisms} onChange={setMechanisms} disabled={loading} />
             </form>
           </section>
 
@@ -375,7 +442,7 @@ export function Round2View() {
             </p>
           )}
           {error && <Notice onClose={() => setError(null)}>{error}</Notice>}
-          {result && <R2Result result={result} />}
+          {result && <R2Result result={result} mechanisms={ranWith} />}
         </>
       )}
 
