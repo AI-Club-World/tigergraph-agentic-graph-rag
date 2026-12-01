@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { Round2View } from './Round2View'
@@ -163,7 +163,7 @@ describe('Round2View', () => {
         <Round2View />
       </MemoryRouter>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Load from submission' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reproduce a submitted answer' }))
     const select = await screen.findByRole('combobox', { name: 'Submitted question' })
     expect(within(select).getAllByRole('option')).toHaveLength(2)
     expect(await screen.findByText('Ann Alpha')).toBeInTheDocument()
@@ -180,7 +180,7 @@ describe('Round2View', () => {
         <Round2View />
       </MemoryRouter>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Load from submission' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reproduce a submitted answer' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('The public answers are not in this checkout')
   })
 })
@@ -206,7 +206,7 @@ describe('Round2View mechanism switches', () => {
     mount()
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
     await screen.findByText('Answer')
-    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: false, vector_search: false })
+    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: false, vector_search: false }, expect.any(Function))
     expect(screen.queryByText(/Non-default settings/)).not.toBeInTheDocument()
   })
 
@@ -217,7 +217,7 @@ describe('Round2View mechanism switches', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
     expect(await screen.findByText(/Non-default settings, live model call, not the submitted configuration/))
       .toBeInTheDocument()
-    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: true, vector_search: false })
+    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: true, vector_search: false }, expect.any(Function))
     expect(screen.getByText('Graph traversal off (text search only, ablation): on')).toBeInTheDocument()
   })
 
@@ -243,7 +243,7 @@ describe('Round2View mechanism switches', () => {
     expect(box).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
     await screen.findByText('Answer')
-    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: false, vector_search: false })
+    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: false, vector_search: false }, expect.any(Function))
   })
 
   it('is unavailable when the status cannot be read', async () => {
@@ -263,7 +263,7 @@ describe('Round2View mechanism switches', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
     expect(await screen.findByText(/Non-default settings, live model call, not the submitted configuration/))
       .toBeInTheDocument()
-    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: false, vector_search: true })
+    expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: false, vector_search: true }, expect.any(Function))
     expect(screen.getByText('Vector search (TigerGraph vector index; needs embedding service): on')).toBeInTheDocument()
   })
 
@@ -314,5 +314,141 @@ describe('Round2View reported switches', () => {
     await ask(record({ mechanisms: { probe_hygiene: true, graph_off: false, vector_search: false } }))
     expect(await screen.findByText('Graph traversal off (text search only, ablation): off')).toBeInTheDocument()
     expect(screen.queryByText(/Non-default settings/)).not.toBeInTheDocument()
+  })
+})
+
+describe('Round2View for judges', () => {
+  function mountView() {
+    return render(
+      <MemoryRouter>
+        <Round2View />
+      </MemoryRouter>,
+    )
+  }
+
+  it('explains the three statuses and offers public example questions that only fill the box', () => {
+    mountView()
+    const legend = within(screen.getByRole('list', { name: 'The three statuses' }))
+    expect(legend.getByText('answered')).toBeInTheDocument()
+    expect(legend.getByText('partial')).toBeInTheDocument()
+    expect(legend.getByText('not_in_corpus')).toBeInTheDocument()
+    const examples = within(screen.getByLabelText('Example questions'))
+    for (const kind of ['Count and compare', 'Multi-hop', 'Temporal changes', 'Conflicting sources']) {
+      expect(examples.getByText(kind)).toBeInTheDocument()
+    }
+    expect(examples.getByText('Partly or not in the corpus')).toBeInTheDocument()
+    fireEvent.click(examples.getByRole('button', { name: /Cocoon/ }))
+    expect(screen.getByLabelText('Question')).toHaveValue('What was the box-office gross of the 1985 film Cocoon?')
+    expect(mocked.askRound2).not.toHaveBeenCalled()
+  })
+
+  it('shows an obvious in-progress state: spinner, elapsed seconds, stage hint, live steps, Ask disabled', async () => {
+    let report: (p: r2Service.R2Progress) => void = () => undefined
+    mocked.askRound2.mockImplementation((_q, _m, onProgress) => {
+      report = onProgress ?? report
+      return new Promise(() => undefined)
+    })
+    mountView()
+    fireEvent.change(screen.getByLabelText('Question'), { target: { value: 'q' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument()
+    expect(screen.getByLabelText('Seconds elapsed')).toHaveTextContent('0 s')
+    expect(screen.getByText(/planning which TigerGraph queries/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Working…' })).toBeDisabled()
+    act(() =>
+      report({
+        elapsedS: 3,
+        steps: [{ step: 1, tool: 'find_events', tigergraph: true, query: 'r2_find_events', rows: 7, ms: 55 }],
+      }),
+    )
+    expect(await screen.findByText(/Read 7 rows with r2_find_events/)).toBeInTheDocument()
+    expect(screen.getByText(/1 step so far, 1 TigerGraph query/)).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Agent trace' })).getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('says plainly that TigerGraph is paused when it answers with non-JSON', async () => {
+    await ask(new ApiError('TigerGraph returned non-JSON; is the workspace paused?', 503))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('TigerGraph is paused or unreachable')
+    expect(alert).toHaveTextContent('Resume the TigerGraph workspace')
+  })
+
+  it('toggles between the formatted and the raw answer', async () => {
+    await ask(record({ answer: { winner: 'Ann' } }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Show raw' }))
+    expect(screen.getByLabelText('Raw answer')).toHaveTextContent('"winner": "Ann"')
+    fireEvent.click(screen.getByRole('button', { name: 'Show formatted' }))
+    expect(screen.queryByLabelText('Raw answer')).toBeNull()
+  })
+
+  it('describes what the status means and shows provider and model in the metrics strip', async () => {
+    await ask(
+      record({
+        status: 'partial',
+        trace: [{ step: 1, tool: 'plan', tigergraph: false, input_tokens: 1, output_tokens: 1, ms: 5, provider: 'primary', model: 'm-1' }],
+      }),
+    )
+    expect(await screen.findByText(/Only some parts of the question are in the corpus/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Run metrics')).toHaveTextContent('primary · m-1')
+  })
+
+  it('flags probe, hygiene and failover notes in the trace', async () => {
+    await ask(
+      record({
+        trace: [
+          { step: 1, tool: 'x', tigergraph: true, query: 'q', rows: 0, ms: 1, note: 'empty-result probe ran: name index' },
+          { step: 2, tool: 'y', tigergraph: false, input_tokens: 1, output_tokens: 1, ms: 1, note: 'plain note' },
+        ],
+      }),
+    )
+    expect(await screen.findByText('empty-result probe ran: name index')).toHaveClass('r2-note-flag')
+    expect(screen.getByText('plain note')).not.toHaveClass('r2-note-flag')
+  })
+
+  it('stays usable without the embedding host: only vector search is greyed out, with its reason', async () => {
+    mocked.fetchRound2Status.mockResolvedValue({
+      checking: false,
+      schema_installed: true,
+      vector_search: { available: false, reason: 'EMBEDDING_HOST_URL is not set' },
+    })
+    mocked.askRound2.mockResolvedValue(record())
+    mountView()
+    expect(await screen.findByText(/unavailable: EMBEDDING_HOST_URL is not set/)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Vector search/ })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: 'Empty-result probe + loop hygiene' })).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: /Graph traversal off/ })).toBeEnabled()
+    fireEvent.change(screen.getByLabelText('Question'), { target: { value: 'q' } })
+    expect(screen.getByRole('button', { name: 'Ask' })).toBeEnabled()
+  })
+
+  it('re-asks the status while the backend is still checking, without blocking the page', async () => {
+    vi.useFakeTimers()
+    mocked.fetchRound2Status
+      .mockResolvedValueOnce({ checking: true, schema_installed: null, vector_search: { available: false, reason: 'checking availability' } })
+      .mockResolvedValue({ checking: false, schema_installed: true, vector_search: { available: true, reason: null } })
+    mountView()
+    await act(async () => undefined)
+    expect(screen.getByRole('checkbox', { name: /Vector search/ })).toBeDisabled()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2100)
+    })
+    expect(screen.getByRole('checkbox', { name: /Vector search/ })).toBeEnabled()
+    vi.useRealTimers()
+  })
+
+  it('reproduces a hidden-set answer from the shipped file, with the replay command and no question text', async () => {
+    mocked.loadRound2Submission.mockResolvedValue([record({ qid: 'r2-pub-028' })])
+    mocked.loadRound2HiddenSubmission.mockResolvedValue([record({ qid: 'r2-007', status: 'not_in_corpus', answer: null })])
+    mountView()
+    fireEvent.click(screen.getByRole('button', { name: 'Reproduce a submitted answer' }))
+    expect(await screen.findByText(/Who won the women's 4 × 100 metres relay/)).toBeInTheDocument() // a public question
+    fireEvent.click(screen.getByRole('button', { name: 'Hidden set' }))
+    expect(await screen.findByRole('option', { name: /r2-007/ })).toBeInTheDocument()
+    expect(screen.getByText(/hidden questions are not shown here/)).toBeInTheDocument()
+    const cmd = screen.getByLabelText('Replay command')
+    expect(cmd).toHaveTextContent('--qids r2-007')
+    expect(cmd).toHaveTextContent('R2_LLM_CACHE=replay R2_LLM_CACHE_STRICT=1')
+    expect(screen.getByText('Not in corpus')).toBeInTheDocument()
+    expect(mocked.askRound2).not.toHaveBeenCalled()
   })
 })

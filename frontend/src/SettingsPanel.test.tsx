@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as settingsService from './services/settingsService'
 import { AUTO_CLOSE_S, SettingsPanel } from './SettingsPanel'
+import { reloadRound } from './useRound'
 
 // The panel needs the live backend; the service is mocked below.
 vi.mock('./config', () => ({ config: { useMockApi: false, apiBaseUrl: '', apiKey: '' } }))
@@ -109,5 +110,19 @@ describe('SettingsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Keep open' }))
     await act(async () => { vi.advanceTimersByTime((AUTO_CLOSE_S + 1) * 1000) })
     expect(screen.queryByRole('dialog')).not.toBeNull()
+  })
+})
+
+describe('SettingsPanel round choice', () => {
+  it('offers Round 1 / Round 2, defaults to Round 2 and stores the choice', async () => {
+    localStorage.clear()
+    reloadRound()
+    await openPanel()
+    expect(screen.getByRole('radio', { name: 'Round 2' })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'Round 1' }))
+    expect(localStorage.getItem('ogr-round')).toBe('round1')
+    expect(screen.getByRole('radio', { name: 'Round 1' })).toBeChecked()
+    localStorage.clear()
+    reloadRound()
   })
 })

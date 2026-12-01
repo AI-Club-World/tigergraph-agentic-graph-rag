@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Notice } from './components/Notice'
 import { ms, num } from './format'
-import { whyLine } from './r2Format'
+import { describeError, replayCommands, stageHint, whyLine } from './r2Format'
+import { R2_EXAMPLES } from './r2Examples'
 import { isDefaultMechanisms, R2_MECHANISM_DEFAULTS } from './r2Mechanisms'
 import {
   askRound2,
   fetchRound2Doc,
   fetchRound2Status,
+  loadRound2HiddenSubmission,
   loadRound2Submission,
   type R2Doc,
+  type R2Progress,
 } from './services/r2Service'
 import type {
   R2Answer,
@@ -42,6 +45,29 @@ const STATUS_HELP: Record<R2Status, string> = {
   answered: 'Fully supported by the corpus',
   partial: 'Only some parts are in the corpus',
   not_in_corpus: 'Nothing in the corpus answers this',
+}
+
+const STATUS_ORDER: R2Status[] = ['answered', 'partial', 'not_in_corpus']
+
+/** What each of the three statuses promises. "Unknown" is never "negative": not_in_corpus and partial say what the
+ *  corpus does not contain; they never assert that something did not happen. */
+const STATUS_MEANING: Record<R2Status, string> = {
+  answered: 'The corpus fully supports the answer, and every claim is cited.',
+  partial: 'Only some parts of the question are in the corpus. The answer says which parts, and cites those.',
+  not_in_corpus: 'Nothing in the corpus answers it. The agent says so instead of guessing; this is "unknown", not "no".',
+}
+
+export function StatusLegend() {
+  return (
+    <ul className="r2-legend" aria-label="The three statuses">
+      {STATUS_ORDER.map((st) => (
+        <li key={st}>
+          <span className={`r2-status r2-status-${st}`}>{st}</span>
+          <span className="muted small">{STATUS_MEANING[st]}</span>
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 type Mode = 'ask' | 'submission'
@@ -229,14 +255,21 @@ export function CitationItem({ id }: { id: string }) {
   )
 }
 
-export function R2Trace({ steps }: { steps: R2TraceStep[] }) {
+const NOTE_FLAG = /probe|hygiene|fail(ed)? over|failover|fallback|retry|retried|repeated|skipp|empty/i
+
+/** The trace as a timeline: LLM steps (tokens, provider and model), TigerGraph steps (query, params, rows, ms), and
+ *  the probe / hygiene / failover notes the agent recorded. `live` marks a trace that is still growing. */
+export function R2Trace({ steps, live }: { steps: R2TraceStep[]; live?: boolean }) {
   return (
-    <ol className="r2-trace" aria-label="Agent trace">
-      {steps.map((s) => {
+    <ol className={live ? 'r2-trace r2-trace-live' : 'r2-trace'} aria-label="Agent trace">
+      {steps.map((s, idx) => {
         const tokens = (s.input_tokens ?? 0) + (s.output_tokens ?? 0)
         const hasTokens = s.input_tokens !== undefined || s.output_tokens !== undefined
         return (
-          <li key={s.step} className={s.tigergraph ? 'r2-step r2-step-tg' : 'r2-step'}>
+          <li
+            key={s.step}
+            className={`${s.tigergraph ? 'r2-step r2-step-tg' : 'r2-step'}${live && idx === steps.length - 1 ? ' r2-step-new' : ''}`}
+          >
             <span className="step-n">{s.step}</span>
             <div className="r2-step-body">
               <div className="r2-step-head">
@@ -244,6 +277,13 @@ export function R2Trace({ steps }: { steps: R2TraceStep[] }) {
                 <span className={s.tigergraph ? 'tag tag-gain' : 'tag'}>
                   {s.tigergraph ? 'TigerGraph: yes' : 'TigerGraph: no'}
                 </span>
+                {!s.tigergraph && s.provider && (
+                  <span className="tag" title={s.model ?? undefined}>
+                    {s.provider}
+                    {s.model ? ` · ${s.model}` : ''}
+                  </span>
+                )}
+                {s.cache === 'hit' && <span className="tag" title="Recorded model response replayed">replayed</span>}
                 {s.query && <code className="r2-query">{s.query}</code>}
                 <span className="r2-step-metrics">
                   {hasTokens && (
@@ -263,7 +303,7 @@ export function R2Trace({ steps }: { steps: R2TraceStep[] }) {
                   </p>
                 </details>
               )}
-              {s.note && <p className="step-notes">{s.note}</p>}
+              {s.note && <p className={NOTE_FLAG.test(s.note) ? 'step-notes r2-note-flag' : 'step-notes'}>{s.note}</p>}
             </div>
           </li>
         )
@@ -272,11 +312,12 @@ export function R2Trace({ steps }: { steps: R2TraceStep[] }) {
   )
 }
 
-export function R2Result({ result, mechanisms }: { result: R2Answer; mechanisms?: R2Mechanisms }) {
-  // The switches the answer itself reports win; the form's choice is only a fallback for older records.
-  const shown = result.mechanisms ?? mechanisms
-  const llmCalls = result.trace.filter((s) => s.input_tokens !== undefined || s.output_tokens !== undefined).length
+/** One strip of figures for a finished answer: tokens, LLM steps, TigerGraph calls, latency, provider and model. */
+export function R2Metrics({ result }: { result: R2Answer }) {
+  const llm = result.trace.filter((s) => !s.tigergraph)
+  const llmCalls = llm.filter((s) => s.input_tokens !== undefined || s.output_tokens !== undefined).length
   const tgQueries = result.trace.filter((s) => s.tigergraph).length
+  const served = [...new Set(llm.filter((s) => s.provider || s.model).map((s) => [s.provider, s.model].filter(Boolean).join(' · ')))]
   const totals: [string, string][] = [
     ['Tokens in', num(result.input_tokens)],
     ['Tokens out', num(result.output_tokens)],
@@ -286,12 +327,38 @@ export function R2Result({ result, mechanisms }: { result: R2Answer; mechanisms?
     ['TigerGraph queries', num(tgQueries)],
   ]
   return (
+    <dl className="r2-totals" aria-label="Run metrics">
+      {totals.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+      {served.length > 0 && (
+        <div className="r2-served">
+          <dt>Provider · model</dt>
+          <dd>{served.join(', ')}</dd>
+        </div>
+      )}
+    </dl>
+  )
+}
+
+export function R2Result({ result, mechanisms, heading }: { result: R2Answer; mechanisms?: R2Mechanisms; heading?: string }) {
+  // The switches the answer itself reports win; the form's choice is only a fallback for older records.
+  const shown = result.mechanisms ?? mechanisms
+  const [raw, setRaw] = useState(false)
+  return (
     <>
-      <section className="panel-x" aria-label="Answer">
+      <section className="panel-x r2-answer-card" aria-label="Answer">
         <header className="panel-x-head">
-          <h3 className="panel-x-title">Answer</h3>
+          <div>
+            <h3 className="panel-x-title">Answer</h3>
+            {heading && <p className="panel-x-sub">{heading}</p>}
+          </div>
           <R2StatusBadge status={result.status} />
         </header>
+        <p className="muted small r2-status-meaning">{STATUS_MEANING[result.status] ?? ''}</p>
         {shown && <MechanismBadges mechanisms={shown} />}
         {result.explanation && (
           <p className="r2-why">
@@ -299,7 +366,16 @@ export function R2Result({ result, mechanisms }: { result: R2Answer; mechanisms?
             {whyLine(result.explanation)}
           </p>
         )}
-        <AnswerBody answer={result.answer} />
+        <div className="r2-answer-tools">
+          <button type="button" className="link small" aria-pressed={raw} onClick={() => setRaw((v) => !v)}>
+            {raw ? 'Show formatted' : 'Show raw'}
+          </button>
+        </div>
+        {raw ? (
+          <pre className="r2-pre" aria-label="Raw answer">{JSON.stringify(result.answer, null, 2)}</pre>
+        ) : (
+          <AnswerBody answer={result.answer} />
+        )}
         {result.explanation && (
           <>
             <h4 className="section-label">Explanation</h4>
@@ -308,7 +384,7 @@ export function R2Result({ result, mechanisms }: { result: R2Answer; mechanisms?
         )}
         <h4 className="section-label">Citations</h4>
         {result.citations.length ? (
-          <ul className="citations" aria-label="Citations">
+          <ul className="citations r2-chips" aria-label="Citations">
             {result.citations.map((id) => (
               <CitationItem key={id} id={id} />
             ))}
@@ -316,14 +392,7 @@ export function R2Result({ result, mechanisms }: { result: R2Answer; mechanisms?
         ) : (
           <p className="muted small">No citations.</p>
         )}
-        <dl className="r2-totals">
-          {totals.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <R2Metrics result={result} />
         {result.graph_backend === 'local' && (
           <p className="muted small">Development backend: not a TigerGraph run.</p>
         )}
@@ -342,14 +411,56 @@ export function R2Result({ result, mechanisms }: { result: R2Answer; mechanisms?
   )
 }
 
-function SubmissionPanel() {
+/** The in-progress state: spinner, a progress bar, elapsed seconds, a stage hint, and the trace as it grows. */
+export function R2Loader({ progress }: { progress: R2Progress | null }) {
+  const [elapsed, setElapsed] = useState(0)
+  useEffect(() => {
+    const started = Date.now()
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 500)
+    return () => clearInterval(timer)
+  }, [])
+  const steps = progress?.steps ?? []
+  const tg = steps.filter((s) => s.tigergraph).length
+  return (
+    <section className="panel-x r2-loader" aria-label="In progress">
+      <div className="r2-loader-head">
+        <span className="spinner" aria-hidden="true" />
+        <strong>The agent is querying the graph.</strong>
+        <span className="r2-elapsed" aria-label="Seconds elapsed">{elapsed} s</span>
+      </div>
+      <div className="r2-progress" role="progressbar" aria-label="The agent is working" aria-busy="true">
+        <span />
+      </div>
+      <p className="muted small r2-stage">{stageHint(steps)}</p>
+      <p className="muted small">
+        {steps.length} {steps.length === 1 ? 'step' : 'steps'} so far, {tg} TigerGraph {tg === 1 ? 'query' : 'queries'}.
+        A question usually takes 10 to 40 seconds; a TigerGraph workspace that has been idle needs longer.
+      </p>
+      {steps.length > 0 && <R2Trace steps={steps} live />}
+    </section>
+  )
+}
+
+function isPublicQid(qid: string): boolean {
+  return /^r2-pub-\d+$/.test(qid)
+}
+
+const PUBLIC_TEXT: Record<string, string> = Object.fromEntries(
+  R2_EXAMPLES.flatMap((g) => g.questions.map((q) => [q.qid, q.text] as const)),
+)
+
+export function SubmissionPanel() {
+  const [set, setSet] = useState<'public' | 'hidden'>('public')
   const [records, setRecords] = useState<R2Answer[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [selected, setSelected] = useState('')
 
   useEffect(() => {
     let cancelled = false
-    loadRound2Submission().then(
+    setRecords(null)
+    setLoadError(null)
+    const load = set === 'hidden' ? loadRound2HiddenSubmission : loadRound2Submission
+    load().then(
       (list) => {
         if (cancelled) return
         setRecords(list)
@@ -362,31 +473,120 @@ function SubmissionPanel() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [set])
 
-  if (loadError) return <Notice onClose={() => setLoadError(null)}>{loadError}</Notice>
-  if (!records) {
-    return <p className="muted r2-loading"><span className="spinner" aria-hidden="true" /> Loading the submitted answers…</p>
-  }
-  const chosen = records.find((r) => r.qid === selected) ?? records[0]
+  const chosen = records?.find((r) => r.qid === selected) ?? records?.[0]
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {}
+    for (const r of records ?? []) c[r.status] = (c[r.status] ?? 0) + 1
+    return c
+  }, [records])
   return (
     <>
-      <section className="panel-x">
-        <p className="muted small">
-          Recorded public answers from the submitted run. Nothing is run and no model is called: the traces are the
-          ones the agent produced.
-        </p>
-        <label className="query-field">
-          <span className="muted small">Submitted question </span>
-          <select aria-label="Submitted question" value={chosen?.qid ?? ''} onChange={(e) => setSelected(e.target.value)}>
-            {records.map((r) => (
-              <option key={r.qid} value={r.qid}>{r.qid} · {STATUS_LABEL[r.status] ?? r.status}</option>
-            ))}
-          </select>
-        </label>
+      <section className="panel-x r2-repro">
+        <header className="panel-x-head">
+          <div>
+            <h3 className="panel-x-title">Reproduce a submitted answer</h3>
+            <p className="panel-x-sub">
+              Pick a question id: its submitted answer, citations and trace appear below exactly as shipped. Nothing is
+              run and no model is called.
+            </p>
+          </div>
+        </header>
+        <div className="r2-repro-controls">
+          <div className="r2-mode" role="group" aria-label="Submitted set">
+            <button type="button" className={set === 'public' ? 'btn-primary' : ''} aria-pressed={set === 'public'} onClick={() => setSet('public')}>
+              Public set
+            </button>
+            <button type="button" className={set === 'hidden' ? 'btn-primary' : ''} aria-pressed={set === 'hidden'} onClick={() => setSet('hidden')}>
+              Hidden set
+            </button>
+          </div>
+          {records && (
+            <label className="query-field">
+              <span className="muted small">Question id </span>
+              <select aria-label="Submitted question" value={chosen?.qid ?? ''} onChange={(e) => setSelected(e.target.value)}>
+                {records.map((r) => (
+                  <option key={r.qid} value={r.qid}>{r.qid} · {STATUS_LABEL[r.status] ?? r.status}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {records && (
+            <span className="muted small">
+              {records.length} answers: {STATUS_ORDER.map((st) => `${counts[st] ?? 0} ${st}`).join(', ')}
+            </span>
+          )}
+        </div>
+        {set === 'hidden' && (
+          <p className="muted small">
+            The hidden questions are not shown here. The submitted answers and traces are the shipped file.
+          </p>
+        )}
+        {chosen && isPublicQid(chosen.qid) && PUBLIC_TEXT[chosen.qid] && (
+          <p className="r2-qtext"><span className="muted small">Question: </span>{PUBLIC_TEXT[chosen.qid]}</p>
+        )}
+        {chosen && (
+          <details className="r2-cli">
+            <summary>Replay command (command line)</summary>
+            <p className="muted small">
+              Run from the repository root with TigerGraph running and <code>.env</code> filled in. A live run can word
+              the answer differently; a replay re-uses the recorded model responses (TigerGraph is still queried live),
+              it is not a new model run.
+            </p>
+            <pre className="r2-pre" aria-label="Replay command">{replayCommands(set, chosen.qid)}</pre>
+          </details>
+        )}
       </section>
-      {chosen && <R2Result result={chosen} />}
+      {loadError && <Notice onClose={() => setLoadError(null)}>{loadError}</Notice>}
+      {!records && !loadError && (
+        <p className="muted r2-loading"><span className="spinner" aria-hidden="true" /> Loading the submitted answers…</p>
+      )}
+      {chosen && <R2Result result={chosen} heading={`Submitted answer for ${chosen.qid}`} />}
     </>
+  )
+}
+
+/** The explainer header: what the agent does, the three statuses, and where to look. */
+function Explainer({ providers }: { providers: R2LlmProvider[] }) {
+  return (
+    <section className="panel-x r2-hero" aria-label="About this page">
+      <h2>Ask the agent</h2>
+      <p className="r2-hero-lead">
+        One agent answers questions about a corpus of Wikipedia-style articles. It plans, calls TigerGraph queries,
+        reads what comes back and answers with citations. Every answer shows the exact chain it used.
+      </p>
+      <p className="muted small">Each answer carries one of three statuses:</p>
+      <StatusLegend />
+      <ProviderStatusLine providers={providers} />
+    </section>
+  )
+}
+
+function ExampleQuestions({ onPick, disabled }: { onPick: (text: string) => void; disabled: boolean }) {
+  return (
+    <div className="r2-examples" aria-label="Example questions">
+      <h4 className="section-label">Try an example (from the public question set)</h4>
+      <div className="r2-example-groups">
+        {R2_EXAMPLES.map((g) => (
+          <div key={g.title} className="r2-example-group">
+            <span className="r2-example-title" title={g.hint}>{g.title}</span>
+            {g.questions.map((q) => (
+              <button
+                key={q.qid}
+                type="button"
+                className="r2-example"
+                disabled={disabled}
+                title={q.text}
+                onClick={() => onPick(q.text)}
+              >
+                {q.text}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -396,27 +596,36 @@ export function Round2View() {
   const [result, setResult] = useState<R2Answer | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [progress, setProgress] = useState<R2Progress | null>(null)
   const [mechanisms, setMechanisms] = useState<R2Mechanisms>(R2_MECHANISM_DEFAULTS)
   const [ranWith, setRanWith] = useState<R2Mechanisms | undefined>(undefined)
   const [vector, setVector] = useState<R2VectorStatus | 'checking'>('checking')
   const [providers, setProviders] = useState<R2LlmProvider[]>([])
   const run = useRef(0)
 
-  // Availability of the optional vector_search switch comes from the backend; until it answers, and when it
-  // cannot be reached, the switch stays unavailable with a reason.
+  // Availability of the optional vector_search switch comes from the backend and never blocks the page: until
+  // it answers (the backend may still be checking), and when it cannot be reached, only that switch stays
+  // greyed out with its reason. Everything else works without the embedding service.
   useEffect(() => {
     let live = true
-    Promise.resolve(fetchRound2Status())
-      .then((s) => {
-        if (!live) return
-        setVector(s?.vector_search ?? { available: false, reason: 'the status could not be read' })
-        setProviders(s?.llm_providers ?? [])
-      })
-      .catch(() => {
-        if (live) setVector({ available: false, reason: 'the backend status could not be read' })
-      })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let tries = 0
+    const check = () => {
+      Promise.resolve(fetchRound2Status())
+        .then((s) => {
+          if (!live) return
+          setVector(s?.vector_search ?? { available: false, reason: 'the status could not be read' })
+          setProviders(s?.llm_providers ?? [])
+          if (s?.checking && ++tries < 6) timer = setTimeout(check, 2000) // the backend's check was still running
+        })
+        .catch(() => {
+          if (live) setVector({ available: false, reason: 'the backend status could not be read' })
+        })
+    }
+    check()
     return () => {
       live = false
+      if (timer) clearTimeout(timer)
     }
   }, [])
   const vectorReason =
@@ -431,29 +640,29 @@ export function Round2View() {
     setLoading(true)
     setError(null)
     setResult(null)
+    setProgress(null)
     setRanWith(undefined)
     try {
-      const answer = await askRound2(q, asked)
+      const answer = await askRound2(q, asked, (p) => {
+        if (mine === run.current) setProgress(p)
+      })
       if (mine === run.current) {
         setResult(answer)
         setRanWith(asked)
       }
     } catch (e) {
-      if (mine === run.current) setError(e instanceof Error ? e.message : 'Could not reach the API')
+      if (mine === run.current) setError(describeError(e))
     } finally {
-      if (mine === run.current) setLoading(false)
+      if (mine === run.current) {
+        setLoading(false)
+        setProgress(null)
+      }
     }
   }
 
   return (
     <div className="view r2-view">
-      <div className="view-head">
-        <div>
-          <h2>Round 2 agent</h2>
-          <p className="muted">Ask any question about the corpus. The agent queries TigerGraph and shows its work.</p>
-          <ProviderStatusLine providers={providers} />
-        </div>
-      </div>
+      <Explainer providers={providers} />
 
       <div className="r2-mode" role="group" aria-label="Source of answers">
         <button
@@ -470,7 +679,7 @@ export function Round2View() {
           aria-pressed={mode === 'submission'}
           onClick={() => setMode('submission')}
         >
-          Load from submission
+          Reproduce a submitted answer
         </button>
       </div>
 
@@ -484,7 +693,7 @@ export function Round2View() {
                     type="text"
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
-                    placeholder="Type a question"
+                    placeholder="Type a question, or pick an example below"
                     aria-label="Question"
                   />
                 </label>
@@ -492,6 +701,7 @@ export function Round2View() {
                   {loading ? 'Working…' : 'Ask'}
                 </button>
               </div>
+              <ExampleQuestions onPick={setQuestion} disabled={loading} />
               <MechanismSwitches
                 value={mechanisms}
                 onChange={setMechanisms}
@@ -505,12 +715,7 @@ export function Round2View() {
             {loading ? 'The agent is working.' : result ? `Answer ready: ${STATUS_LABEL[result.status]}.` : ''}
           </p>
 
-          {loading && (
-            <p className="muted r2-loading">
-              <span className="spinner" aria-hidden="true" /> The agent is querying the graph. This can take a
-              little while.
-            </p>
-          )}
+          {loading && <R2Loader progress={progress} />}
           {error && <Notice onClose={() => setError(null)}>{error}</Notice>}
           {result && <R2Result result={result} mechanisms={ranWith} />}
         </>

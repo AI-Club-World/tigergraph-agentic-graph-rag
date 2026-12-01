@@ -249,6 +249,10 @@ export interface R2TraceStep {
   output_tokens?: number
   ms: number
   note?: string | null
+  /** Which provider profile and model served an LLM step (absent on older records), and the replay-cache state. */
+  provider?: string | null
+  model?: string | null
+  cache?: string | null
 }
 
 /** Per-request mechanism switches (POST /r2/ask). Names are a closed list; defaults are the submitted configuration. */
@@ -269,7 +273,9 @@ export interface R2LlmProvider {
   reason: string | null
 }
 export interface R2ServiceStatus {
-  schema_installed: boolean
+  /** True while the backend's background check has not finished: the page must not wait for it. */
+  checking?: boolean
+  schema_installed: boolean | null
   vector_search: R2VectorStatus
   llm_providers?: R2LlmProvider[]
 }
