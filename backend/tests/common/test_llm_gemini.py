@@ -156,14 +156,14 @@ def test_a_replay_pins_to_the_recorded_provider_unless_an_order_is_given(pfile, 
     assert [s.name for s in llm_providers.resolve().specs][0] == "gem"  # only a replay pins
 
 
-def test_the_committed_default_order_is_gemini_first_and_replays_as_nvidia(monkeypatch):
+def test_the_committed_default_order_is_nvidia_first_and_replays_as_nvidia(monkeypatch):
     from pathlib import Path
 
     import yaml
 
     path = Path(__file__).resolve().parents[3] / "config" / "llm_providers.yaml"
     data = yaml.safe_load(path.read_text())
-    assert data["order"] == ["gemini", "gemini_flash", "nvidia", "kaggle"]
+    assert data["order"] == ["nvidia", "gemini", "gemini_flash", "kaggle"]
     assert data["replay_provider"] == "nvidia"
     p = data["providers"]
     assert (p["gemini"]["provider"], p["gemini"]["model"]) == ("google", "gemini-4-hydrogen")

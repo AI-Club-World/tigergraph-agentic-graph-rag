@@ -24,9 +24,9 @@
 # The submitted answers were produced by NVIDIA, so a replay of the recorded cache pins to `replay_provider`
 # (override with LLM_PROVIDER_ORDER) and reproduces them.
 order:
-  - gemini
-  - gemini_flash
-  - nvidia
+  - nvidia         # default live provider; it also produced the submitted answers
+  - gemini         # gemini-4-hydrogen
+  - gemini_flash   # gemini-3.8-flash
   - kaggle
 
 replay_provider: nvidia

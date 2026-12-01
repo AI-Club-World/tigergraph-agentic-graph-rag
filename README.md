@@ -92,7 +92,7 @@ python3 -m pip install -r backend/requirements.lock && python3 -m pip install --
 ./run.sh docs/round-2/data/questions_hidden.jsonl answers_hidden.jsonl
 ```
 
-That is six commands from a clean checkout. `run.sh` resumes an existing answers file (`FRESH=1` starts clean); `total_run_time_s` accumulates across a resume (kept in `<answers>.runtime`; `RUN_TIME_S=<seconds>` overrides it). Both scripts run from any directory and load `.env`. On Windows, `run.bat <questions> <answers>` does the same as `run.sh` (same arguments, `FRESH`, `RUN_TIME_S` and `MECHANISMS`; it has not been run on Windows by us); the Round-1 dev-server launcher that used to be `run.bat` is `archive-round-1/run-dev-servers.bat`. The hidden file is read only to be answered.
+That is six commands from a clean checkout. `run.sh` resumes an existing answers file (`FRESH=1` starts clean); `total_run_time_s` accumulates across a resume (kept in `<answers>.runtime`; `RUN_TIME_S=<seconds>` overrides it). Both scripts run from any directory and load `.env`. `run.sh`/`run.bat` answer a questions file in batch and need both arguments; to start the app for a demo use `start-app.sh`/`start-app.bat` instead (no arguments). On Windows, `run.bat <questions> <answers>` does the same as `run.sh` (same arguments, `FRESH`, `RUN_TIME_S` and `MECHANISMS`; it has not been run on Windows by us); the Round-1 dev-server launcher that used to be `run.bat` is `archive-round-1/run-dev-servers.bat`. The hidden file is read only to be answered.
 
 Individual steps (flags checked with `--help`):
 
@@ -117,7 +117,7 @@ python3 scripts/validate_submission.py --help      # checks answer files, metric
 
 The checklist of the seven required deliverables is in [`docs/round-2/SUBMISSION.md`](docs/round-2/SUBMISSION.md).
 
-**Demo.** Start the API and the UI, then open the "Round 2 agent" page at `http://localhost:5173/round2` (or call `POST /r2/ask` with `{"question": "...", "backend": "tigergraph"}`; `GET /r2/status` reports `"schema_installed": true` when the queries are installed):
+**Demo.** Start the API and the UI with one command, `./start-app.sh` (Windows: `start-app.bat`, which expects the backend virtual environment in `backend/.venv`), or with the two commands below, then open the "Round 2 agent" page at `http://localhost:5173/round2` (or call `POST /r2/ask` with `{"question": "...", "backend": "tigergraph"}`; `GET /r2/status` reports `"schema_installed": true` when the queries are installed):
 
 ```bash
 python3 -m uvicorn ogr.api.main:app --app-dir backend/src --host 127.0.0.1 --port 8000
@@ -151,7 +151,7 @@ not interchangeable evidence of repeatability.
 
 The Round-2 agent and the live page read one committed file, [`config/llm_providers.yaml`](config/llm_providers.yaml), with no secrets in it:
 
-- `order:` is the call-preference sequence, a single list. The default is `gemini` (`gemini-4-hydrogen`), `gemini_flash` (`gemini-3.8-flash`), `nvidia` and `kaggle` (the self-hosted chat server behind a quick tunnel). The two Gemini entries use the native `google` client with the key in `LLM_GEMINI_API_KEY`; its tool schemas are sanitized on that path only (Gemini rejects an empty string in an enum), so the NVIDIA and other OpenAI-compatible specs, and their replay cache keys, are unchanged. **The submitted answers were produced by the NVIDIA provider**, so `replay_provider: nvidia` makes a replay (`R2_LLM_CACHE=replay`) pin to it automatically (an explicit `LLM_PROVIDER_ORDER` wins); live calls use Gemini first. Gemini through its OpenAI-compatible endpoint is not used: its thinking models need their thought signatures sent back on tool calls, which that path drops.
+- `order:` is the call-preference sequence, a single list. The default is `nvidia`, then `gemini` (`gemini-4-hydrogen`), `gemini_flash` (`gemini-3.8-flash`) and `kaggle` (the self-hosted chat server behind a quick tunnel). The two Gemini entries use the native `google` client with the key in `LLM_GEMINI_API_KEY`; its tool schemas are sanitized on that path only (Gemini rejects an empty string in an enum), so the NVIDIA and other OpenAI-compatible specs, and their replay cache keys, are unchanged. **The submitted answers were produced by the NVIDIA provider**, so `replay_provider: nvidia` makes a replay (`R2_LLM_CACHE=replay`) pin to it automatically (an explicit `LLM_PROVIDER_ORDER` wins); live calls use NVIDIA first. Gemini through its OpenAI-compatible endpoint is not used: its thinking models need their thought signatures sent back on tool calls, which that path drops.
 - `providers:` holds one entry per provider with its fixed non-secret values: `base_url`, `model`, `provider`, `max_tokens`, `temperature`, `thinking`, `supports_tool_calling`, `reports_token_usage`, `enabled`. A provider whose URL changes, such as the Kaggle tunnel, uses `base_url_env: <VARIABLE>` instead of a literal URL, so no tunnel URL is ever committed.
 - `api_key_env:` names the environment variable that holds the provider's key (for example `LLM_NVIDIA_API_KEY`). Keys stay in the environment, never in the file; `.env.example` lists the variable names as placeholders.
 - A provider that is disabled, or whose key or URL variable is not set, is skipped, and the startup line (`r2-run` stderr, `GET /r2/status` as `llm_provider_source`) names it and the reason, never a URL or key.
