@@ -10,7 +10,15 @@ import {
   loadRound2Submission,
   type R2Doc,
 } from './services/r2Service'
-import type { R2Answer, R2Mechanisms, R2MechanismName, R2Status, R2TraceStep, R2VectorStatus } from './types'
+import type {
+  R2Answer,
+  R2LlmProvider,
+  R2Mechanisms,
+  R2MechanismName,
+  R2Status,
+  R2TraceStep,
+  R2VectorStatus,
+} from './types'
 
 const MECHANISM_LABEL: Record<R2MechanismName, string> = {
   probe_hygiene: 'Empty-result probe + loop hygiene',
@@ -37,6 +45,24 @@ const STATUS_HELP: Record<R2Status, string> = {
 }
 
 type Mode = 'ask' | 'submission'
+
+/** Connectivity of the configured LLM providers, with the failing ones flagged (the agent skips those). */
+export function ProviderStatusLine({ providers }: { providers: R2LlmProvider[] }) {
+  if (providers.length === 0) return null
+  return (
+    <p className="muted small r2-providers" aria-label="LLM provider status">
+      LLM providers:{' '}
+      {providers.map((p, i) => (
+        <span key={p.name}>
+          {i > 0 && ' · '}
+          <span className={p.healthy === false ? 'tag tag-warn' : 'tag'} title={p.model}>
+            {p.name}: {p.healthy === false ? `down (${p.reason ?? 'no answer'})` : p.healthy ? 'ok' : 'not checked'}
+          </span>
+        </span>
+      ))}
+    </p>
+  )
+}
 
 /** Checkboxes for the per-request switches. The defaults are the submitted configuration. */
 export function MechanismSwitches({
@@ -373,6 +399,7 @@ export function Round2View() {
   const [mechanisms, setMechanisms] = useState<R2Mechanisms>(R2_MECHANISM_DEFAULTS)
   const [ranWith, setRanWith] = useState<R2Mechanisms | undefined>(undefined)
   const [vector, setVector] = useState<R2VectorStatus | 'checking'>('checking')
+  const [providers, setProviders] = useState<R2LlmProvider[]>([])
   const run = useRef(0)
 
   // Availability of the optional vector_search switch comes from the backend; until it answers, and when it
@@ -381,7 +408,9 @@ export function Round2View() {
     let live = true
     Promise.resolve(fetchRound2Status())
       .then((s) => {
-        if (live) setVector(s?.vector_search ?? { available: false, reason: 'the status could not be read' })
+        if (!live) return
+        setVector(s?.vector_search ?? { available: false, reason: 'the status could not be read' })
+        setProviders(s?.llm_providers ?? [])
       })
       .catch(() => {
         if (live) setVector({ available: false, reason: 'the backend status could not be read' })
@@ -422,6 +451,7 @@ export function Round2View() {
         <div>
           <h2>Round 2 agent</h2>
           <p className="muted">Ask any question about the corpus. The agent queries TigerGraph and shows its work.</p>
+          <ProviderStatusLine providers={providers} />
         </div>
       </div>
 

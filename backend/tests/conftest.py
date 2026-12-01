@@ -9,6 +9,7 @@ import os
 
 os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ.setdefault("OGR_SKIP_DOTENV", "1")  # .env values must not leak into tests
+os.environ["LLM_HEALTH_CHECK"] = "0"  # no network probe in the suite; tests of the probes turn it on
 for _key in (
     "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "NVIDIA_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY",
     "EMBEDDING_HOST_URL", "EMBEDDING_REMOTE", "EMBEDDING_CLOUDFLARE",
@@ -101,3 +102,13 @@ def _fresh_health_cache():
     api_main._health_cache.clear()
     yield
     api_main._health_cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _llm_health_reset():
+    """Provider health is process-wide state; no test may see another's."""
+    from ogr.common import llm_health
+
+    llm_health.reset()
+    yield
+    llm_health.reset()

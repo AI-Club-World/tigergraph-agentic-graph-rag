@@ -260,9 +260,18 @@ export interface R2VectorStatus {
   available: boolean
   reason: string | null
 }
+/** One LLM provider's connectivity (no URL or key): healthy is null until the first check. */
+export interface R2LlmProvider {
+  name: string
+  model: string
+  healthy: boolean | null
+  last_checked: string | null
+  reason: string | null
+}
 export interface R2ServiceStatus {
   schema_installed: boolean
   vector_search: R2VectorStatus
+  llm_providers?: R2LlmProvider[]
 }
 
 export interface R2Answer {

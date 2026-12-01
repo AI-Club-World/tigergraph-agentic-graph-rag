@@ -80,7 +80,13 @@ async def _lifespan(_app: FastAPI):
     # Adopt a graph built elsewhere off the event loop: the first page load
     # should not wait on TigerGraph (ingest/adopt.py).
     threading.Thread(target=_ensure_adopted, name="adopt-graph", daemon=True).start()
+    # LLM provider health: probe now and every LLM_HEALTH_INTERVAL_S on a daemon thread (off with
+    # LLM_HEALTH_CHECK=0 and in replay mode); the fallback chain then skips providers that are down.
+    from ogr.common import llm_health
+
+    llm_health.start_periodic(get_default_config())
     yield
+    llm_health.stop_periodic()
 
 
 app = FastAPI(title="OGR API", lifespan=_lifespan)
@@ -1621,6 +1627,17 @@ def _r2_record(question: str, backend: str, status: str, started: float, config:
         logger.warning("Could not record the Round-2 query: %s", e)
 
 
+def _llm_providers(config: RunConfig) -> list[dict[str, Any]]:
+    """Per provider: name, model, healthy (null until checked), last_checked, reason (no URLs or keys)."""
+    from ogr.common import llm_health
+
+    try:
+        return llm_health.snapshot(config)
+    except Exception as e:  # noqa: BLE001 - the status page must still answer
+        logger.warning("Could not read the LLM provider health: %s", type(e).__name__)
+        return []
+
+
 @router.get("/r2/status")
 async def r2_status(config: RunConfig = Depends(get_config)) -> dict[str, Any]:
     from ogr.graph.schema import has_r2_answer_schema
@@ -1644,6 +1661,7 @@ async def r2_status(config: RunConfig = Depends(get_config)) -> dict[str, Any]:
     vector_status = await asyncio.to_thread(vector)
     return {"schema_installed": ok, "model": config.llm_model, "llm_provider": config.llm_provider,
             "error": error, "mechanism_defaults": dict(R2_MECHANISM_DEFAULTS),
+            "llm_providers": _llm_providers(config),
             "mechanisms_available": {"probe_hygiene": True, "graph_off": True,
                                      "vector_search": bool(vector_status["available"])},
             "vector_search": vector_status}

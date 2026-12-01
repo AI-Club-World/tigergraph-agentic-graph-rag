@@ -148,6 +148,10 @@ def run_run(args: argparse.Namespace) -> int:
     except MechanismError as e:
         print(f"r2-run: {e}", file=sys.stderr)
         return 2
+    from ogr.common import llm_health
+
+    if llm_health.enabled():  # one connectivity check per run; a replay (R2_LLM_CACHE=replay) makes none
+        print(llm_health.summary_line(llm_health.run_checks(config)), file=sys.stderr)
     log = QueryLog(args.query_log, run_id=r2_run.new_run_id()) if args.backend == "tigergraph" else None
     try:
         with mechanisms(switches) as effective:

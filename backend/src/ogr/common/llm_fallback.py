@@ -24,6 +24,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from ogr.common import llm_health
+
 logger = logging.getLogger(__name__)
 
 PRIMARY_NAME = "primary"
@@ -95,19 +97,26 @@ class FallbackChain:
                 self._failed_over_at = None
 
     def _order(self) -> list[int]:
+        """Configured order starting at the active provider, healthy providers first (llm_health). The
+        unhealthy ones stay at the end as a last resort, so a stale health result never blocks a call; with
+        none healthy the order is the plain one."""
         with self._lock:
             start = self.active
-        return [start, *[i for i in range(len(self.entries)) if i != start]]
+        order = [start, *[i for i in range(len(self.entries)) if i != start]]
+        healthy = [i for i in order if llm_health.is_healthy(self.entries[i].name)]
+        return [*healthy, *[i for i in order if i not in healthy]]
 
     def _mark_failed(self, index: int, error: BaseException) -> None:
         with self._lock:
             nxt = next((i for i in range(len(self.entries)) if i != index and i > self.active), None)
             self.events.append({"from": self.entries[index].name, "error": type(error).__name__})
+            llm_health.call_failed(self.entries[index].name, error, self.entries[index].model_id)
             if nxt is not None and index == self.active:
                 self.active = nxt
                 self._failed_over_at = self._clock()
 
     def _mark_served(self, index: int) -> None:
+        llm_health.mark(self.entries[index].name, True, model=self.entries[index].model_id)
         with self._lock:
             if index != self.active:
                 self.active = index

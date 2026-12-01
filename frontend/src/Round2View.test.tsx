@@ -267,6 +267,30 @@ describe('Round2View mechanism switches', () => {
     expect(screen.getByText('Vector search (TigerGraph vector index; needs embedding service): on')).toBeInTheDocument()
   })
 
+  it('shows the LLM provider status and flags a failing provider', async () => {
+    mocked.fetchRound2Status.mockResolvedValue({
+      schema_installed: true,
+      vector_search: { available: false, reason: 'x' },
+      llm_providers: [
+        { name: 'primary', model: 'm1', healthy: false, last_checked: 't', reason: 'HTTP 502' },
+        { name: 'other', model: 'm2', healthy: true, last_checked: 't', reason: null },
+        { name: 'third', model: 'm3', healthy: null, last_checked: null, reason: 'not checked yet' },
+      ],
+    })
+    mount()
+    const failing = await screen.findByText('primary: down (HTTP 502)')
+    expect(failing).toHaveClass('tag-warn')
+    expect(screen.getByText('other: ok')).not.toHaveClass('tag-warn')
+    expect(screen.getByText('third: not checked')).not.toHaveClass('tag-warn')
+  })
+
+  it('shows no provider line when the status has none', async () => {
+    mocked.fetchRound2Status.mockResolvedValue({ schema_installed: true, vector_search: { available: false, reason: 'x' } })
+    mount()
+    await screen.findByText(/unavailable: x/)
+    expect(screen.queryByLabelText('LLM provider status')).not.toBeInTheDocument()
+  })
+
   it('shows the steps total in the answer', async () => {
     await ask(record())
     expect(await screen.findByText('Steps')).toBeInTheDocument()
