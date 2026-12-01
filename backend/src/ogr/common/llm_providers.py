@@ -109,7 +109,8 @@ def _build(name: str, raw: dict[str, Any], env: Any) -> tuple[ProviderSpec | Non
         reports_token_usage=bool(raw.get("reports_token_usage", True)),
         max_tokens=int(raw["max_tokens"]) if raw.get("max_tokens") is not None else None,
         temperature=float(raw["temperature"]) if raw.get("temperature") is not None else None,
-        thinking=_str(raw.get("thinking")).lower() or None)
+        # absent: inherit the run's setting; present (even empty): exactly that, as the cache key hashes it
+        thinking=_str(raw.get("thinking")).lower() if raw.get("thinking") is not None else None)
     return spec, None
 
 

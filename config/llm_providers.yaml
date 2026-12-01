@@ -16,7 +16,8 @@
 # Fields: enabled, provider (openai_compatible | anthropic | gemini), base_url | base_url_env, model,
 # api_key_env, supports_tool_calling (false: skipped for the tool-calling agent), reports_token_usage
 # (informational: the agent counts tokens from the provider's usage fields and marks an estimate when a
-# provider reports none), max_tokens, temperature, thinking.
+# provider reports none), max_tokens, temperature, thinking (an empty string sends no reasoning-effort setting; leave it out to
+# inherit LLM_THINKING).
 
 order:
   - nvidia
@@ -36,7 +37,7 @@ providers:
     reports_token_usage: true
     max_tokens: 4096
     temperature: 0
-    thinking: minimal
+    thinking: ""   # no reasoning-effort setting, as in the recorded run (part of the cache key)
 
   # The self-hosted Kaggle chat server (tools/kaggle/README.md) behind a quick tunnel: its URL changes on
   # every run, so it comes from the environment (the usual LLM_BASE_URL / LLM_API_KEY of that server).
@@ -50,7 +51,7 @@ providers:
     reports_token_usage: true
     max_tokens: 4096
     temperature: 0
-    thinking: minimal
+    thinking: ""   # no reasoning-effort setting, as in the recorded run (part of the cache key)
 
   # Placeholder: set enabled to true once a key exists in LLM_GEMINI_API_KEY and a model id is filled in.
   gemini:
@@ -63,4 +64,4 @@ providers:
     reports_token_usage: true
     max_tokens: 4096
     temperature: 0
-    thinking: minimal
+    thinking: ""   # no reasoning-effort setting, as in the recorded run (part of the cache key)

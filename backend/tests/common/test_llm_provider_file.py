@@ -211,3 +211,20 @@ def test_make_model_builds_a_chain_over_the_usable_providers_in_order(pfile, mon
     assert [e.name for e in entries] == ["alpha", "beta", "delta"]
     assert [e.model_id for e in entries] == ["alpha-model", "beta-model", "delta-model"]
     assert [e.tools for e in entries] == [True, False, True]
+
+
+def test_an_empty_thinking_value_is_kept_and_an_absent_one_inherits(tmp_path, monkeypatch):
+    """The cache key hashes `thinking`: `thinking: ""` must reach the config as the empty string."""
+    path = tmp_path / "p.yaml"
+    path.write_text("""
+order: [one, two]
+providers:
+  one: {base_url: "https://one.example.invalid/v1", api_key_env: UT_ONE, model: m1, thinking: ""}
+  two: {base_url: "https://two.example.invalid/v1", api_key_env: UT_ONE, model: m2}
+""")
+    monkeypatch.setenv("LLM_PROVIDERS_FILE", str(path))
+    monkeypatch.setenv("UT_ONE", "k")
+    one, two = llm_providers.resolve().specs
+    cfg = RunConfig(llm_thinking="high")
+    assert llm_providers.profile_config(cfg, one).llm_thinking == ""
+    assert llm_providers.profile_config(cfg, two).llm_thinking == "high"
