@@ -31,9 +31,30 @@ __all__ = ["make_model", "make_graph", "run_questions", "read_questions", "done_
 MIN_ANSWER_TOKENS = 4096  # a JSON list answer must not be cut off by the Round-1 default of 1024
 
 
+def chat_model_from_providers(config: RunConfig, resolved: Any) -> Any:
+    """A fallback chain over the providers of config/llm_providers.yaml, in call order (a chain of one still
+    names its provider on every trace step)."""
+    from ogr.common import llm_providers
+    from ogr.common.llm import _MODEL_LABELS, _build_chat_model
+    from ogr.common.llm_fallback import FallbackChain, FallbackChatModel, ProviderEntry
+
+    entries = []
+    for spec in resolved.specs:
+        profile = llm_providers.profile_config(config, spec, MIN_ANSWER_TOKENS)
+        model = _build_chat_model(profile)
+        _MODEL_LABELS[id(model)] = f"{profile.llm_provider}/{profile.llm_model}"
+        entries.append(ProviderEntry(spec.name, model, spec.model, spec.supports_tool_calling))
+    return FallbackChatModel(FallbackChain(entries, config.llm_fallback_cooldown_s))
+
+
 def make_model(config: RunConfig) -> Any:
     """The chat model for a run (the seam tests replace): temperature and provider from config,
     with room for a long finish payload."""
+    from ogr.common import llm_providers
+
+    resolved = llm_providers.resolve()
+    if resolved.source == "file":  # config/llm_providers.yaml: every usable provider, in order
+        return chat_model_from_providers(config, resolved)
     if config.llm_max_tokens < MIN_ANSWER_TOKENS:
         config = config.model_copy(update={"llm_max_tokens": MIN_ANSWER_TOKENS})
     return get_chat_model(config)

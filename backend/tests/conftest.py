@@ -9,6 +9,8 @@ import os
 
 os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ.setdefault("OGR_SKIP_DOTENV", "1")  # .env values must not leak into tests
+os.environ["LLM_PROVIDERS_FILE"] = ""  # the legacy LLM_* path unless a test points at a file
+os.environ["LLM_PROVIDER_ORDER"] = ""
 os.environ["LLM_HEALTH_CHECK"] = "0"  # no network probe in the suite; tests of the probes turn it on
 for _key in (
     "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "NVIDIA_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY",

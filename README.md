@@ -145,7 +145,20 @@ not interchangeable evidence of repeatability.
 
 **Provider health.** Every configured provider (the primary and each usable fallback profile) is probed for connectivity: `GET <base>/models`, or, where that is not supported, one 1-token chat call (timeout `LLM_HEALTH_TIMEOUT_S`, default 5 s). The check runs when the API server starts and at the start of `r2-run` (which prints one line, `LLM providers: primary DOWN (HTTP 502), nvidia ok`, to stderr), and, in the API server, every `LLM_HEALTH_INTERVAL_S` (default 1800 s) on a background thread. The fallback chain tries healthy providers first, in the configured order, and tries an unhealthy one only after every healthy one has failed, so a stale result never blocks a call; if all are unhealthy the order is the configured one, as before. A provider that fails at call time is marked unhealthy at once, and the next probe (or a served call) marks it healthy again. `GET /r2/status` lists `llm_providers` (`name`, `model`, `healthy`, `last_checked`, `reason`; `healthy` is null until the first check; a reason is an HTTP status or an exception class, never a URL or key) and the Round-2 page shows them with the failing ones flagged. Probes are not trace steps and do not count towards tokens or metrics; the trace still records which provider answered each step. `LLM_HEALTH_CHECK=0` turns probing and the health-aware routing off, and a replay (`R2_LLM_CACHE=replay`) never probes.
 
-**Adding another cloud LLM** needs no code: choose a name, add it to `LLM_FALLBACKS` (the order is the priority) and give it its own settings, `LLM_<NAME>_BASE_URL` (an OpenAI-compatible endpoint), `LLM_<NAME>_API_KEY` and `LLM_<NAME>_MODEL` (a model id that provider serves); `.env.example` has a commented placeholder profile. It is then probed, flagged and used like the others.
+**Adding another cloud LLM** needs no code: add an entry under `providers` in `config/llm_providers.yaml` and its name to `order`, and put its key in the environment variable that entry names.
+
+### LLM providers (`config/llm_providers.yaml`)
+
+The Round-2 agent and the live page read one committed file, [`config/llm_providers.yaml`](config/llm_providers.yaml), with no secrets in it:
+
+- `order:` is the call-preference sequence, a single list. The default is `nvidia` (the provider the submitted answers came from), `kaggle` (the self-hosted chat server behind a quick tunnel) and `gemini` (a disabled placeholder).
+- `providers:` holds one entry per provider with its fixed non-secret values: `base_url`, `model`, `provider`, `max_tokens`, `temperature`, `thinking`, `supports_tool_calling`, `reports_token_usage`, `enabled`. A provider whose URL changes, such as the Kaggle tunnel, uses `base_url_env: <VARIABLE>` instead of a literal URL, so no tunnel URL is ever committed.
+- `api_key_env:` names the environment variable that holds the provider's key (for example `LLM_NVIDIA_API_KEY`). Keys stay in the environment, never in the file; `.env.example` lists the variable names as placeholders.
+- A provider that is disabled, or whose key or URL variable is not set, is skipped, and the startup line (`r2-run` stderr, `GET /r2/status` as `llm_provider_source`) names it and the reason, never a URL or key.
+- `LLM_PROVIDER_ORDER=a,b` changes the order without editing the file; `LLM_PROVIDERS_FILE=<path>` uses another file, and an empty value or `off` ignores the file.
+- Routing is `order` filtered to the healthy providers (see Provider health above); every provider in `order` is probed.
+- **Compatibility.** If the file is missing or none of its providers is usable, the older `LLM_*` / `LLM_FALLBACKS` environment profiles (previous section) are used exactly as before, and the startup line says which source won.
+- **Replay.** The record/replay cache key hashes the model name and generation parameters, taken from the first usable provider, and the bound tool kwargs, which a chain takes from that provider's own binding. The default file reproduces the key of the recorded NVIDIA run, so a strict replay of the shipped hidden cache works through it.
 
 ### Reproducing the submission exactly
 

@@ -1559,8 +1559,10 @@ def _r2_unavailable(detail: str) -> HTTPException:
 
 
 def _r2_run_sync(question: str, backend: str, config: RunConfig, switches: dict[str, bool]) -> dict[str, Any]:
+    from ogr.common import llm_providers
     from ogr.r2.features import MechanismError, mechanisms
 
+    config = llm_providers.effective_config(config)  # the file provider's model and settings, if it wins
     try:
         model = r2_run.make_model(config)
     except Exception as e:  # noqa: BLE001 - reported, never answered around
@@ -1638,6 +1640,15 @@ def _llm_providers(config: RunConfig) -> list[dict[str, Any]]:
         return []
 
 
+def _llm_source() -> str:
+    from ogr.common import llm_health
+
+    try:
+        return llm_health.source_line()
+    except Exception as e:  # noqa: BLE001
+        return f"unknown ({type(e).__name__})"
+
+
 @router.get("/r2/status")
 async def r2_status(config: RunConfig = Depends(get_config)) -> dict[str, Any]:
     from ogr.graph.schema import has_r2_answer_schema
@@ -1661,7 +1672,7 @@ async def r2_status(config: RunConfig = Depends(get_config)) -> dict[str, Any]:
     vector_status = await asyncio.to_thread(vector)
     return {"schema_installed": ok, "model": config.llm_model, "llm_provider": config.llm_provider,
             "error": error, "mechanism_defaults": dict(R2_MECHANISM_DEFAULTS),
-            "llm_providers": _llm_providers(config),
+            "llm_providers": _llm_providers(config), "llm_provider_source": _llm_source(),
             "mechanisms_available": {"probe_hygiene": True, "graph_off": True,
                                      "vector_search": bool(vector_status["available"])},
             "vector_search": vector_status}

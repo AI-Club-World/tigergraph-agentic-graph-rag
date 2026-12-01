@@ -1,0 +1,66 @@
+# LLM providers for the Round-2 agent and the live page (read by ogr.common.llm_providers).
+#
+# One committed file, NO secrets. Keys stay in environment variables: `api_key_env` is only the NAME of the
+# variable that holds the key. A provider whose URL changes (a Kaggle quick tunnel) uses `base_url_env`, the
+# NAME of the variable holding the URL; never commit a tunnel URL.
+#
+# `order` is the call-preference sequence. Providers are probed for connectivity (at startup and every 30
+# minutes); the agent uses `order` filtered to the healthy ones, and tries an unhealthy one only after every
+# healthy one has failed. A provider that is disabled, or whose key or URL variable is not set, is skipped
+# with a message at startup. LLM_PROVIDER_ORDER=a,b overrides `order` without editing this file.
+#
+# If this file is missing or none of its providers is usable, the LLM_* / LLM_FALLBACKS environment profiles
+# (.env.example) are used as before. To add a provider: add an entry under `providers` and its name to
+# `order`, and put its key in the variable named by `api_key_env`.
+#
+# Fields: enabled, provider (openai_compatible | anthropic | gemini), base_url | base_url_env, model,
+# api_key_env, supports_tool_calling (false: skipped for the tool-calling agent), reports_token_usage
+# (informational: the agent counts tokens from the provider's usage fields and marks an estimate when a
+# provider reports none), max_tokens, temperature, thinking.
+
+order:
+  - nvidia
+  - kaggle
+  - gemini
+
+providers:
+  # The provider the submitted answers came from. Its model and generation settings are part of the replay
+  # cache key (r2/llm_cache.py), so they match the recorded run.
+  nvidia:
+    enabled: true
+    provider: openai_compatible
+    base_url: https://integrate.api.nvidia.com/v1
+    api_key_env: LLM_NVIDIA_API_KEY
+    model: nvidia/nemotron-3.5-super-vl-120b-a12b
+    supports_tool_calling: true
+    reports_token_usage: true
+    max_tokens: 4096
+    temperature: 0
+    thinking: minimal
+
+  # The self-hosted Kaggle chat server (tools/kaggle/README.md) behind a quick tunnel: its URL changes on
+  # every run, so it comes from the environment (the usual LLM_BASE_URL / LLM_API_KEY of that server).
+  kaggle:
+    enabled: true
+    provider: openai_compatible
+    base_url_env: LLM_BASE_URL
+    api_key_env: LLM_API_KEY
+    model: r2-chat
+    supports_tool_calling: true
+    reports_token_usage: true
+    max_tokens: 4096
+    temperature: 0
+    thinking: minimal
+
+  # Placeholder: set enabled to true once a key exists in LLM_GEMINI_API_KEY and a model id is filled in.
+  gemini:
+    enabled: false
+    provider: openai_compatible
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: LLM_GEMINI_API_KEY
+    model: ""   # example: the Gemini model id your key can use
+    supports_tool_calling: true
+    reports_token_usage: true
+    max_tokens: 4096
+    temperature: 0
+    thinking: minimal

@@ -113,8 +113,8 @@ def render(rec: dict[str, Any], question: str, log: dict[tuple[str, int], dict[s
     out += ["", "### Result", "", f"**Status:** {rec.get('status')}", "",
             f"**Answer:** {_cell(rec.get('answer')) if rec.get('answer') is not None else 'null'}", "",
             f"**Explanation:** {rec.get('explanation', '')}", "",
-            f"Tokens {rec.get('input_tokens', 0)} in / {rec.get('output_tokens', 0)} out; "
-            f"latency {rec.get('latency_ms', 0)} ms.", ""]
+            (f"Tokens {rec.get('input_tokens', 0)} in / {rec.get('output_tokens', 0)} out; "
+             f"latency {rec.get('latency_ms', 0)} ms."), ""]
     return "\n".join(out)
 
 

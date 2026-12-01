@@ -129,9 +129,10 @@ def run_embed(args: argparse.Namespace) -> int:
 
 
 def run_run(args: argparse.Namespace) -> int:
+    from ogr.common import llm_providers
     from ogr.r2.querylog import QueryLog
 
-    config = get_default_config()
+    config = llm_providers.effective_config(get_default_config())
     questions = r2_run.read_questions(args.questions)
     if args.qids:
         wanted = [q.strip() for q in args.qids.split(",") if q.strip()]
@@ -151,6 +152,7 @@ def run_run(args: argparse.Namespace) -> int:
     from ogr.common import llm_health
 
     if llm_health.enabled():  # one connectivity check per run; a replay (R2_LLM_CACHE=replay) makes none
+        print(llm_health.source_line(), file=sys.stderr)
         print(llm_health.summary_line(llm_health.run_checks(config)), file=sys.stderr)
     log = QueryLog(args.query_log, run_id=r2_run.new_run_id()) if args.backend == "tigergraph" else None
     try:

@@ -37,7 +37,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 __all__ = ["ProviderHealth", "enabled", "probe_targets", "probe_provider", "run_checks", "snapshot",
-           "summary_line", "is_healthy", "mark", "start_periodic", "stop_periodic", "reset",
+           "summary_line", "source_line", "is_healthy", "mark", "start_periodic", "stop_periodic", "reset",
            "DEFAULT_INTERVAL_S", "DEFAULT_TIMEOUT_S"]
 
 DEFAULT_INTERVAL_S = 1800.0
@@ -143,9 +143,13 @@ def call_failed(name: str, error: BaseException, model: str = "") -> None:
 def probe_targets(config: Any) -> list[tuple[str, Any]]:
     """(name, profile RunConfig) of the primary and every usable fallback profile (the same ones the chain
     uses: a profile without its own base URL and model is skipped)."""
+    from ogr.common import llm_providers
     from ogr.common.llm import fallback_profile_config, missing_profile_settings
     from ogr.common.llm_fallback import PRIMARY_NAME
 
+    resolved = llm_providers.resolve()
+    if resolved.source == "file":  # config/llm_providers.yaml: every usable provider, in order
+        return [(spec.name, llm_providers.profile_config(config, spec)) for spec in resolved.specs]
     targets: list[tuple[str, Any]] = [(PRIMARY_NAME, config)]
     for name in config.llm_fallbacks:
         if missing_profile_settings(name):
@@ -229,6 +233,13 @@ def snapshot(config: Any) -> list[dict[str, Any]]:
         return [{**i.as_dict(), "healthy": None, "reason": "health checks are off"} for i in items]
     return [{**i.as_dict(), "reason": i.reason or ("not checked yet" if i.healthy is None else None)}
             for i in items]
+
+
+def source_line() -> str:
+    """Which provider source won (config file or environment profiles) and what was skipped, and why."""
+    from ogr.common import llm_providers
+
+    return llm_providers.describe(llm_providers.resolve())
 
 
 def summary_line(items: list[ProviderHealth]) -> str:

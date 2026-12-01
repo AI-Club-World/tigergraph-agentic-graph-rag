@@ -168,13 +168,13 @@ def render(arms: list[Arm], pairs: list[tuple[str, str]], threshold: float, seed
     by_name = {a.name: a for a in arms}
     lines: list[str] = ["# Multi-run evaluation analysis", ""]
     lines += [
-        f"Flip threshold: score range > {threshold} or status differs across runs. "
-        f"Bootstrap: {resamples} resamples over qids, seed {seed}.",
+        (f"Flip threshold: score range > {threshold} or status differs across runs. "
+         f"Bootstrap: {resamples} resamples over qids, seed {seed}."),
         "",
         "## Per arm",
         "",
-        "| Arm | Runs | Accuracy mean (%) | Accuracy SD | Tokens/q mean "
-        "| Answered per run | Instability index |",
+        ("| Arm | Runs | Accuracy mean (%) | Accuracy SD | Tokens/q mean "
+         "| Answered per run | Instability index |"),
         "|---|---:|---:|---:|---:|---|---:|",
     ]
     for arm in arms:

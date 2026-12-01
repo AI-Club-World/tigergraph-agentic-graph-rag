@@ -189,7 +189,16 @@ class FallbackChatModel:
         def bind(model: Any) -> Any:
             args = {"tool_choice": tool_choice} if tool_choice else {}
             return model.bind_tools(specs, **args, **kw)
-        return _BoundChain(self.chain, bind, {"tools": specs, "tool_choice": tool_choice, **kw})
+        # The LLM cache key hashes these kwargs: take them from the first provider's own binding, so a chain
+        # keys exactly like that provider used alone (a recorded run replays through a chain).
+        kwargs: dict[str, Any] = {"tools": specs, "tool_choice": tool_choice, **kw}
+        try:
+            first = getattr(bind(self.chain.entries[0].model), "kwargs", None)
+            if isinstance(first, dict):
+                kwargs = first
+        except Exception:  # noqa: BLE001 - a provider that cannot bind tools keeps the generic kwargs
+            logger.debug("could not read the first provider's bound kwargs")
+        return _BoundChain(self.chain, bind, kwargs)
 
     def invoke_with_failover(self, messages: Any, retrying: Callable[[Any], Any]) -> Any:
         return self.chain.call(retrying)

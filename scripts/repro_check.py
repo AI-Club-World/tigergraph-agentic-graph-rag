@@ -148,7 +148,7 @@ def direct_compare(
         try:
             first = client._run_query(query, params)
             second = client._run_query(query, params)
-        except Exception as e:  # a failed direct call is an error, not a determinism result
+        except Exception as e:  # noqa: BLE001 - a failed direct call is an error, not a determinism result
             errors.append(f"{query} {canonical(params)}: {type(e).__name__}: {e}")
             continue
         drain = getattr(client, "drain_errors", None)
@@ -229,7 +229,7 @@ def run_questions(
         "--workers",
         "1",
     ]
-    proc = subprocess.run(cmd, cwd=ROOT / "backend", env=env, capture_output=True, text=True)
+    proc = subprocess.run(cmd, cwd=ROOT / "backend", env=env, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         sys.stderr.write(proc.stderr[-2000:])
     answers = load_jsonl(answers_path) if answers_path.exists() else []
@@ -262,7 +262,7 @@ def graph_only(backend: str, qids: list[str], stored: dict[str, dict[str, Any]])
     )
     try:
         client = open_client(backend)
-    except Exception as e:  # no backend connection is an error
+    except Exception as e:  # noqa: BLE001 - no backend connection is an error
         print(f"could not open the TigerGraph client: {type(e).__name__}: {e}", file=sys.stderr)
         return EXIT_ERROR
     # Stored trace counts are taken after the tool's post-processing (grouping, one row per edition,
@@ -337,7 +337,7 @@ def main(argv: list[str] | None = None) -> int:
 
     workdir = (args.workdir or Path(tempfile.mkdtemp(prefix="repro_check_"))).resolve()
     workdir.mkdir(parents=True, exist_ok=True)
-    rerun_answers, log, code = run_questions(qids, args.backend, args.questions, workdir)
+    rerun_answers, _log, code = run_questions(qids, args.backend, args.questions, workdir)
     if code != 0:
         print(f"re-run failed with exit {code}; see stderr", file=sys.stderr)
         return EXIT_ERROR
@@ -377,7 +377,7 @@ def main(argv: list[str] | None = None) -> int:
     print("     each run twice through the client without the LLM; rows compared exactly")
     try:
         client = open_client(args.backend)
-    except Exception as e:  # no backend connection is an error
+    except Exception as e:  # noqa: BLE001 - no backend connection is an error
         print(f"could not open the TigerGraph client: {type(e).__name__}: {e}", file=sys.stderr)
         return EXIT_ERROR
     direct_diffs, direct_errors, order_notes = direct_compare(client, all_stored_calls)

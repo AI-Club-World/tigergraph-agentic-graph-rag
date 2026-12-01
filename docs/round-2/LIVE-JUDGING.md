@@ -14,6 +14,9 @@ Results are not repeated here: see `submission/round-2/metrics.json` for the num
    and `R2_TOOL_MODE` (unset = native tool calling) as for the submission. The empty-result probe and
    loop hygiene (`R2_EMPTY_PROBE`, `R2_LOOP_HYGIENE`) are on by default in code; leave them unset.
 2. TigerGraph workspace running (a stopped workspace answers HTTP 500/502 on `/api/restpp/echo`).
+   Check the LLM providers too: `curl -s http://127.0.0.1:8000/r2/status` lists `llm_providers` (healthy or down, per provider, in
+   the order of `config/llm_providers.yaml`) and `llm_provider_source`; the Round-2 page shows the same line. Fix a provider
+   that is down (key or tunnel URL variable) before the call; the agent skips providers that are down.
 3. Corpus loaded: `./build.sh docs/round-2/data/corpus.jsonl`; compare `out/r2/graph_counts.json`
    with the live counts. A plain `./build.sh` **resets** the graph: it removes the optional vector layer, so
    the `vector_search` switch is unavailable until `./build.sh --embeddings docs/round-2/data/corpus.jsonl`

@@ -428,9 +428,9 @@ def _check_metrics(
             elif isinstance(expected, int) and not isinstance(expected, bool):
                 if isinstance(actual, bool) or not isinstance(actual, int) or actual != expected:
                     errors.append(f"metrics.json[{set_name}].{key}: expected {expected!r}, got {actual!r}")
-            elif _is_non_neg_num(expected):
-                if not _is_non_neg_num(actual) or abs(float(actual) - float(expected)) > 1e-6:
-                    errors.append(f"metrics.json[{set_name}].{key}: expected {expected!r}, got {actual!r}")
+            elif _is_non_neg_num(expected) and (
+                    not _is_non_neg_num(actual) or abs(float(actual) - float(expected)) > 1e-6):
+                errors.append(f"metrics.json[{set_name}].{key}: expected {expected!r}, got {actual!r}")
 
     return run_times
 
@@ -566,8 +566,8 @@ def validate_submission(
 
 def format_report(report: ValidationReport) -> str:
     lines = [
-        f"Validation {'PASSED' if report.summary.get('valid', not report.errors) else 'FAILED'} "
-        f"({len(report.errors)} errors, {len(report.warnings)} warnings)",
+        (f"Validation {'PASSED' if report.summary.get('valid', not report.errors) else 'FAILED'} "
+         f"({len(report.errors)} errors, {len(report.warnings)} warnings)"),
         f"Summary: {report.summary}",
     ]
     if report.errors:

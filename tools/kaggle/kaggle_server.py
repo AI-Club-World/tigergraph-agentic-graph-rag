@@ -129,8 +129,8 @@ def get_setting(name, hardcoded=""):
         value = UserSecretsClient().get_secret(name)
         if value and value.strip():
             return value.strip()
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001 - secrets are optional; any failure falls back to the environment
+        log(f"secret {name!r} not read from Kaggle secrets ({type(e).__name__}); using the environment")
     return os.environ.get(name, "").strip()
 
 
@@ -166,10 +166,10 @@ def setup_cache_dirs():
 
 HF_DIR, OLLAMA_DIR = setup_cache_dirs()
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request  # noqa: E402
-from fastapi.responses import Response  # noqa: E402
-from huggingface_hub import list_repo_files, login, snapshot_download  # noqa: E402
-from pydantic import BaseModel  # noqa: E402
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import Response
+from huggingface_hub import list_repo_files, login, snapshot_download
+from pydantic import BaseModel
 
 HF_TOKEN_VALUE = get_setting("HF_TOKEN", HF_TOKEN)
 API_KEY_VALUE = get_setting("API_KEY", API_KEY)
@@ -214,7 +214,7 @@ def start_ollama():
     log("installing Ollama ...")
     # recent Ollama installers need zstd; best-effort, harmless if already there
     subprocess.run("which zstd >/dev/null 2>&1 || (apt-get update -qq && apt-get install -y -qq zstd)",
-                   shell=True)
+                   shell=True, check=False)
     subprocess.run("curl -fsSL https://ollama.com/install.sh | sh", shell=True, check=True)
     log(f"starting Ollama server (models dir: {OLLAMA_DIR}, context {CHAT_CONTEXT}) ...")
     env = os.environ.copy()
@@ -225,7 +225,7 @@ def start_ollama():
     env["OLLAMA_KV_CACHE_TYPE"] = KV_CACHE_TYPE       # smaller context memory -> fits on 2x T4
     log_path = "/kaggle/working/ollama.log" if os.path.isdir("/kaggle/working") else "/tmp/ollama.log"
     log(f"Ollama server log: {log_path}  (check it for CPU offload / out-of-memory)")
-    ollama_log = open(log_path, "a")
+    ollama_log = open(log_path, "a")  # noqa: SIM115 - the log file stays open for the life of the process
     proc = subprocess.Popen(["ollama", "serve"], stdout=ollama_log, stderr=subprocess.STDOUT, env=env)
     import ollama
     client = ollama.Client(host="http://127.0.0.1:11434")
@@ -233,7 +233,7 @@ def start_ollama():
         try:
             client.list()
             return proc, client
-        except Exception:
+        except Exception:  # noqa: BLE001 - best effort, must not stop the server
             time.sleep(1)
     raise RuntimeError("Ollama server did not come up in time")
 
@@ -297,15 +297,16 @@ def test_v1_tool_call():
         detail = (f"{len(calls)} tool call(s) {[c['function']['name'] for c in calls]}, "
                   f"usage={r.get('usage')}, {time.time() - t0:.1f}s")
         return bool(calls), detail
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - best effort, must not stop the server
         return False, f"error: {e}"
 
 
 def gpu_placement():
     """`ollama ps` shows how the loaded model is split (want '100% GPU')."""
     try:
-        return subprocess.run(["ollama", "ps"], capture_output=True, text=True, timeout=30).stdout.strip()
-    except Exception as e:
+        return subprocess.run(["ollama", "ps"], capture_output=True, text=True, timeout=30,
+                              check=False).stdout.strip()
+    except Exception as e:  # noqa: BLE001 - best effort, must not stop the server
         return f"ollama ps failed: {e}"
 
 
@@ -315,7 +316,7 @@ def tools_supported(model):
         import requests
         info = requests.post("http://127.0.0.1:11434/api/show", json={"model": model}, timeout=30).json()
         return "tools" in (info.get("capabilities") or [])
-    except Exception:
+    except Exception:  # noqa: BLE001 - best effort, must not stop the server
         return None
 
 
@@ -366,7 +367,7 @@ def health():
         try:
             names = [m["model"] for m in ollama_client.list().get("models", [])]
             pulled = any(n.split(":")[0] == SERVE_MODEL for n in names)
-        except Exception:
+        except Exception:  # noqa: BLE001 - best effort, must not stop the server
             pulled = False
     return {"status": "ok", "embeddings_enabled": ENABLE_EMBEDDINGS, "chat_enabled": ENABLE_CHAT,
             "embedding_models_loaded": list(LOADED.keys()), "chat_model_pulled": pulled}
@@ -381,7 +382,7 @@ def embed_status():
             vec = info["model"].encode(["status check"], convert_to_numpy=True)
             results[name] = {"up": True, "dim": len(vec[0]),
                              "latency_ms": round((time.time() - t0) * 1000, 1)}
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - best effort, must not stop the server
             results[name] = {"up": False, "error": str(e)}
     return {"all_up": all(r["up"] for r in results.values()), "models": results}
 
@@ -395,7 +396,7 @@ def chat_status():
                 "tools": tools_supported(CHAT_MODEL), "context": CHAT_CONTEXT,
                 "latency_ms": round((time.time() - t0) * 1000, 1), "sample_reply": reply,
                 "gpu": gpu_placement()}
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - best effort, must not stop the server
         return {"up": False, "model": CHAT_MODEL, "error": str(e)}
 
 
@@ -449,7 +450,7 @@ def _rewrite_body(raw):
     import json
     try:
         data = json.loads(raw)
-    except Exception:
+    except Exception:  # noqa: BLE001 - best effort, must not stop the server
         return raw, False
     if not isinstance(data, dict):
         return raw, False
@@ -496,7 +497,7 @@ async def openai_compat(path: str, request: Request):
                                             "code": upstream.status_code}}).encode()
             else:
                 yield upstream.content
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - best effort, must not stop the server
             yield json.dumps({"error": {"message": f"upstream failure: {e}", "code": 502}}).encode()
 
     return StreamingResponse(with_keepalive(), media_type="application/json")
@@ -634,7 +635,7 @@ def run_serve():
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as r:
             health_ok = r.status == 200
-    except Exception:
+    except Exception:  # noqa: BLE001 - best effort, must not stop the server
         health_ok = False
     log(f"local API {'up' if health_ok else 'FAILED its health check'} on port {port}")
 
@@ -645,7 +646,7 @@ def run_serve():
         try:
             cf_proc, public_url = run_named_tunnel(tunnel_token, tunnel_host)
             mode_label = "cloudflare named tunnel (FIXED URL)"
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - best effort, must not stop the server
             log(f"named tunnel failed: {e} -- falling back to a Quick Tunnel")
     if cf_proc is None:
         cf_proc, public_url = run_cloudflare(port)
