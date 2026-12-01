@@ -60,11 +60,12 @@ def test_the_committed_file_parses_and_holds_no_secret():
 
     path = Path(__file__).resolve().parents[3] / "config" / "llm_providers.yaml"
     data = yaml.safe_load(path.read_text())
-    assert data["order"] == ["nvidia", "kaggle", "gemini"]
+    assert data["order"] == ["gemini", "gemini_flash", "nvidia", "kaggle"]
     nv = data["providers"]["nvidia"]
     assert nv["api_key_env"] == "LLM_NVIDIA_API_KEY" and "api_key" not in nv
-    assert data["providers"]["kaggle"]["base_url_env"] == "LLM_BASE_URL" and "base_url" not in data["providers"]["kaggle"]
-    assert data["providers"]["gemini"]["enabled"] is False
+    kaggle = data["providers"]["kaggle"]
+    assert kaggle["base_url_env"] == "LLM_BASE_URL" and "base_url" not in kaggle
+    assert data["providers"]["gemini"]["api_key_env"] == "LLM_GEMINI_API_KEY"
     text = path.read_text()
     assert "sk-" not in text and "nvapi-" not in text and "trycloudflare" not in text and "ngrok" not in text
 

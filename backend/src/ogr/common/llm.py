@@ -255,6 +255,48 @@ def nvidia_free_endpoints(model_ids: list[str], config: RunConfig) -> tuple[list
     return free, None
 
 
+def sanitize_tools_for_gemini(tools: Any) -> Any:
+    """Tool specs as Gemini's function declarations accept them. Gemini rejects an empty string in an `enum`
+    list ("enum[2]: cannot be empty"), which our specs use for "any"; the value is dropped (the parameter is
+    optional, so leaving it out means the same). Applied on the Google path only: the OpenAI-compatible
+    specs, and therefore their replay cache keys, are untouched. Returns a sanitized deep copy."""
+    import copy
+
+    def clean(node: Any) -> Any:
+        if isinstance(node, dict):
+            out = {k: clean(v) for k, v in node.items()}
+            enum = out.get("enum")
+            if isinstance(enum, list):
+                kept = [v for v in enum if v != ""]
+                if kept:
+                    out["enum"] = kept
+                else:
+                    out.pop("enum")
+            return out
+        if isinstance(node, list):
+            return [clean(v) for v in node]
+        return node
+
+    return clean(copy.deepcopy(tools)) if isinstance(tools, list) else tools
+
+
+_GOOGLE_CHAT_CLASS: Any = None
+
+
+def _google_chat_class() -> Any:
+    """ChatGoogleGenerativeAI whose bind_tools sanitizes the specs for Gemini (built once, lazily)."""
+    global _GOOGLE_CHAT_CLASS
+    if _GOOGLE_CHAT_CLASS is None:
+        from langchain_google_genai import ChatGoogleGenerativeAI
+
+        class GeminiChat(ChatGoogleGenerativeAI):
+            def bind_tools(self, tools: Any, *args: Any, **kwargs: Any) -> Any:
+                return super().bind_tools(sanitize_tools_for_gemini(tools), *args, **kwargs)
+
+        _GOOGLE_CHAT_CLASS = GeminiChat
+    return _GOOGLE_CHAT_CLASS
+
+
 def _build_chat_model(config: RunConfig) -> Any:
     """Build the chat model for `config.llm_provider`.
 
@@ -295,7 +337,7 @@ def _build_chat_model(config: RunConfig) -> Any:
         return ChatAnthropic(**kwargs)
 
     if provider in GOOGLE_PROVIDERS:
-        from langchain_google_genai import ChatGoogleGenerativeAI
+        chat_class = _google_chat_class()
 
         kwargs = {**common, "max_tokens": config.llm_max_tokens}
         if config.llm_api_key:
@@ -309,7 +351,7 @@ def _build_chat_model(config: RunConfig) -> Any:
                 "LLM_BASE_URL is ignored for the native Gemini client; set LLM_PROVIDER=openai_compatible "
                 "to use Gemini's OpenAI-compatible endpoint instead"
             )
-        return ChatGoogleGenerativeAI(**kwargs)
+        return chat_class(**kwargs)
 
     from langchain_openai import ChatOpenAI
 

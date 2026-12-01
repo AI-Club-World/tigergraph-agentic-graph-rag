@@ -123,7 +123,8 @@ def _call(bound: Any, messages: list, trace: TraceRecorder, config: RunConfig, l
     note = None if source == "provider" else f"tokens {source}: provider reported none"
     served = (getattr(response, "response_metadata", None) or {}).get("served_by") or {}
     if served.get("failed_over_from"):
-        note = (note + "; " if note else "") + f"failed over from {served['failed_over_from']}"
+        why = f" ({served['failed_over_why']})" if served.get("failed_over_why") else ""
+        note = (note + "; " if note else "") + f"failed over from {served['failed_over_from']}{why}"
     if cache is not None and cache.mode == "record" and key is not None:
         cache.put(key, response, tokens.input, tokens.output, served)
     state = "off" if cache is None else ("miss" if cache.mode == "replay" else "off")

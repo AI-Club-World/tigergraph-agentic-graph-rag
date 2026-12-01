@@ -64,7 +64,8 @@ def call(model):
 
 @pytest.mark.parametrize("error,expected", [
     (HttpError(500), True), (HttpError(502), True), (HttpError(524), True), (HttpError(429), True),
-    (HttpError(400), False), (HttpError(401), False), (HttpError(404), False), (HttpError(422), False),
+    (HttpError(400), True), (HttpError(401), True), (HttpError(403), True), (HttpError(404), True),
+    (HttpError(422), True), (HttpError(409), False), (HttpError(413), False),
     (ConnectionError("x"), True), (TimeoutError("x"), True), (ValueError("x"), False),
 ])
 def test_failover_classification(error, expected):
@@ -86,11 +87,54 @@ def test_429_after_retries_fails_over():
     assert primary.calls == 3 and response.response_metadata["served_by"]["provider"] == "fb1"
 
 
-def test_4xx_is_not_failed_over():
-    primary, fb = Scripted(HttpError(400)), Scripted(ok())
+def test_a_provider_specific_rejection_fails_over_once_and_records_why():
+    """A 400 (a schema or format only this provider rejects) is tried on the next provider, once; the served
+    step records which provider rejected it and why, and the rejecting provider is marked."""
+    primary, fb1, fb2 = Scripted(HttpError(400)), Scripted(ok()), Scripted(ok())
+    served = call(chain(primary, fb1, fb2))
+    assert served["provider"] == "fb1" and served["failed_over_from"] == "primary"
+    assert served["failed_over_why"] == "primary: HTTP 400"
+    assert (primary.calls, fb1.calls, fb2.calls) == (1, 1, 0)  # nobody is tried twice
+
+
+def test_every_provider_rejecting_raises_the_last_error_without_looping():
+    primary, fb = Scripted(HttpError(400)), Scripted(HttpError(422))
+    with pytest.raises(HttpError):
+        call(chain(primary, fb))
+    assert (primary.calls, fb.calls) == (1, 1)
+
+
+def test_a_rejection_that_is_the_requests_own_problem_is_not_failed_over():
+    primary, fb = Scripted(HttpError(413)), Scripted(ok())
     with pytest.raises(HttpError):
         call(chain(primary, fb))
     assert fb.calls == 0
+
+
+def test_the_status_is_found_through_a_wrapped_cause():
+    class Wrapper(Exception):
+        pass
+
+    inner = HttpError(400)
+    try:
+        try:
+            raise inner
+        except HttpError as e:
+            raise Wrapper("wrapped SDK error") from e
+    except Wrapper as wrapped:
+        assert should_fail_over(wrapped)
+
+
+def test_failover_note_in_the_trace_names_the_reason(mini):
+    from ogr.common.config import RunConfig
+    from ogr.r2.agent import answer_question
+    from tests.r2.test_agent_core import finish, msg
+
+    cfg = RunConfig(llm_max_retries=0, llm_backoff_base_s=0.0)
+    model = chain(Scripted(HttpError(400)), Scripted(msg(finish(answer="x", citations=["E1"]))))
+    rec = answer_question("q", "?", mini, model, cfg)
+    notes = [s.get("note") or "" for s in rec.trace if "failed over" in (s.get("note") or "")]
+    assert notes and "failed over from primary (primary: HTTP 400)" in notes[0]
 
 
 def test_all_providers_failing_raises_last_error():
@@ -185,7 +229,8 @@ def test_real_openai_connection_error_subclass_fails_over():
     assert should_fail_over(OpenAIConnectionError(request=request))
     assert should_fail_over(openai.APITimeoutError(request=request))
     assert should_fail_over(httpx.ConnectError("refused"))
-    assert not should_fail_over(openai.BadRequestError(
+    # a 400 is this provider rejecting the request: another provider may accept it (see the chain's policy)
+    assert should_fail_over(openai.BadRequestError(
         "bad", response=httpx.Response(400, request=request), body=None))
 
 

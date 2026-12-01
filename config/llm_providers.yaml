@@ -13,20 +13,27 @@
 # (.env.example) are used as before. To add a provider: add an entry under `providers` and its name to
 # `order`, and put its key in the variable named by `api_key_env`.
 #
-# Fields: enabled, provider (openai_compatible | anthropic | gemini), base_url | base_url_env, model,
+# Fields: enabled, provider (openai_compatible | google | anthropic), base_url | base_url_env (not needed for
+# google or anthropic), model,
 # api_key_env, supports_tool_calling (false: skipped for the tool-calling agent), reports_token_usage
 # (informational: the agent counts tokens from the provider's usage fields and marks an estimate when a
 # provider reports none), max_tokens, temperature, thinking (an empty string sends no reasoning-effort setting; leave it out to
 # inherit LLM_THINKING).
 
+# Live calls prefer Gemini (the native google client), then NVIDIA, then the self-hosted Kaggle server.
+# The submitted answers were produced by NVIDIA, so a replay of the recorded cache pins to `replay_provider`
+# (override with LLM_PROVIDER_ORDER) and reproduces them.
 order:
+  - gemini
+  - gemini_flash
   - nvidia
   - kaggle
-  - gemini
+
+replay_provider: nvidia
 
 providers:
-  # The provider the submitted answers came from. Its model and generation settings are part of the replay
-  # cache key (r2/llm_cache.py), so they match the recorded run.
+  # NVIDIA produced the submitted answers. Its model and generation settings are part of the replay cache key
+  # (r2/llm_cache.py), so they must not change: they match the recorded run, and a replay pins to this provider.
   nvidia:
     enabled: true
     provider: openai_compatible
@@ -53,15 +60,27 @@ providers:
     temperature: 0
     thinking: ""   # no reasoning-effort setting, as in the recorded run (part of the cache key)
 
-  # Placeholder: set enabled to true once a key exists in LLM_GEMINI_API_KEY and a model id is filled in.
+  # Gemini through the native google client (provider: google). Needs LLM_GEMINI_API_KEY; without it the
+  # provider is skipped at startup. The tool schemas are sanitized for Gemini on this path only (it rejects an
+  # empty string in an enum), so the NVIDIA / OpenAI-compatible specs, and their replay cache keys, are unchanged.
   gemini:
-    enabled: false
-    provider: openai_compatible
-    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    enabled: true
+    provider: google
     api_key_env: LLM_GEMINI_API_KEY
-    model: ""   # example: the Gemini model id your key can use
+    model: gemini-4-hydrogen
     supports_tool_calling: true
     reports_token_usage: true
     max_tokens: 4096
     temperature: 0
-    thinking: ""   # no reasoning-effort setting, as in the recorded run (part of the cache key)
+    thinking: ""   # no reasoning-effort setting: the model's default
+
+  gemini_flash:
+    enabled: true
+    provider: google
+    api_key_env: LLM_GEMINI_API_KEY
+    model: gemini-3.8-flash
+    supports_tool_calling: true
+    reports_token_usage: true
+    max_tokens: 4096
+    temperature: 0
+    thinking: ""

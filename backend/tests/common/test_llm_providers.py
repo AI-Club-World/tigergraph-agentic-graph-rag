@@ -27,7 +27,8 @@ def test_provider_selects_its_client(provider, cls):
     model = llm._build_chat_model(
         RunConfig(llm_provider=provider, llm_model="m", llm_api_key="k", llm_base_url=None, llm_requests_per_minute=30)
     )
-    assert type(model).__name__ == cls
+    # the Gemini client is a subclass of the native one that sanitizes tool specs: it still is that client
+    assert cls in [c.__name__ for c in type(model).__mro__]
     assert model.max_retries == 0  # invoke_and_count owns retries for every provider
     assert model.rate_limiter is not None
 

@@ -37,12 +37,11 @@ _CONNECTION_NAMES = {
 }
 
 
+PROVIDER_REJECTIONS = frozenset({400, 401, 403, 404, 422})
+
+
 def _status(error: BaseException) -> int | None:
-    response = getattr(error, "response", None)
-    status = getattr(error, "status_code", None) or getattr(response, "status_code", None)
-    if status is None and isinstance(getattr(error, "code", None), int):
-        status = error.code
-    return status if isinstance(status, int) else None
+    return llm_health.status_of(error)
 
 
 def _class_names(error: BaseException) -> set[str]:
@@ -57,7 +56,11 @@ def should_fail_over(error: BaseException) -> bool:
         return True
     status = _status(error)
     if status is not None:
-        return status == 429 or status >= 500
+        # 429 and 5xx: the provider is busy or down. 400/404/422: this provider rejected the request (a
+        # schema or format it does not accept, a model it does not serve); 401/403: its credentials. Another
+        # provider may accept it, so each is tried once in turn (never a loop); if all reject, the last error
+        # is raised. Other statuses (409, 413, ...) are the request's own problem.
+        return status == 429 or status >= 500 or status in PROVIDER_REJECTIONS
     if isinstance(error, ConnectionError | TimeoutError):
         return True
     return bool(names & _CONNECTION_NAMES)
@@ -130,6 +133,7 @@ class FallbackChain:
         failure is one `should_fail_over` accepts. Tags the response with `served_by`."""
         last: BaseException | None = None
         tried: list[str] = []
+        why: list[str] = []
         for index in self._order():
             entry = self.entries[index]
             if needs_tools and not entry.tools:
@@ -144,12 +148,14 @@ class FallbackChain:
                 logger.warning("LLM provider %s failed (%s); trying the next one", entry.name,
                                str(e)[:160])
                 tried.append(entry.name)
+                why.append(f"{entry.name}: {llm_health.safe_reason(e)}")
                 self._mark_failed(index, e)
                 continue
             self._mark_served(index)
             served = {"provider": entry.name, "model": entry.model_id}
             if tried:
                 served["failed_over_from"] = ",".join(tried)
+                served["failed_over_why"] = "; ".join(why)  # an HTTP status or exception class, never a body
             try:
                 response.response_metadata["served_by"] = served
             except Exception:  # noqa: BLE001 - a response without a metadata dict stays untagged

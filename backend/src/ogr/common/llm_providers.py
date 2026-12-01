@@ -1,6 +1,7 @@
 """The Round-2 LLM provider list: `config/llm_providers.yaml` (one committed file, no secrets).
 
     order:       the call-preference sequence, one list
+    replay_provider:  the provider a replay (R2_LLM_CACHE=replay) pins to, unless LLM_PROVIDER_ORDER is set
     providers:   NAME -> fixed non-secret settings
         enabled, provider, base_url | base_url_env, model, api_key_env, supports_tool_calling,
         reports_token_usage, max_tokens, temperature, thinking
@@ -35,6 +36,7 @@ __all__ = ["ProviderSpec", "Resolved", "config_path", "resolve", "effective_conf
            "describe", "DEFAULT_PATH"]
 
 DEFAULT_PATH = Path(__file__).resolve().parents[4] / "config" / "llm_providers.yaml"
+NATIVE_PROVIDERS = frozenset({"google", "gemini", "google_genai", "anthropic", "claude"})
 
 
 @dataclass
@@ -92,7 +94,8 @@ def _build(name: str, raw: dict[str, Any], env: Any) -> tuple[ProviderSpec | Non
         base_url = _str(env.get(_str(raw["base_url_env"])))
         if not base_url:
             return None, f"{_str(raw['base_url_env'])} is not set"
-    if not base_url:
+    native = (_str(raw.get("provider")) or "openai_compatible").lower() in NATIVE_PROVIDERS
+    if not base_url and not native:  # a native SDK client (google, anthropic) carries its own endpoint
         return None, "no base_url or base_url_env"
     model = _str(raw.get("model"))
     if not model:
@@ -114,10 +117,20 @@ def _build(name: str, raw: dict[str, Any], env: Any) -> tuple[ProviderSpec | Non
     return spec, None
 
 
+def _replaying() -> bool:
+    return (os.environ.get("R2_LLM_CACHE") or "").strip().lower() == "replay"
+
+
 def _order(data: dict[str, Any], providers: dict[str, Any], skipped: list[tuple[str, str]]) -> list[str]:
     override = os.environ.get("LLM_PROVIDER_ORDER")
-    names = [n.strip().lower() for n in override.split(",") if n.strip()] if override else \
-        [_str(n).lower() for n in (data.get("order") or [])]
+    if override:
+        names = [n.strip().lower() for n in override.split(",") if n.strip()]
+    elif _replaying() and _str(data.get("replay_provider")):
+        # A replay reproduces a recorded run, whose cache keys carry that provider's model and settings:
+        # pin to it unless the caller chose an order explicitly.
+        names = [_str(data["replay_provider"]).lower()]
+    else:
+        names = [_str(n).lower() for n in (data.get("order") or [])]
     ordered: list[str] = []
     for n in names:
         if n not in providers:

@@ -37,12 +37,14 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 __all__ = ["ProviderHealth", "enabled", "probe_targets", "probe_provider", "run_checks", "snapshot",
-           "summary_line", "source_line", "is_healthy", "mark", "start_periodic", "stop_periodic", "reset",
-           "DEFAULT_INTERVAL_S", "DEFAULT_TIMEOUT_S"]
+           "summary_line", "source_line", "safe_reason", "status_of", "is_healthy", "mark", "start_periodic",
+           "stop_periodic", "reset", "DEFAULT_INTERVAL_S", "DEFAULT_TIMEOUT_S"]
 
 DEFAULT_INTERVAL_S = 1800.0
 DEFAULT_TIMEOUT_S = 5.0
-_NATIVE_PROVIDERS = frozenset({"anthropic", "claude", "google", "gemini", "google_genai"})
+_GOOGLE_PROVIDERS = frozenset({"google", "gemini", "google_genai"})
+_NATIVE_PROVIDERS = frozenset({"anthropic", "claude"}) | _GOOGLE_PROVIDERS
+GOOGLE_MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1"
 
 
 @dataclass
@@ -121,13 +123,25 @@ def mark(name: str, healthy: bool, reason: str | None = None, model: str = "") -
         item.healthy, item.last_checked, item.reason = healthy, _now(), (None if healthy else reason)
 
 
-def _safe_reason(error: BaseException) -> str:
+def status_of(error: BaseException | None) -> int | None:
+    """The HTTP status an error carries (directly, via `.response`, `.code`, or a wrapped cause), or None."""
+    seen: set[int] = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
+        response = getattr(error, "response", None)
+        status = getattr(error, "status_code", None) or getattr(response, "status_code", None)
+        if status is None and isinstance(getattr(error, "code", None), int):
+            status = error.code
+        if isinstance(status, int):
+            return status
+        error = error.__cause__ or error.__context__
+    return None
+
+
+def safe_reason(error: BaseException) -> str:
     """A reason built from an HTTP status or the exception class only: no URL, key or body."""
-    if isinstance(error, urllib.error.HTTPError):
-        return f"HTTP {error.code}"
-    response = getattr(error, "response", None)
-    status = getattr(error, "status_code", None) or getattr(response, "status_code", None)
-    if isinstance(status, int):
+    status = status_of(error)
+    if status is not None:
         return f"HTTP {status}"
     if isinstance(error, TimeoutError) or "timed out" in str(error).lower():
         return "timed out"
@@ -135,7 +149,7 @@ def _safe_reason(error: BaseException) -> str:
 
 
 def call_failed(name: str, error: BaseException, model: str = "") -> None:
-    mark(name, False, _safe_reason(error), model)
+    mark(name, False, safe_reason(error), model)
 
 
 # --- probing -------------------------------------------------------------------------------------
@@ -159,8 +173,9 @@ def probe_targets(config: Any) -> list[tuple[str, Any]]:
     return targets
 
 
-def _request(method: str, url: str, key: str | None, timeout: float, body: dict | None = None) -> int:
-    headers = {"User-Agent": "ogr/0.1", "Accept": "application/json"}
+def _request(method: str, url: str, key: str | None, timeout: float, body: dict | None = None,
+             headers: dict[str, str] | None = None) -> int:
+    headers = {"User-Agent": "ogr/0.1", "Accept": "application/json", **(headers or {})}
     if key:
         headers["Authorization"] = f"Bearer {key}"
     data = None
@@ -179,8 +194,16 @@ def _request(method: str, url: str, key: str | None, timeout: float, body: dict 
 def probe_provider(profile: Any, timeout: float | None = None) -> tuple[bool, str | None]:
     """One probe of one profile: (healthy, reason). Never raises."""
     timeout = timeout or _timeout()
-    if (profile.llm_provider or "").strip().lower() in _NATIVE_PROVIDERS:
-        return True, None  # a native SDK provider has no generic endpoint to probe: assumed reachable
+    kind = (profile.llm_provider or "").strip().lower()
+    if kind in _GOOGLE_PROVIDERS:  # the native Gemini client: its public model-list endpoint, with the key
+        try:
+            key_header = {"x-goog-api-key": profile.llm_api_key or ""}
+            status = _request("GET", GOOGLE_MODELS_URL, None, timeout, headers=key_header)
+        except Exception as e:  # noqa: BLE001 - any failure to answer means unhealthy, with a safe reason
+            return False, safe_reason(e)
+        return (True, None) if 200 <= status < 300 else (False, f"HTTP {status}")
+    if kind in _NATIVE_PROVIDERS:
+        return True, None  # anthropic's native SDK: no generic endpoint to probe, assumed reachable
     base = (profile.llm_base_url or "").rstrip("/")
     if not base:
         return True, None
@@ -192,7 +215,7 @@ def probe_provider(profile: Any, timeout: float | None = None) -> tuple[bool, st
                 "model": profile.llm_model, "max_tokens": 1,
                 "messages": [{"role": "user", "content": "ping"}]})
     except Exception as e:  # noqa: BLE001 - any failure to answer means unhealthy, with a safe reason
-        return False, _safe_reason(e)
+        return False, safe_reason(e)
     if 200 <= status < 300:
         return True, None
     return False, f"HTTP {status}"
