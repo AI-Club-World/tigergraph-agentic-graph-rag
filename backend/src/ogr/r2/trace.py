@@ -7,6 +7,7 @@ carry tokens, TigerGraph steps carry query/params/rows, every step carries ms.
 
 from __future__ import annotations
 
+import contextvars
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -37,12 +38,18 @@ class Timer:
         return int(round(elapsed * 1000))
 
 
+# A caller that wants to watch a question's steps as they happen (the live progress of the Round-2 page)
+# sets this for its own context; it is None otherwise, so a recorder without a sink behaves as before.
+STEP_SINK: contextvars.ContextVar[Callable[[dict], None] | None] = contextvars.ContextVar(
+    "r2_step_sink", default=None)
+
+
 class TraceRecorder:
     def __init__(self, qid: str, querylog: QueryLog | None = None,
                  sink: Callable[[dict], None] | None = None) -> None:
         self.qid = qid
         self.querylog = querylog
-        self.sink = sink
+        self.sink = sink if sink is not None else STEP_SINK.get()
         self._steps: list[dict] = []
 
     def timer(self) -> Timer:
@@ -54,7 +61,10 @@ class TraceRecorder:
             step.pop("note", None)
         self._steps.append(step)
         if self.sink is not None:
-            self.sink(dict(step))
+            try:
+                self.sink(dict(step))
+            except Exception:  # noqa: BLE001 - a watcher must never break an answer
+                pass
         return step
 
     def llm(self, tool: str, input_tokens: int, output_tokens: int, ms: int, note: str | None = None,

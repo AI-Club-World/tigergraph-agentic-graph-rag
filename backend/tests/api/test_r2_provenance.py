@@ -23,6 +23,9 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setattr(api_main, "R2_LOCAL_CORPUS", corpus)
     monkeypatch.setattr(api_main, "_r2_docs_cache", None)
     monkeypatch.setattr(api_main, "R2_SUBMISSION_PUBLIC", submission)
+    hidden = tmp_path / "answers_hidden.jsonl"
+    hidden.write_text(json.dumps({"qid": "r2-001", "status": "partial"}) + "\n")
+    monkeypatch.setattr(api_main, "R2_SUBMISSION_HIDDEN", hidden)
     return TestClient(api_main.app)
 
 
@@ -53,3 +56,10 @@ def test_submission_public_serves_the_committed_records(client):
 
 def test_submission_is_read_only(client):
     assert client.post("/r2/submission/public", json={}).status_code == 405
+
+
+def test_submission_hidden_serves_the_shipped_answers_only(client, monkeypatch, tmp_path):
+    assert client.get("/r2/submission/hidden").json() == [{"qid": "r2-001", "status": "partial"}]
+    assert client.post("/r2/submission/hidden", json={}).status_code == 405
+    monkeypatch.setattr(api_main, "R2_SUBMISSION_HIDDEN", tmp_path / "absent.jsonl")
+    assert client.get("/r2/submission/hidden").status_code == 404
