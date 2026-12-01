@@ -133,7 +133,7 @@ anything OpenAI-compatible). `LLM_FALLBACKS=nvidia,gemini` adds ordered fallback
 `.env.example` carries placeholders for two profiles. Empty `LLM_FALLBACKS` (the default) means no fallback.
 
 A call fails over only when the provider is the problem: connection errors, timeouts, HTTP 5xx (including 502/524 from
-tunnels) and 429 once the normal retries are used up; other 4xx errors are not retried on another provider. Failover is
+tunnels) and 429 once the normal retries are used up. A 400, 404 or 422 (this provider rejected the request: a schema or format it does not accept, a model it does not serve) and a 401 or 403 (its credentials) also move on to the next provider, once each and never in a loop; the step's note says `failed over from <provider> (<provider>: HTTP 400)`, the provider is marked unhealthy, and if every provider rejects the request the last error is raised. Other statuses (409, 413, ...) are the request's own problem and are not retried elsewhere. Failover is
 sticky: the fallback keeps serving until `LLM_FALLBACK_COOLDOWN_S` (default 300) has passed, and the primary is probed
 again only at the start of a question, never mid-question. Each LLM trace step records `provider` (profile name, or
 `primary`) and `model`; a call that failed over says so in its `note`; and `metrics.json` gets `llm_providers`
@@ -151,7 +151,7 @@ not interchangeable evidence of repeatability.
 
 The Round-2 agent and the live page read one committed file, [`config/llm_providers.yaml`](config/llm_providers.yaml), with no secrets in it:
 
-- `order:` is the call-preference sequence, a single list. The default is `nvidia` (the provider the submitted answers came from), `kaggle` (the self-hosted chat server behind a quick tunnel) and `gemini` (a disabled placeholder).
+- `order:` is the call-preference sequence, a single list. The default is `gemini` (`gemini-4-hydrogen`), `gemini_flash` (`gemini-3.8-flash`), `nvidia` and `kaggle` (the self-hosted chat server behind a quick tunnel). The two Gemini entries use the native `google` client with the key in `LLM_GEMINI_API_KEY`; its tool schemas are sanitized on that path only (Gemini rejects an empty string in an enum), so the NVIDIA and other OpenAI-compatible specs, and their replay cache keys, are unchanged. **The submitted answers were produced by the NVIDIA provider**, so `replay_provider: nvidia` makes a replay (`R2_LLM_CACHE=replay`) pin to it automatically (an explicit `LLM_PROVIDER_ORDER` wins); live calls use Gemini first. Gemini through its OpenAI-compatible endpoint is not used: its thinking models need their thought signatures sent back on tool calls, which that path drops.
 - `providers:` holds one entry per provider with its fixed non-secret values: `base_url`, `model`, `provider`, `max_tokens`, `temperature`, `thinking`, `supports_tool_calling`, `reports_token_usage`, `enabled`. A provider whose URL changes, such as the Kaggle tunnel, uses `base_url_env: <VARIABLE>` instead of a literal URL, so no tunnel URL is ever committed.
 - `api_key_env:` names the environment variable that holds the provider's key (for example `LLM_NVIDIA_API_KEY`). Keys stay in the environment, never in the file; `.env.example` lists the variable names as placeholders.
 - A provider that is disabled, or whose key or URL variable is not set, is skipped, and the startup line (`r2-run` stderr, `GET /r2/status` as `llm_provider_source`) names it and the reason, never a URL or key.
