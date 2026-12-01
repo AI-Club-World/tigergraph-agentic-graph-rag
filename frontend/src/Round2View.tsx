@@ -495,10 +495,10 @@ export function SubmissionPanel() {
         </header>
         <div className="r2-repro-controls">
           <div className="r2-mode" role="group" aria-label="Submitted set">
-            <button type="button" className={set === 'public' ? 'btn-primary' : ''} aria-pressed={set === 'public'} onClick={() => setSet('public')}>
+            <button type="button" className={set === 'public' ? 'r2-tab r2-tab-active' : 'r2-tab'} aria-pressed={set === 'public'} onClick={() => setSet('public')}>
               Public set
             </button>
-            <button type="button" className={set === 'hidden' ? 'btn-primary' : ''} aria-pressed={set === 'hidden'} onClick={() => setSet('hidden')}>
+            <button type="button" className={set === 'hidden' ? 'r2-tab r2-tab-active' : 'r2-tab'} aria-pressed={set === 'hidden'} onClick={() => setSet('hidden')}>
               Hidden set
             </button>
           </div>
@@ -563,10 +563,25 @@ function Explainer({ providers }: { providers: R2LlmProvider[] }) {
   )
 }
 
-function ExampleQuestions({ onPick, disabled }: { onPick: (text: string) => void; disabled: boolean }) {
+function ExampleQuestions({
+  onPick,
+  disabled,
+  open,
+  onToggle,
+}: {
+  onPick: (text: string) => void
+  disabled: boolean
+  open: boolean
+  onToggle: (open: boolean) => void
+}) {
   return (
-    <div className="r2-examples" aria-label="Example questions">
-      <h4 className="section-label">Try an example (from the public question set)</h4>
+    <details
+      className="r2-examples"
+      aria-label="Example questions"
+      open={open}
+      onToggle={(e) => onToggle((e.currentTarget as HTMLDetailsElement).open)}
+    >
+      <summary>Example questions (from the public question set)</summary>
       <div className="r2-example-groups">
         {R2_EXAMPLES.map((g) => (
           <div key={g.title} className="r2-example-group">
@@ -577,7 +592,6 @@ function ExampleQuestions({ onPick, disabled }: { onPick: (text: string) => void
                 type="button"
                 className="r2-example"
                 disabled={disabled}
-                title={q.text}
                 onClick={() => onPick(q.text)}
               >
                 {q.text}
@@ -586,7 +600,7 @@ function ExampleQuestions({ onPick, disabled }: { onPick: (text: string) => void
           </div>
         ))}
       </div>
-    </div>
+    </details>
   )
 }
 
@@ -601,6 +615,7 @@ export function Round2View() {
   const [ranWith, setRanWith] = useState<R2Mechanisms | undefined>(undefined)
   const [vector, setVector] = useState<R2VectorStatus | 'checking'>('checking')
   const [providers, setProviders] = useState<R2LlmProvider[]>([])
+  const [examplesOpen, setExamplesOpen] = useState(true)
   const run = useRef(0)
 
   // Availability of the optional vector_search switch comes from the backend and never blocks the page: until
@@ -638,6 +653,7 @@ export function Round2View() {
     const mine = ++run.current
     const asked = { ...mechanisms, vector_search: mechanisms.vector_search && !vectorReason }
     setLoading(true)
+    setExamplesOpen(false) // keep the progress and the answer in view, not the list of examples
     setError(null)
     setResult(null)
     setProgress(null)
@@ -667,7 +683,7 @@ export function Round2View() {
       <div className="r2-mode" role="group" aria-label="Source of answers">
         <button
           type="button"
-          className={mode === 'ask' ? 'btn-primary' : ''}
+          className={mode === 'ask' ? 'r2-tab r2-tab-active' : 'r2-tab'}
           aria-pressed={mode === 'ask'}
           onClick={() => setMode('ask')}
         >
@@ -675,7 +691,7 @@ export function Round2View() {
         </button>
         <button
           type="button"
-          className={mode === 'submission' ? 'btn-primary' : ''}
+          className={mode === 'submission' ? 'r2-tab r2-tab-active' : 'r2-tab'}
           aria-pressed={mode === 'submission'}
           onClick={() => setMode('submission')}
         >
@@ -701,7 +717,7 @@ export function Round2View() {
                   {loading ? 'Working…' : 'Ask'}
                 </button>
               </div>
-              <ExampleQuestions onPick={setQuestion} disabled={loading} />
+              <ExampleQuestions onPick={setQuestion} disabled={loading} open={examplesOpen} onToggle={setExamplesOpen} />
               <MechanismSwitches
                 value={mechanisms}
                 onChange={setMechanisms}

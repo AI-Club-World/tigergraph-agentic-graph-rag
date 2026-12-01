@@ -1498,13 +1498,14 @@ table.matrix .section-row th { background: var(--bg-sunken); text-align: left; f
 .r2-mode { margin: 0 0 0.9rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .settings-round .r2-mode { margin-bottom: 0.4rem; }
 .r2-examples { margin-top: 0.9rem; }
+.r2-examples > summary { cursor: pointer; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 600; margin-bottom: 0.5rem; }
 .r2-example-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 0.9rem 1.1rem; }
 .r2-example-group { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
 .r2-example-title { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 600; }
 .r2-example {
   text-align: left; font-size: 0.82rem; line-height: 1.35; padding: 0.4rem 0.6rem;
   background: var(--bg-sunken); border: 1px solid var(--border); border-radius: 6px; color: var(--text); cursor: pointer;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-weight: 400;
 }
 .r2-example:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-bg); }
 .r2-example:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -1543,3 +1544,7 @@ table.matrix .section-row th { background: var(--bg-sunken); text-align: left; f
   .r2-view { max-width: 1480px; }
   .r2-hero-lead { font-size: 1.1rem; }
 }
+
+button.r2-tab { background: transparent; color: var(--text); border: 1px solid var(--border); font-weight: 500; }
+button.r2-tab:hover:not(:disabled) { border-color: var(--accent); }
+button.r2-tab-active { background: var(--accent); color: #fff; border-color: var(--accent); }

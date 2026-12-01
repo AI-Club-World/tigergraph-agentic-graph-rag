@@ -29,15 +29,27 @@ Results are not repeated here: see `submission/round-2/metrics.json` for the num
 5. Backend and UI:
    ```bash
    python -m uvicorn ogr.api.main:app --app-dir backend/src --host 127.0.0.1 --port 8000
-   cd frontend && npm run dev          # http://localhost:5173
+   cd frontend && npm run dev          # http://localhost:5173 (opens on Round 2)
    curl -s http://127.0.0.1:8000/r2/status   # expect "schema_installed": true
    ```
 
 ## 2. Ask a new question
 
-- UI: open `http://localhost:5173/round2` (page "Round 2 agent"), type the question, press Ask.
-  The result shows status, answer, citations and the full trace (LLM steps with tokens; graph
-  steps marked `TigerGraph` with query, params, rows, ms).
+- UI: open `http://localhost:5173/` (it opens on the Round 2 page; if it shows the Round 1 screens, choose Round 2
+  in Settings, the gear icon). Type the question or click one of the public example questions, press Ask. While the
+  agent works the page shows a spinner, the elapsed seconds, a stage hint and the trace steps as they arrive (Ask
+  is disabled; a question usually takes 10 to 40 seconds, longer if the TigerGraph workspace was idle). The result
+  shows the status badge with what the status means, the answer (formatted, or raw with "Show raw"), citations
+  as chips that open the cited document's excerpt, a metrics strip (tokens in and out, latency, LLM calls, steps,
+  TigerGraph queries, provider and model) and the full trace (LLM steps with tokens; graph steps marked `TigerGraph`
+  with query, params, rows, ms; probe, hygiene and failover notes highlighted). A paused TigerGraph workspace is
+  reported as "TigerGraph is paused or unreachable"; resume it and ask again.
+- No embedding service: Round 2 needs none. If `EMBEDDING_HOST_URL` is unset or the host is down, only the optional
+  vector-search switch is greyed out, with its reason; everything else works, and `GET /r2/status` answers at once
+  (its checks run in the background and are cached for 30 s).
+- Reproduce tab: "Reproduce a submitted answer" lists the public or the hidden set from the shipped answers files
+  (`/r2/submission/public`, `/r2/submission/hidden`; answers and traces only, never the hidden question text) and
+  shows the command that replays the chosen question id.
 - API:
   ```bash
   curl -s -X POST http://127.0.0.1:8000/r2/ask -H "Content-Type: application/json" \
