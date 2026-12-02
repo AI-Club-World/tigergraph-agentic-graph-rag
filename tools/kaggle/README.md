@@ -61,7 +61,7 @@ LLM_MAX_TOKENS=4096
 
 These settings are the primary provider. To keep a run alive when the tunnel drops (HTTP 502/524, timeouts),
 add fallback profiles: `LLM_FALLBACKS=nvidia,gemini` plus `LLM_NVIDIA_*` / `LLM_GEMINI_*` (placeholders in
-`.env.example`, behaviour in the README section "LLM provider fallback"). The run then records the serving provider
+`.env.example`, behaviour in docs/round-2/RUNBOOK.md, section "LLM provider fallback"). The run then records the serving provider
 per step; name the provider(s) used in `RUN-INFO.md`.
 
 The submitted Round-2 answers did not come from this server: they came from a hosted NVIDIA Nemotron-family model (the exact id is recorded in the traces and `metrics.json`), which is a different model from the one served here. This server is for demos and development, not for exact reproduction of the submitted answers.

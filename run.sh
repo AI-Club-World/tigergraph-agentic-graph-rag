@@ -5,7 +5,7 @@
 # The metrics set ("public" or "hidden") is inferred from the questions file name: a name containing
 # "hidden" -> hidden, "public" -> public; otherwise public if the first line has gold answers, else
 # hidden. Each run replaces its own block of metrics.json and keeps the other. Run from any directory.
-# MECHANISMS=probe_hygiene=on,graph_off=off forwards live switches (see README "Live mechanism switches");
+# MECHANISMS=probe_hygiene=on,graph_off=off forwards live switches (see docs/round-2/RUNBOOK.md "Live mechanism switches");
 # unset, the environment decides, which is the submitted configuration.
 set -euo pipefail
 

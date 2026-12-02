@@ -4,13 +4,13 @@ Deadline: **29 Nov 2026, 23:59 IST**. The seven items follow the numbering of
 [PROBLEM-STATEMENT.md](PROBLEM-STATEMENT.md) ("What to submit"); the organisers'
 `data/README.md` lists six (no repo link) and numbers the query log 5 and the graph
 counts 6. Paths are relative to the repository root. How to run each step is in the
-README, section "Round 2: build, run, submit".
+[RUNBOOK.md](RUNBOOK.md), section "Round 2: build, run, submit" (the README has the quick start).
 
 ## 1. The seven deliverables
 
 | # | Deliverable (as the brief states it) | Produced by | File |
 |---|---|---|---|
-| 1 | Repo link, with a README describing the architecture: how documents become graph data, which tools the agent has, how it decides what to do next | `README.md`, sections "Architecture", "Round 2: build, run, submit" and "Round 2 architecture" | the repository URL, at the tag |
+| 1 | Repo link, with a README describing the architecture: how documents become graph data, which tools the agent has, how it decides what to do next | `README.md` (sections "Architecture" and "Approach") and [RUNBOOK.md](RUNBOOK.md) (build and run, "How the system works in detail") | the repository URL, at the tag |
 | 2 | `answers_public.jsonl`: answers to the 50 public questions | `./run.sh docs/round-2/data/questions_public.jsonl answers_public.jsonl` | `answers_public.jsonl` |
 | 3 | `answers_hidden.jsonl`: answers to the 50 hidden questions | `./run.sh docs/round-2/data/questions_hidden.jsonl answers_hidden.jsonl` | `answers_hidden.jsonl` |
 | 4 | `metrics.json`: a summary of both runs | written by `run.sh` (`r2-metrics`); the public block includes our accuracy and `accuracy_method`, hidden accuracy is `null` | `out/r2/metrics.json` |
@@ -66,7 +66,7 @@ answer and trace) is [LIVE-JUDGING.md](LIVE-JUDGING.md).
 ## Model used and re-running
 
 The answers were produced with a hosted NVIDIA Nemotron-family chat model that the provider currently serves (the exact id is recorded in the traces and in `metrics.json`; see `submission/round-2/RUN-INFO.md`). The model of the earlier submission was retired (Observed by the evaluation runner on 29 Nov 2026: HTTP 410 Gone, absent from the provider's `/models` listing), so a re-run may need another available model and may answer differently. How to configure the NVIDIA
-hosted API or the Kaggle server, and the exact reproduction commands, are in the README
+hosted API or the Kaggle server, and the exact reproduction commands, are in [RUNBOOK.md](RUNBOOK.md)
 ("Which model produced the answers, and how to configure one" and "Reproducing a submitted answer in the judging call").
 
 Comparison on the model of the current run (BASE against the improvement arms): [runs/evaluated-not-adopted.md](runs/evaluated-not-adopted.md).

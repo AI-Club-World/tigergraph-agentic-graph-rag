@@ -2,8 +2,8 @@
 
 How to start the system, ask it a new question, and reproduce a submitted answer
 with TigerGraph running and the full corpus loaded. Operational steps only; the
-architecture is described in the README ("Round 2 architecture") and in
-`docs/round-2/SOLUTION-DESIGN.md`.
+architecture is described in the [README](../../README.md), in [RUNBOOK.md](RUNBOOK.md) ("How the system works in
+detail") and in `docs/round-2/SOLUTION-DESIGN.md`.
 
 Results are not repeated here: see `submission/round-2/metrics.json` for the numbers of the submitted runs.
 
@@ -122,15 +122,15 @@ A live model can word an answer differently from the submitted one. The submissi
 hidden run, `submission/round-2/llm_cache_hidden.jsonl`: `R2_LLM_CACHE=replay R2_LLM_CACHE_FILE=<path to it> R2_LLM_CACHE_STRICT=1` (run from `backend/`: `../submission/round-2/llm_cache_hidden.jsonl`) re-runs a question with the
 recorded model responses (TigerGraph is still queried live) and fails on any call that was not recorded.
 Say so plainly: replay reproduces the recorded model outputs and token counts, it is not a fresh model run.
-`R2_LLM_CACHE=off` (the default) runs live. See the README section "Reproducing the submission exactly".
+`R2_LLM_CACHE=off` (the default) runs live. See [RUNBOOK.md](RUNBOOK.md), section "Reproducing the submission exactly".
 
 ## 3d. Model and configuration for the call
 
 The submitted answers came from a hosted NVIDIA Nemotron-family model; the exact id is recorded in the traces and in
 `metrics.json` (`llm_providers`), and the provider currently serves it. Exact reproduction needs that NVIDIA hosted model.
 The Kaggle server is an alternative backend that serves a different model: it is suitable for demos, not for reproducing the
-submitted answers. For the call, point the primary LLM at the NVIDIA hosted model (or, for a demo, the Kaggle server) as described in the README section "Which model produced the answers, and how to
-configure one", and say which one is in use. The live and replay commands are in the README section "Reproducing a
+submitted answers. For the call, point the primary LLM at the NVIDIA hosted model (or, for a demo, the Kaggle server) as described in [RUNBOOK.md](RUNBOOK.md), section "Which model produced the answers, and how to
+configure one", and say which one is in use. The live and replay commands are in the RUNBOOK section "Reproducing a
 submitted answer in the judging call".
 
 ## 4. Notes
