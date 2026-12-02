@@ -5,7 +5,7 @@ with TigerGraph running and the full corpus loaded. Operational steps only; the
 architecture is described in the [README](../../README.md), in [RUNBOOK.md](RUNBOOK.md) ("How the system works in
 detail") and in `docs/round-2/SOLUTION-DESIGN.md`.
 
-Results are not repeated here: see `submission/round-2/metrics.json` for the numbers of the submitted runs.
+Results are not repeated here: see `submission/round-2/metrics.json` for the numbers of the submitted runs. The reasoning behind the design, the trials and the mechanisms that were not adopted are in [`DESIGN-DECISIONS.md`](DESIGN-DECISIONS.md) (diagrams included; the same content as one page: [`DESIGN-DECISIONS.html`](DESIGN-DECISIONS.html)).
 
 ## 1. Before the call
 

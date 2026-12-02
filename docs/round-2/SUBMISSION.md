@@ -54,7 +54,7 @@ Ticked items are done and were verified against the files in `submission/round-2
 - [x] No question-specific rules in `backend/src/ogr/r2/` (no regex on question wording, no qids, no built-in answers).
 - [x] README matches the code; links and commands checked.
 - [x] Ablation (graph tools against text search only, public set): [`runs/ablation.md`](runs/ablation.md). Optional extra, not a submission file.
-- [x] Benchmark record of every mechanism tried and what was adopted: [`runs/mechanism-benchmarks.html`](runs/mechanism-benchmarks.html). Optional extra, not a submission file.
+- [x] Design decisions (the approach and why, the evaluation method, what was adopted, every trial and not-adopted mechanism with its numbers, the live UI check, known limitations): [`DESIGN-DECISIONS.md`](DESIGN-DECISIONS.md) (renders on GitHub, diagrams in [`figures/`](figures/)); the same content as one standalone page: [`DESIGN-DECISIONS.html`](DESIGN-DECISIONS.html). The detailed benchmark record with all charts is [`runs/mechanism-benchmarks.html`](runs/mechanism-benchmarks.html). Optional extras, not submission files.
 - [ ] Tag `round2-submission` moved from d9c1b99 (earlier v5 submission, model retired) to the final `round-2` commit (the owner moves it). The answers were produced by 740860d; the tagged commit also contains the later code listed in `RUN-INFO.md`, with identical default prompt and tool specs and a strict hidden replay of 50/50.
 - [ ] Package assembled and sent: repo link, the two answer files, `metrics.json`, the query log and the graph counts.
 
