@@ -578,15 +578,63 @@ code{font:.85em var(--mono)}
     </tbody>
   </table></div>
 
-  <h3 style="margin-top:12px">Experiments in progress</h3>
+  <h3 style="margin-top:12px">Token trials (Option C and compression)</h3>
+  <p>Both trials are finished and neither was adopted. Each ran three runs with the flag on against three controls on the public set, with all six runs started together. The two flags are off by default, and the submission path is unchanged.</p>
+  <div class="note"><p><b>Confound, for both trials.</b> Six runs at once exceeded the NVIDIA rate limit, so calls failed over to Gemini, which used more tokens and scored lower in our earlier sample. The arms therefore did not run on the same model: Gemini served 37% of the control calls and 68% of the direct-route calls in the first trial, and 36% and 48% in the second. A pinned, one-run-at-a-time rerun of the first trial was stopped when NVIDIA returned 429 on a large share of questions. The overall figures below mix providers. The NVIDIA-only strata are the nearest thing to a same-model comparison, but they are small and selected, so they are indicative only.</p></div>
+  <figure class="fig">
+<svg class="chart" viewBox="0 0 760 270" role="img" aria-labelledby="f5t"><title id="f5t">Accuracy and tokens per question for each arm of the two trials</title>
+<text x="280" y="18" class="small2">Accuracy, own scorer (%)</text><text x="560" y="18" class="small2">Tokens per question (mean)</text>
+<text x="20" y="46" class="rowlab" font-weight="600">Direct route (R2_DIRECT_ROUTE), 3 runs against 3</text>
+<text x="270" y="70" text-anchor="end" class="rowlab">control <tspan class="val">· Gemini 37% of calls</tspan></text>
+<rect x="280" y="56" width="185.4" height="20" rx="2" fill="var(--nil)"/><text x="473.4" y="70" class="val">92.7</text>
+<rect x="560" y="56" width="109.9" height="20" rx="2" fill="var(--nil)"/><text x="677.9" y="70" class="val">20,354</text>
+<text x="270" y="98" text-anchor="end" class="rowlab">flag on <tspan class="val">· Gemini 68% of calls</tspan></text>
+<rect x="280" y="84" width="175.2" height="20" rx="2" fill="var(--accent)"/><text x="463.2" y="98" class="val">87.6</text>
+<rect x="560" y="84" width="116.9" height="20" rx="2" fill="var(--accent)"/><text x="684.9" y="98" class="val">21,650</text>
+<text x="20" y="140" class="rowlab" font-weight="600">Compression (R2_COMPRESS), 3 runs against 3</text>
+<text x="270" y="164" text-anchor="end" class="rowlab">control <tspan class="val">· Gemini 36% of calls</tspan></text>
+<rect x="280" y="150" width="187.8" height="20" rx="2" fill="var(--nil)"/><text x="475.8" y="164" class="val">93.9</text>
+<rect x="560" y="150" width="103.0" height="20" rx="2" fill="var(--nil)"/><text x="671.0" y="164" class="val">19,076</text>
+<text x="270" y="192" text-anchor="end" class="rowlab">compress on <tspan class="val">· Gemini 48% of calls</tspan></text>
+<rect x="280" y="178" width="186.6" height="20" rx="2" fill="var(--accent)"/><text x="474.6" y="192" class="val">93.3</text>
+<rect x="560" y="178" width="106.5" height="20" rx="2" fill="var(--accent)"/><text x="674.5" y="192" class="val">19,718</text>
+<line x1="280" y1="54" x2="280" y2="110" class="grid"/><line x1="560" y1="54" x2="560" y2="110" class="grid"/>
+<line x1="280" y1="148" x2="280" y2="204" class="grid"/><line x1="560" y1="148" x2="560" y2="204" class="grid"/>
+<text x="20" y="228" class="small2">Mixed providers: calls that hit the NVIDIA rate limit failed over to Gemini, more in the flag-on arms.</text>
+</svg>
+    <figcaption>Mean accuracy (own scorer) and mean tokens per question, public set, 3 runs per arm. Direct-route report: <code>docs/round-2/runs/direct-route.md</code> on branch <code>r2-eval-direct-route</code>. Compression figures come from the trial's own run summary.</figcaption>
+  </figure>
+
+  <p><b>Direct route inside the agent (<code>R2_DIRECT_ROUTE</code>).</b> A model-chosen router sends a fully specified question to one lookup plus a compact answer call, or sends it to the full loop. Overall, accuracy fell from 92.7% to 87.6% (paired difference −5.2 points, 95% CI −10.0 to −1.2) and tokens per question did not fall (20,354 to 21,650; median 16.6k to 18.2k; 95th percentile 48.8k to 50.7k). Median latency rose from 13.4 s to 17.6 s.</p>
+  <p>The route itself works where it applies. 29% of question runs went direct and cost 4,082 tokens against 9,468 for the same questions in the control (−57%), at a score of 0.916 against 0.967. Another 11% tried the direct path and escalated. For the other 61% the router chose the agent, so its call, about 0.8k tokens, was pure overhead. The conflict and temporal questions (pub-040 to 050) all went to the agent and scored 0.801 against 0.802, so nothing was lost there. The losses are on single lookups, where the compact answer call gave less complete lists, and one escalation came from an answer call that used its whole output budget without an answer.</p>
+  <figure class="fig">
+<svg class="chart" viewBox="0 0 760 290" role="img" aria-labelledby="f6t"><title id="f6t">Direct-route trial: tokens per question by route taken, flag on against control on the same questions</title>
+<text x="220" y="44" text-anchor="end" class="rowlab">direct</text><text x="220" y="60" text-anchor="end" class="val">43 of 150 question runs</text>
+<rect x="230" y="30" width="85.2" height="18" rx="2" fill="var(--nil)"/><text x="323.2" y="43" class="val">control 9,468 · score 0.967</text>
+<rect x="230" y="52" width="36.7" height="18" rx="2" fill="var(--accent)"/><text x="274.7" y="65" class="val">flag on 4,082 · score 0.916</text>
+<text x="220" y="110" text-anchor="end" class="rowlab">direct, then escalated</text><text x="220" y="126" text-anchor="end" class="val">16 of 150 question runs</text>
+<rect x="230" y="96" width="112.3" height="18" rx="2" fill="var(--nil)"/><text x="350.3" y="109" class="val">control 12,478 · score 0.946</text>
+<rect x="230" y="118" width="136.4" height="18" rx="2" fill="var(--accent)"/><text x="374.4" y="131" class="val">flag on 15,160 · score 0.958</text>
+<text x="220" y="176" text-anchor="end" class="rowlab">router chose the agent</text><text x="220" y="192" text-anchor="end" class="val">91 of 150 question runs</text>
+<rect x="230" y="162" width="241.9" height="18" rx="2" fill="var(--nil)"/><text x="479.9" y="175" class="val">control 26,883 · score 0.905</text>
+<rect x="230" y="184" width="279.8" height="18" rx="2" fill="var(--accent)"/><text x="517.8" y="197" class="val">flag on 31,092 · score 0.843</text>
+<line x1="230" y1="22" x2="230" y2="214" class="grid"/>
+<text x="20" y="234" class="small2">Tokens per question on the same questions. The router call adds about 0.8k tokens to every question it sends to the agent.</text>
+</svg>
+    <figcaption>Direct-route trial, 150 flag-on question runs, paired with the control on the same questions. Source: <code>direct-route.md</code>. Provider mix differs between the arms.</figcaption>
+  </figure>
+
+  <p><b>Compression (<code>R2_COMPRESS</code>).</b> A terse system prompt and terse tool descriptions, with terse intermediate notes. The final answer stays in normal prose. Offline, with a proxy tokenizer rather than the model's own, the fixed input of every call fell from 2,227 to 2,038 tokens (−8.5%), and tool results were unchanged (−0.1%; they are already compact). Live, accuracy was 93.9% for the control and 93.3% with compression (−0.6 points, 95% CI −4.0 to +3.7), and tokens per question went from 19,076 to 19,718 (+3.4%). Output tokens fell by only 1.2%: the terse instruction barely changed what the model wrote, and output is the small share of the bill (1.2k of 14.9k tokens per question in the submitted run), while the fixed input of every call dominates.</p>
+  <p>The NVIDIA-only questions, unpaired and per run, look better: about 97.9% and 14.5k tokens per question for the control against about 95.9% and 11.8k with compression, roughly 2 points of accuracy for 19% fewer tokens. pub-048 rose from 0.08 to about 0.93; it is a single question and the other conflict questions did not move, so we do not read anything into it.</p>
+
   <div class="tablewrap"><table>
-    <thead><tr><th>Experiment</th><th>Idea</th><th>Branch</th><th>Accuracy</th><th>Tokens</th><th>Status</th></tr></thead>
+    <thead><tr><th>Trial</th><th>Overall (mixed providers)</th><th>NVIDIA-only questions (indicative)</th><th>Branch</th><th>Status</th></tr></thead>
     <tbody>
-      <tr><td>Direct route inside the agent (option C)</td><td>The model itself takes a short path for a fully specified question and escalates to the full loop when the short path comes back empty. No router in code.</td><td><code>r2-exp-direct-route</code></td><td class="n">—</td><td class="n">—</td><td><span class="pill nt">in progress</span></td></tr>
-      <tr><td>Prompt, result and output compression</td><td>Shorter prompt and tool specifications, compact results, and terse intermediate model output.</td><td><code>r2-exp-compress</code></td><td class="n">—</td><td class="n">—</td><td><span class="pill nt">in progress</span></td></tr>
+      <tr><td>Direct route inside the agent (option C)</td><td>accuracy −5.2 pts [−10.0, −1.2]; tokens +6% (20,354 to 21,650)</td><td>22 questions, paired: −3.4 pts [−7.1, −0.2]; −3,027 tokens per question [−5.0k, −1.0k]</td><td><code>r2-eval-direct-route</code></td><td><span class="pill nt">not adopted</span></td></tr>
+      <tr><td>Prompt, result and output compression</td><td>accuracy −0.6 pts [−4.0, +3.7]; tokens +3.4% (19,076 to 19,718)</td><td>unpaired, per run: about −2 pts; about −19% tokens (14.5k to 11.8k)</td><td><code>r2-eval-compress</code></td><td><span class="pill nt">not adopted</span></td></tr>
     </tbody>
   </table></div>
-  <p class="muted">Results will be added here once measured against the same paired baseline as the rest of this page. Nothing in the submission depends on them.</p>
+  <div class="note"><p><b>Conclusion.</b> On the NVIDIA-only questions both trade about 2 to 3 accuracy points for fewer tokens; across the mixed runs neither saved tokens. Accuracy weighs 40% in judging and efficiency 10%, so the submission keeps the full agent loop. A clean answer needs one run at a time in a quiet NVIDIA window.</p></div>
 </section>
 </main>
 </body>
