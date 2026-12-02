@@ -602,7 +602,7 @@ code{font:.85em var(--mono)}
 <line x1="280" y1="148" x2="280" y2="204" class="grid"/><line x1="560" y1="148" x2="560" y2="204" class="grid"/>
 <text x="20" y="228" class="small2">Mixed providers: calls that hit the NVIDIA rate limit failed over to Gemini, more in the flag-on arms.</text>
 </svg>
-    <figcaption>Mean accuracy (own scorer) and mean tokens per question, public set, 3 runs per arm. Direct-route report: <code>docs/round-2/runs/direct-route.md</code> on branch <code>r2-eval-direct-route</code>. Compression report: <code>docs/round-2/runs/compress.md</code> on branch <code>r2-eval-compress</code>.</figcaption>
+    <figcaption>Mean accuracy (own scorer) and mean tokens per question, public set, 3 runs per arm. Reports: <a href="token-trial-direct-route.md"><code>token-trial-direct-route.md</code></a> and <a href="token-trial-compress.md"><code>token-trial-compress.md</code></a> in this folder (code on the unmerged branches <code>r2-eval-direct-route</code> and <code>r2-eval-compress</code>).</figcaption>
   </figure>
 
   <p><b>Direct route inside the agent (<code>R2_DIRECT_ROUTE</code>).</b> A model-chosen router sends a fully specified question to one lookup plus a compact answer call, or sends it to the full loop. Overall, accuracy fell from 92.7% to 87.6% (paired difference −5.2 points, 95% CI −10.0 to −1.2) and tokens per question did not fall (20,354 to 21,650; median 16.6k to 18.2k; 95th percentile 48.8k to 50.7k). Median latency rose from 13.4 s to 17.6 s.</p>
@@ -621,7 +621,7 @@ code{font:.85em var(--mono)}
 <line x1="230" y1="22" x2="230" y2="214" class="grid"/>
 <text x="20" y="234" class="small2">Tokens per question on the same questions. The router call adds about 0.8k tokens to every question it sends to the agent.</text>
 </svg>
-    <figcaption>Direct-route trial, 150 flag-on question runs, paired with the control on the same questions. Source: <code>direct-route.md</code>. Provider mix differs between the arms.</figcaption>
+    <figcaption>Direct-route trial, 150 flag-on question runs, paired with the control on the same questions. Source: <a href="token-trial-direct-route.md"><code>token-trial-direct-route.md</code></a>. Provider mix differs between the arms.</figcaption>
   </figure>
 
   <p><b>Compression (<code>R2_COMPRESS</code>).</b> A terse system prompt and terse tool descriptions, with terse intermediate notes. The final answer stays in normal prose. Offline, with a proxy tokenizer rather than the model's own, the fixed input of every call fell from 2,227 to 2,038 tokens (−8.5%), and tool results were unchanged (−0.1%; they are already compact). Live, accuracy was 93.9% for the control and 93.3% with compression (−0.6 points, 95% CI −4.0 to +3.7), and tokens per question went from 19,076 to 19,718 (+3.4%). Output tokens fell by only 1.2%: the terse instruction barely changed what the model wrote, and output is the small share of the bill (1.2k of 14.9k tokens per question in the submitted run), while the fixed input of every call dominates.</p>
@@ -634,6 +634,22 @@ code{font:.85em var(--mono)}
       <tr><td>Prompt, result and output compression</td><td>accuracy −0.6 pts [−4.0, +3.7]; tokens +3.4% (19,076 to 19,718)</td><td>unpaired, per run: about −2 pts; about −19% tokens (14.5k to 11.8k)</td><td><code>r2-eval-compress</code></td><td><span class="pill nt">not adopted</span></td></tr>
     </tbody>
   </table></div>
+
+  <h3 style="margin-top:12px">Live check: vague questions in the running UI</h3>
+  <p>The same token pattern shows up live. Seven questions were asked one at a time in the Round-2 page (default switches, TigerGraph live, every LLM step served by the NVIDIA provider): the cheapest, median and most expensive public questions of the submitted run, and four deliberately vague questions with no sport, Games or year. Vague questions make the agent run unfiltered queries (for example 108 rows from <code>medals_by_nation</code> and 281 from <code>repeat_winners</code> for “who won highest gold?”), and every row is resent on each later step.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Question</th><th>Status</th><th>Tokens in / out</th><th>Latency</th><th>LLM calls</th><th>TigerGraph queries</th></tr></thead>
+    <tbody>
+      <tr><td>best case, pub-014 (Kaori Icho’s titles)</td><td>answered</td><td class="n">6,253 / 506</td><td class="n">6.2 s</td><td class="n">2</td><td class="n">1</td></tr>
+      <tr><td>average case, pub-008 (canoeing gold countries)</td><td>answered</td><td class="n">8,896 / 1,231</td><td class="n">8.8 s</td><td class="n">2</td><td class="n">1</td></tr>
+      <tr><td>worst case, pub-028 (2028 relay, not in corpus)</td><td>not_in_corpus</td><td class="n">73,405 / 2,168</td><td class="n">21.4 s</td><td class="n">7</td><td class="n">7</td></tr>
+      <tr><td>“who won highest gold?”</td><td>answered</td><td class="n">81,926 / 2,714</td><td class="n">30.9 s</td><td class="n">4</td><td class="n">5</td></tr>
+      <tr><td>“who won second highest silver?”</td><td>partial</td><td class="n">227,359 / 7,474</td><td class="n">77.9 s</td><td class="n">7</td><td class="n">2</td></tr>
+      <tr><td>“who is topper in swimming?”</td><td>partial</td><td class="n">66,156 / 5,868</td><td class="n">49.7 s</td><td class="n">5</td><td class="n">7</td></tr>
+      <tr><td>“who is second topper in running?”</td><td>answered</td><td class="n">39,013 / 6,239</td><td class="n">78.5 s</td><td class="n">4</td><td class="n">6</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Single live runs, so the figures vary run to run. Screenshots (mid-search and final result for each) and the full table: <a href="../ui/live/results.md"><code>docs/round-2/ui/live/</code></a>. A possible lever, not yet tested: return the top rows plus a total count for very large results instead of all rows.</p>
   <div class="note"><p><b>Conclusion.</b> On the NVIDIA-only questions both trade about 2 to 3 accuracy points for fewer tokens; across the mixed runs neither saved tokens. Accuracy weighs 40% in judging and efficiency 10%, so the submission keeps the full agent loop. A clean answer needs one run at a time in a quiet NVIDIA window.</p></div>
 </section>
 </main>

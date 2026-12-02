@@ -80,3 +80,11 @@ All rounds, including the later combination screen (vector search, empty-result 
 other switches), are collected with diagrams in [`mechanism-benchmarks.html`](mechanism-benchmarks.html).
 
 The code for rejected mechanisms was removed after evaluation; it remains in branch history (`r2-improve-combo`).
+
+## Token trials and live vague-question check
+
+Two token-reduction trials (a model-chosen direct route, and prompt/result/output compression) were measured
+against concurrent controls and not adopted: see [`token-trial-direct-route.md`](token-trial-direct-route.md),
+[`token-trial-compress.md`](token-trial-compress.md) and the "Round 1 vs Round 2" section of
+[`mechanism-benchmarks.html`](mechanism-benchmarks.html). A live check of seven questions in the running UI,
+with screenshots, is in [`../ui/live/results.md`](../ui/live/results.md).
