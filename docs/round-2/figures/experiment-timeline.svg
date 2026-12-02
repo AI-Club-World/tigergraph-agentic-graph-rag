@@ -1,0 +1,43 @@
+<svg class="diagram" viewBox="0 0 900 190" role="img" aria-labelledby="tlT" xmlns="http://www.w3.org/2000/svg" width="900" height="190">
+<style>
+text{font-family:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;fill:#1d2321}
+.chart .tick{font:11px ui-monospace,Menlo,Consolas,monospace;fill:#5d6763}
+.chart .rowlab{font-size:12.5px}
+.chart .val{font:11px ui-monospace,Menlo,Consolas,monospace;fill:#5d6763}
+.chart .grid{stroke:#d5dbd8;stroke-width:1}
+.chart .zero{stroke:#1d2321;stroke-width:1.2;stroke-dasharray:3 3}
+.chart .ci{stroke-width:3;stroke-linecap:round}
+.ci.pos{stroke:#0f7b6c}.ci.neg{stroke:#b4472f}.ci.nil{stroke:#7a8580}
+.pt.pos{fill:#0f7b6c}.pt.neg{fill:#b4472f}.pt.nil{fill:#7a8580}
+.diagram .box{fill:#ffffff;stroke:#d5dbd8;stroke-width:1.5}
+.diagram .core{fill:#e7f3f0;stroke:#0f7b6c;stroke-width:1.5}
+.diagram .arrow{stroke:#5d6763;stroke-width:1.5;fill:none}
+.diagram .ah{fill:#5d6763}
+.diagram .mk{font:600 11px ui-monospace,Menlo,Consolas,monospace}
+.diagram .small{font-size:11.5px;fill:#5d6763}
+.diagram .tag-pos{fill:#0f7b6c}.diagram .tag-neg{fill:#b4472f}.diagram .tag-nil{fill:#7a8580}
+.chart .small2{font-size:12px;fill:#5d6763}
+.chart .inb{font:600 11px ui-monospace,Menlo,Consolas,monospace;fill:#f6f7f5}
+.chart .inf{font:600 11px ui-monospace,Menlo,Consolas,monospace;fill:#1d2321}
+</style>
+<rect x="0.5" y="0.5" width="899.0" height="189.0" rx="8" fill="#ffffff" stroke="#d5dbd8"/>
+<title id="tlT">Experiment rounds in order</title>
+    <line x1="40" y1="60" x2="860" y2="60" class="arrow"/>
+    <g>
+      <circle cx="60" cy="60" r="9" class="core"/><text x="60" y="36" text-anchor="middle" class="mk">R0</text>
+      <text x="60" y="90" text-anchor="middle" class="small">v5 submission</text><text x="60" y="106" text-anchor="middle" class="small">+ graph ablation</text>
+      <circle cx="190" cy="60" r="9" class="box"/><text x="190" y="36" text-anchor="middle" class="mk">R1</text>
+      <text x="190" y="90" text-anchor="middle" class="small">token savers</text><text x="190" y="106" text-anchor="middle" class="small">single runs</text>
+      <circle cx="320" cy="60" r="9" class="box"/><text x="320" y="36" text-anchor="middle" class="mk">R2</text>
+      <text x="320" y="90" text-anchor="middle" class="small">audit fixes A/B/C</text><text x="320" y="106" text-anchor="middle" class="small">1 run each</text>
+      <circle cx="450" cy="60" r="9" class="core"/><text x="450" y="36" text-anchor="middle" class="mk">R3</text>
+      <text x="450" y="90" text-anchor="middle" class="small">D vs BASE</text><text x="450" y="106" text-anchor="middle" class="small">3 v 3 pairs</text>
+      <circle cx="580" cy="60" r="9" class="box"/><text x="580" y="36" text-anchor="middle" class="mk">R4</text>
+      <text x="580" y="90" text-anchor="middle" class="small">research round 2</text><text x="580" y="106" text-anchor="middle" class="small">3 runs per arm</text>
+      <circle cx="710" cy="60" r="9" class="box"/><text x="710" y="36" text-anchor="middle" class="mk">R5</text>
+      <text x="710" y="90" text-anchor="middle" class="small">probe + hygiene</text><text x="710" y="106" text-anchor="middle" class="small">3 v 3</text>
+      <circle cx="840" cy="60" r="9" class="core"/><text x="840" y="36" text-anchor="middle" class="mk">R6</text>
+      <text x="840" y="90" text-anchor="middle" class="small">combination screen</text><text x="840" y="106" text-anchor="middle" class="small">7 v 7 confirm</text>
+    </g>
+    <text x="40" y="156" class="small">Rigour increased each round: single runs (R1–R2) → paired 3-run arms (R3–R5) → concurrent controls and forward selection (R6).</text>
+  </svg>

@@ -1,0 +1,68 @@
+<svg class="chart" viewBox="0 0 760 440" role="img" aria-labelledby="f1t" xmlns="http://www.w3.org/2000/svg" width="760" height="440">
+<style>
+text{font-family:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;fill:#1d2321}
+.chart .tick{font:11px ui-monospace,Menlo,Consolas,monospace;fill:#5d6763}
+.chart .rowlab{font-size:12.5px}
+.chart .val{font:11px ui-monospace,Menlo,Consolas,monospace;fill:#5d6763}
+.chart .grid{stroke:#d5dbd8;stroke-width:1}
+.chart .zero{stroke:#1d2321;stroke-width:1.2;stroke-dasharray:3 3}
+.chart .ci{stroke-width:3;stroke-linecap:round}
+.ci.pos{stroke:#0f7b6c}.ci.neg{stroke:#b4472f}.ci.nil{stroke:#7a8580}
+.pt.pos{fill:#0f7b6c}.pt.neg{fill:#b4472f}.pt.nil{fill:#7a8580}
+.diagram .box{fill:#ffffff;stroke:#d5dbd8;stroke-width:1.5}
+.diagram .core{fill:#e7f3f0;stroke:#0f7b6c;stroke-width:1.5}
+.diagram .arrow{stroke:#5d6763;stroke-width:1.5;fill:none}
+.diagram .ah{fill:#5d6763}
+.diagram .mk{font:600 11px ui-monospace,Menlo,Consolas,monospace}
+.diagram .small{font-size:11.5px;fill:#5d6763}
+.diagram .tag-pos{fill:#0f7b6c}.diagram .tag-neg{fill:#b4472f}.diagram .tag-nil{fill:#7a8580}
+.chart .small2{font-size:12px;fill:#5d6763}
+.chart .inb{font:600 11px ui-monospace,Menlo,Consolas,monospace;fill:#f6f7f5}
+.chart .inf{font:600 11px ui-monospace,Menlo,Consolas,monospace;fill:#1d2321}
+</style>
+<rect x="0.5" y="0.5" width="759.0" height="439.0" rx="8" fill="#ffffff" stroke="#d5dbd8"/>
+<title id="f1t">Points lost by Round 2 on the public set, by question category</title>
+<text x="20" y="22" class="rowlab">Total lost: 7.2 points of 100 (score 92.8%)</text>
+<rect x="310" y="34" width="347.6" height="30" fill="#b4472f"/><rect x="657.6" y="34" width="72.4" height="30" fill="#7a8580"/>
+<text x="483.8" y="54" text-anchor="middle" class="inb">6.0 pts · LA 2028 conflict, temporal</text>
+<text x="693.8" y="54" text-anchor="middle" class="inb">1.2</text>
+<text x="693.8" y="82" text-anchor="middle" class="small2">list questions: 1.2 pts</text>
+<line x1="310" y1="100" x2="310" y2="452" class="grid"/>
+<text x="300" y="126" text-anchor="end" class="rowlab">pub-041 · blog (July 24) vs the jury result</text>
+<rect x="310" y="112" width="242.9" height="20" rx="2" fill="#b4472f"/>
+<text x="560.9" y="126" class="val">1.43 pts (score 0.29)</text>
+<text x="300" y="154" text-anchor="end" class="rowlab">pub-044 · venue assignment as of July 2</text>
+<rect x="310" y="140" width="226.7" height="20" rx="2" fill="#b4472f"/>
+<text x="544.7" y="154" class="val">1.33 pts (score 0.33)</text>
+<text x="300" y="182" text-anchor="end" class="rowlab">pub-048 · rival accounts of a stoppage</text>
+<rect x="310" y="168" width="204.0" height="20" rx="2" fill="#b4472f"/>
+<text x="522.0" y="182" class="val">1.20 pts (score 0.40)</text>
+<text x="300" y="210" text-anchor="end" class="rowlab">pub-047 · newsletter vs event article</text>
+<rect x="310" y="196" width="170.0" height="20" rx="2" fill="#b4472f"/>
+<text x="488.0" y="210" class="val">1.00 pts (score 0.50)</text>
+<text x="300" y="238" text-anchor="end" class="rowlab">pub-045 · entries registered vs competing</text>
+<rect x="310" y="224" width="113.3" height="20" rx="2" fill="#b4472f"/>
+<text x="431.3" y="238" class="val">0.67 pts (score 0.67)</text>
+<text x="300" y="266" text-anchor="end" class="rowlab">pub-043 · directory entry vs signed record</text>
+<rect x="310" y="252" width="56.7" height="20" rx="2" fill="#b4472f"/>
+<text x="374.7" y="266" class="val">0.33 pts (score 0.83)</text>
+<line x1="20" y1="274" x2="740" y2="274" class="grid"/>
+<text x="300" y="294" text-anchor="end" class="rowlab">pub-004 · air-rifle winners, four Games</text>
+<rect x="310" y="280" width="68.0" height="20" rx="2" fill="#7a8580"/>
+<text x="386.0" y="294" class="val">0.40 pts (score 0.80)</text>
+<text x="300" y="322" text-anchor="end" class="rowlab">pub-029 · +100 kg judo winners, four Games</text>
+<rect x="310" y="308" width="68.0" height="20" rx="2" fill="#7a8580"/>
+<text x="386.0" y="322" class="val">0.40 pts (score 0.80)</text>
+<text x="300" y="350" text-anchor="end" class="rowlab">pub-016 · Bolt's individual titles</text>
+<rect x="310" y="336" width="30.9" height="20" rx="2" fill="#7a8580"/>
+<text x="348.9" y="350" class="val">0.18 pts (score 0.91)</text>
+<text x="300" y="378" text-anchor="end" class="rowlab">pub-014 · Icho's titles</text>
+<rect x="310" y="364" width="26.1" height="20" rx="2" fill="#7a8580"/>
+<text x="344.1" y="378" class="val">0.15 pts (score 0.92)</text>
+<text x="300" y="406" text-anchor="end" class="rowlab">pub-010 · taekwondo nations per edition</text>
+<rect x="310" y="392" width="14.8" height="20" rx="2" fill="#7a8580"/>
+<text x="332.8" y="406" class="val">0.09 pts (score 0.96)</text>
+<text x="300" y="434" text-anchor="end" class="rowlab">pub-013 · Biles's medals</text>
+<rect x="310" y="420" width="3.4" height="20" rx="2" fill="#7a8580"/>
+<text x="321.4" y="434" class="val">0.02 pts (score 0.99)</text>
+</svg>

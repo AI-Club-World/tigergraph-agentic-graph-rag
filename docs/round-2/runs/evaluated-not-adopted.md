@@ -76,6 +76,8 @@ Decision: none of the behaviour-changing additions is adopted. The submitted age
 
 ## Full benchmark record
 
+The decision record that ties these runs together, with diagrams, is [`../DESIGN-DECISIONS.md`](../DESIGN-DECISIONS.md).
+
 All rounds, including the later combination screen (vector search, empty-result probe, loop hygiene and the
 other switches), are collected with diagrams in [`mechanism-benchmarks.html`](mechanism-benchmarks.html).
 

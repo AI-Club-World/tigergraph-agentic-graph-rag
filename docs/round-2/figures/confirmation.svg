@@ -1,0 +1,70 @@
+<svg viewBox="0 0 760 168" role="img" aria-labelledby="f2" class="chart" xmlns="http://www.w3.org/2000/svg" width="760" height="168">
+<style>
+text{font-family:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;fill:#1d2321}
+.chart .tick{font:11px ui-monospace,Menlo,Consolas,monospace;fill:#5d6763}
+.chart .rowlab{font-size:12.5px}
+.chart .val{font:11px ui-monospace,Menlo,Consolas,monospace;fill:#5d6763}
+.chart .grid{stroke:#d5dbd8;stroke-width:1}
+.chart .zero{stroke:#1d2321;stroke-width:1.2;stroke-dasharray:3 3}
+.chart .ci{stroke-width:3;stroke-linecap:round}
+.ci.pos{stroke:#0f7b6c}.ci.neg{stroke:#b4472f}.ci.nil{stroke:#7a8580}
+.pt.pos{fill:#0f7b6c}.pt.neg{fill:#b4472f}.pt.nil{fill:#7a8580}
+.diagram .box{fill:#ffffff;stroke:#d5dbd8;stroke-width:1.5}
+.diagram .core{fill:#e7f3f0;stroke:#0f7b6c;stroke-width:1.5}
+.diagram .arrow{stroke:#5d6763;stroke-width:1.5;fill:none}
+.diagram .ah{fill:#5d6763}
+.diagram .mk{font:600 11px ui-monospace,Menlo,Consolas,monospace}
+.diagram .small{font-size:11.5px;fill:#5d6763}
+.diagram .tag-pos{fill:#0f7b6c}.diagram .tag-neg{fill:#b4472f}.diagram .tag-nil{fill:#7a8580}
+.chart .small2{font-size:12px;fill:#5d6763}
+.chart .inb{font:600 11px ui-monospace,Menlo,Consolas,monospace;fill:#f6f7f5}
+.chart .inf{font:600 11px ui-monospace,Menlo,Consolas,monospace;fill:#1d2321}
+</style>
+<rect x="0.5" y="0.5" width="759.0" height="167.0" rx="8" fill="#ffffff" stroke="#d5dbd8"/>
+
+<line x1="230.0" y1="26" x2="230.0" y2="138" class="grid"/>
+<text x="230.0" y="20" class="tick" text-anchor="middle">-7</text>
+<line x1="256.2" y1="26" x2="256.2" y2="138" class="grid"/>
+<text x="256.2" y="20" class="tick" text-anchor="middle">-6</text>
+<line x1="282.3" y1="26" x2="282.3" y2="138" class="grid"/>
+<text x="282.3" y="20" class="tick" text-anchor="middle">-5</text>
+<line x1="308.5" y1="26" x2="308.5" y2="138" class="grid"/>
+<text x="308.5" y="20" class="tick" text-anchor="middle">-4</text>
+<line x1="334.6" y1="26" x2="334.6" y2="138" class="grid"/>
+<text x="334.6" y="20" class="tick" text-anchor="middle">-3</text>
+<line x1="360.8" y1="26" x2="360.8" y2="138" class="grid"/>
+<text x="360.8" y="20" class="tick" text-anchor="middle">-2</text>
+<line x1="386.9" y1="26" x2="386.9" y2="138" class="grid"/>
+<text x="386.9" y="20" class="tick" text-anchor="middle">-1</text>
+<line x1="413.1" y1="26" x2="413.1" y2="138" class="zero"/>
+<text x="413.1" y="20" class="tick" text-anchor="middle">0</text>
+<line x1="439.2" y1="26" x2="439.2" y2="138" class="grid"/>
+<text x="439.2" y="20" class="tick" text-anchor="middle">+1</text>
+<line x1="465.4" y1="26" x2="465.4" y2="138" class="grid"/>
+<text x="465.4" y="20" class="tick" text-anchor="middle">+2</text>
+<line x1="491.5" y1="26" x2="491.5" y2="138" class="grid"/>
+<text x="491.5" y="20" class="tick" text-anchor="middle">+3</text>
+<line x1="517.7" y1="26" x2="517.7" y2="138" class="grid"/>
+<text x="517.7" y="20" class="tick" text-anchor="middle">+4</text>
+<line x1="543.8" y1="26" x2="543.8" y2="138" class="grid"/>
+<text x="543.8" y="20" class="tick" text-anchor="middle">+5</text>
+<line x1="570.0" y1="26" x2="570.0" y2="138" class="grid"/>
+<text x="570.0" y="20" class="tick" text-anchor="middle">+6</text>
+<text x="570.0" y="160" class="tick" text-anchor="end">accuracy change, points (paired by question)</text>
+<text x="220" y="51.0" class="rowlab" text-anchor="end">Vector search (tool), 7 v 7</text>
+<line x1="423.5" y1="47.0" x2="528.2" y2="47.0" class="ci pos"/>
+<circle cx="473.2" cy="47.0" r="5" class="pt pos"/>
+<text x="536.2" y="51.0" class="val">+2.3 [+0.4, +4.4]</text>
+<text x="220" y="77.0" class="rowlab" text-anchor="end">Source resolution, 4 runs</text>
+<line x1="397.4" y1="73.0" x2="525.5" y2="73.0" class="ci nil"/>
+<circle cx="457.5" cy="73.0" r="5" class="pt nil"/>
+<text x="533.5" y="77.0" class="val">+1.7 [-0.6, +4.3]</text>
+<text x="220" y="103.0" class="rowlab" text-anchor="end">Empty-result probe, 3 v 3</text>
+<line x1="376.5" y1="99.0" x2="483.7" y2="99.0" class="ci nil"/>
+<circle cx="428.8" cy="99.0" r="5" class="pt nil"/>
+<text x="491.7" y="103.0" class="val">+0.6 [-1.4, +2.7]</text>
+<text x="220" y="129.0" class="rowlab" text-anchor="end">Voting, 2 runs</text>
+<line x1="264.0" y1="125.0" x2="486.3" y2="125.0" class="ci neg"/>
+<circle cx="394.8" cy="125.0" r="5" class="pt neg"/>
+<text x="494.3" y="129.0" class="val">-0.7 [-5.7, +2.8]</text>
+</svg>
