@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { Round2View } from './Round2View'
 import { whyLine } from './r2Format'
@@ -504,5 +504,45 @@ describe('Round2View layout and tabs', () => {
     mountView()
     expect((screen.getByText('About this agent').closest('details') as HTMLDetailsElement).open).toBe(false)
     get.mockRestore()
+  })
+
+  describe('on a narrow screen', () => {
+    function narrow(matches: boolean) {
+      window.matchMedia = ((q: string) => ({
+        matches, media: q, addEventListener: () => undefined, removeEventListener: () => undefined,
+      })) as unknown as typeof window.matchMedia
+    }
+    afterEach(() => {
+      // @ts-expect-error the test setup has no matchMedia: restore that state
+      delete window.matchMedia
+    })
+
+    it('keeps the switches reachable as a one-line "Options (n on)" disclosure right under the question', () => {
+      narrow(false)
+      mountView()
+      const summary = screen.getByText('Options (1 on)')
+      const details = summary.closest('details') as HTMLDetailsElement
+      expect(details.open).toBe(false)
+      const question = screen.getByLabelText('Question')
+      const info = screen.getByText('The three statuses')
+      expect(question.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(summary.compareDocumentPosition(info) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      summary.click()
+      fireEvent(details, new Event('toggle'))
+      expect(within(details).getByRole('checkbox', { name: /Graph traversal off/ })).toBeInTheDocument()
+    })
+
+    it('counts the switches that are on', () => {
+      narrow(false)
+      mountView()
+      fireEvent.click(screen.getByRole('checkbox', { name: /Graph traversal off/ }))
+      expect(screen.getByText('Options (2 on)')).toBeInTheDocument()
+    })
+
+    it('shows the switches open on a wide screen', () => {
+      narrow(true)
+      mountView()
+      expect((screen.getByText('Options (1 on)').closest('details') as HTMLDetailsElement).open).toBe(true)
+    })
   })
 })

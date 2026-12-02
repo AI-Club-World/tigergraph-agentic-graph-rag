@@ -1546,21 +1546,36 @@ button.r2-tab { background: transparent; color: var(--text); border: 1px solid v
 button.r2-tab:hover:not(:disabled) { border-color: var(--accent); }
 button.r2-tab-active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
-/* Round 2 page layout: the question first; the legend, provider health and switches in a side column on wide
-   screens, stacked under the question on narrow ones; results and trace in the main column. */
+/* Round 2 page layout. Narrow: the question box, then a one-line "Options (n on)" disclosure, then the result and
+   trace, then the legend, provider health and About. Wide (>= 1100px): the question and results in the main column,
+   and one side column with the info and the open switches. The side element is `display: contents` when narrow so
+   its two parts are placed by the grid, not duplicated. */
 .r2-tab-help { margin: -0.4rem 0 0.9rem; }
-.r2-layout { display: grid; gap: 0 1.2rem; grid-template-columns: minmax(0, 1fr); grid-template-areas: "input" "side" "out"; align-items: start; }
-.r2-layout-submission { grid-template-areas: "side" "out"; }
+.r2-layout { display: grid; gap: 0 1.2rem; grid-template-columns: minmax(0, 1fr); align-items: start;
+  grid-template-areas: "input" "options" "out" "info"; }
+.r2-layout-submission { grid-template-areas: "out" "info"; }
 .r2-input { grid-area: input; }
-.r2-side { grid-area: side; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 6px; padding: 0.9rem 1.1rem; margin-bottom: 1rem; }
+.r2-side { display: contents; }
+.r2-options { grid-area: options; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 6px;
+  padding: 0.55rem 1.1rem; margin-bottom: 1rem; }
+.r2-options > summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+.r2-options .r2-switches { margin-top: 0.6rem; }
+.r2-options .r2-switches legend { margin-bottom: 0.2rem; }
+.r2-info { grid-area: info; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 6px;
+  padding: 0.9rem 1.1rem; margin-bottom: 1rem; }
 .r2-out { grid-area: out; min-width: 0; }
-.r2-side .section-label { margin: 0.9rem 0 0.2rem; }
-.r2-side .r2-switches { display: flex; flex-direction: column; align-items: flex-start; margin-top: 0.9rem; }
-.r2-side .r2-providers { margin: 0.6rem 0 0; }
+.r2-info .section-label { margin: 0.9rem 0 0.2rem; }
+.r2-info .r2-providers { margin: 0.6rem 0 0; }
 .r2-about summary { cursor: pointer; font-weight: 600; font-size: 0.92rem; }
 .r2-about p { margin: 0.5rem 0 0; font-size: 0.88rem; line-height: 1.5; color: var(--text-muted); }
 @media (min-width: 1100px) {
   .r2-layout { grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "input side" "out side"; }
   .r2-layout-submission { grid-template-areas: "out side"; }
-  .r2-side { position: sticky; top: 0.75rem; }
+  .r2-side { display: flex; flex-direction: column; grid-area: side; position: sticky; top: 0.75rem;
+    background: var(--bg-raised); border: 1px solid var(--border); border-radius: 6px; padding: 0.9rem 1.1rem;
+    margin-bottom: 1rem; }
+  .r2-info, .r2-options { grid-area: auto; background: none; border: 0; padding: 0; margin: 0; }
+  .r2-options { order: 2; margin-top: 0.9rem; }
+  .r2-options > summary { display: none; }
+  .r2-options .r2-switches { margin-top: 0; }
 }

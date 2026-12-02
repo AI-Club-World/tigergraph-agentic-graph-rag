@@ -624,6 +624,52 @@ function ExampleQuestions({
   )
 }
 
+const WIDE_QUERY = '(min-width: 1100px)'
+
+/** True on screens wide enough for the side column; true when matchMedia is unavailable (tests, old browsers). */
+function useWide(): boolean {
+  const supported = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  const [wide, setWide] = useState(() => (supported ? window.matchMedia(WIDE_QUERY).matches : true))
+  useEffect(() => {
+    if (!supported) return
+    const mq = window.matchMedia(WIDE_QUERY)
+    const on = () => setWide(mq.matches)
+    mq.addEventListener?.('change', on)
+    return () => mq.removeEventListener?.('change', on)
+  }, [supported])
+  return wide
+}
+
+/** The mechanism switches. On wide screens they sit open in the side column; on narrow ones they are a one-line
+ *  "Options (n on)" disclosure right under the question box. One element, placed by CSS. */
+function Options({
+  value,
+  onChange,
+  disabled,
+  unavailable,
+}: {
+  value: R2Mechanisms
+  onChange: (next: R2Mechanisms) => void
+  disabled: boolean
+  unavailable?: Partial<Record<R2MechanismName, string>>
+}) {
+  const wide = useWide()
+  const [open, setOpen] = useState(false)
+  const on = (Object.keys(value) as R2MechanismName[]).filter((n) => value[n] && !unavailable?.[n]).length
+  return (
+    <details
+      className="r2-options"
+      open={wide || open}
+      onToggle={(e) => {
+        if (!wide) setOpen((e.currentTarget as HTMLDetailsElement).open)
+      }}
+    >
+      <summary>Options ({on} on)</summary>
+      <MechanismSwitches value={value} onChange={onChange} disabled={disabled} unavailable={unavailable} />
+    </details>
+  )
+}
+
 export function Round2View() {
   const [mode, setMode] = useState<Mode>('ask')
   const [question, setQuestion] = useState('')
@@ -635,7 +681,9 @@ export function Round2View() {
   const [ranWith, setRanWith] = useState<R2Mechanisms | undefined>(undefined)
   const [vector, setVector] = useState<R2VectorStatus | 'checking'>('checking')
   const [providers, setProviders] = useState<R2LlmProvider[]>([])
-  const [examplesOpen, setExamplesOpen] = useState(true)
+  const wide = useWide()
+  // examples open at first on wide screens; closed on phones so the Options line is right under the question box
+  const [examplesOpen, setExamplesOpen] = useState(wide)
   const run = useRef(0)
 
   // Availability of the optional vector_search switch comes from the backend and never blocks the page: until
@@ -749,18 +797,20 @@ export function Round2View() {
         {mode === 'ask' && form}
 
         <aside className="r2-side" aria-label="About, statuses and settings">
-          <AboutAgent />
-          <h4 className="section-label">The three statuses</h4>
-          <StatusLegend />
-          <ProviderStatusLine providers={providers} />
           {mode === 'ask' && (
-            <MechanismSwitches
+            <Options
               value={mechanisms}
               onChange={setMechanisms}
               disabled={loading}
               unavailable={vectorReason ? { vector_search: vectorReason } : undefined}
             />
           )}
+          <div className="r2-info">
+            <AboutAgent />
+            <h4 className="section-label">The three statuses</h4>
+            <StatusLegend />
+            <ProviderStatusLine providers={providers} />
+          </div>
         </aside>
 
         <div className="r2-out">
