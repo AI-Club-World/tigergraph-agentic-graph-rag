@@ -47,7 +47,7 @@ Results are not repeated here: see `submission/round-2/metrics.json` for the num
 - No embedding service: Round 2 needs none. If `EMBEDDING_HOST_URL` is unset or the host is down, only the optional
   vector-search switch is greyed out, with its reason; everything else works, and `GET /r2/status` answers at once
   (its checks run in the background and are cached for 30 s).
-- Reproduce tab: "Reproduce a submitted answer" lists the public or the hidden set from the shipped answers files
+- Submitted answers tab ("Submitted answers", next to "Ask a question"): lists the public or the hidden set from the shipped answers files
   (`/r2/submission/public`, `/r2/submission/hidden`; answers and traces only, never the hidden question text) and
   shows the command that replays the chosen question id.
 - API:

@@ -486,10 +486,10 @@ export function SubmissionPanel() {
       <section className="panel-x r2-repro">
         <header className="panel-x-head">
           <div>
-            <h3 className="panel-x-title">Reproduce a submitted answer</h3>
+            <h3 className="panel-x-title">Submitted answers</h3>
             <p className="panel-x-sub">
-              Pick a question id: its submitted answer, citations and trace appear below exactly as shipped. Nothing is
-              run and no model is called.
+              Browse the answers and traces we submitted for the public and hidden sets, and copy the command that
+              replays one exactly.
             </p>
           </div>
         </header>
@@ -547,19 +547,39 @@ export function SubmissionPanel() {
   )
 }
 
-/** The explainer header: what the agent does, the three statuses, and where to look. */
-function Explainer({ providers }: { providers: R2LlmProvider[] }) {
+const ABOUT_KEY = 'ogr-r2-about'
+
+function readAbout(): boolean {
+  try {
+    return localStorage.getItem(ABOUT_KEY) === 'open'
+  } catch {
+    return false // blocked site data: the default, collapsed
+  }
+}
+
+/** What the agent does, in one paragraph, collapsed by default (the state is remembered in this browser). */
+export function AboutAgent() {
+  const [open, setOpen] = useState(readAbout)
   return (
-    <section className="panel-x r2-hero" aria-label="About this page">
-      <h2>Ask the agent</h2>
-      <p className="r2-hero-lead">
+    <details
+      className="r2-about"
+      open={open}
+      onToggle={(e) => {
+        const next = (e.currentTarget as HTMLDetailsElement).open
+        setOpen(next)
+        try {
+          localStorage.setItem(ABOUT_KEY, next ? 'open' : 'closed')
+        } catch {
+          // remembered for this page load only
+        }
+      }}
+    >
+      <summary>About this agent</summary>
+      <p>
         One agent answers questions about a corpus of Wikipedia-style articles. It plans, calls TigerGraph queries,
         reads what comes back and answers with citations. Every answer shows the exact chain it used.
       </p>
-      <p className="muted small">Each answer carries one of three statuses:</p>
-      <StatusLegend />
-      <ProviderStatusLine providers={providers} />
-    </section>
+    </details>
   )
 }
 
@@ -676,10 +696,35 @@ export function Round2View() {
     }
   }
 
+  const tabHelp: Record<Mode, string> = {
+    ask: 'Runs the agent now against TigerGraph with a live model call.',
+    submission: 'Recorded results: nothing is run and no model is called.',
+  }
+
+  const form = (
+    <section className="panel-x r2-input">
+      <form className="query-input" onSubmit={(e) => void submit(e)}>
+        <div className="query-row">
+          <label className="query-field">
+            <input
+              type="text"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="Type a question, or pick an example below"
+              aria-label="Question"
+            />
+          </label>
+          <button type="submit" className="btn-primary" disabled={loading || !question.trim()}>
+            {loading ? 'Working…' : 'Ask'}
+          </button>
+        </div>
+        <ExampleQuestions onPick={setQuestion} disabled={loading} open={examplesOpen} onToggle={setExamplesOpen} />
+      </form>
+    </section>
+  )
+
   return (
     <div className="view r2-view">
-      <Explainer providers={providers} />
-
       <div className="r2-mode" role="group" aria-label="Source of answers">
         <button
           type="button"
@@ -687,7 +732,7 @@ export function Round2View() {
           aria-pressed={mode === 'ask'}
           onClick={() => setMode('ask')}
         >
-          Ask live
+          Ask a question
         </button>
         <button
           type="button"
@@ -695,49 +740,43 @@ export function Round2View() {
           aria-pressed={mode === 'submission'}
           onClick={() => setMode('submission')}
         >
-          Reproduce a submitted answer
+          Submitted answers
         </button>
       </div>
+      <p className="muted small r2-tab-help">{tabHelp[mode]}</p>
 
-      {mode === 'ask' && (
-        <>
-          <section className="panel-x">
-            <form className="query-input" onSubmit={(e) => void submit(e)}>
-              <div className="query-row">
-                <label className="query-field">
-                  <input
-                    type="text"
-                    value={question}
-                    onChange={(e) => setQuestion(e.target.value)}
-                    placeholder="Type a question, or pick an example below"
-                    aria-label="Question"
-                  />
-                </label>
-                <button type="submit" className="btn-primary" disabled={loading || !question.trim()}>
-                  {loading ? 'Working…' : 'Ask'}
-                </button>
-              </div>
-              <ExampleQuestions onPick={setQuestion} disabled={loading} open={examplesOpen} onToggle={setExamplesOpen} />
-              <MechanismSwitches
-                value={mechanisms}
-                onChange={setMechanisms}
-                disabled={loading}
-                unavailable={vectorReason ? { vector_search: vectorReason } : undefined}
-              />
-            </form>
-          </section>
+      <div className={`r2-layout r2-layout-${mode}`}>
+        {mode === 'ask' && form}
 
-          <p className="sr-only" role="status" aria-live="polite">
-            {loading ? 'The agent is working.' : result ? `Answer ready: ${STATUS_LABEL[result.status]}.` : ''}
-          </p>
+        <aside className="r2-side" aria-label="About, statuses and settings">
+          <AboutAgent />
+          <h4 className="section-label">The three statuses</h4>
+          <StatusLegend />
+          <ProviderStatusLine providers={providers} />
+          {mode === 'ask' && (
+            <MechanismSwitches
+              value={mechanisms}
+              onChange={setMechanisms}
+              disabled={loading}
+              unavailable={vectorReason ? { vector_search: vectorReason } : undefined}
+            />
+          )}
+        </aside>
 
-          {loading && <R2Loader progress={progress} />}
-          {error && <Notice onClose={() => setError(null)}>{error}</Notice>}
-          {result && <R2Result result={result} mechanisms={ranWith} />}
-        </>
-      )}
-
-      {mode === 'submission' && <SubmissionPanel />}
+        <div className="r2-out">
+          {mode === 'ask' && (
+            <>
+              <p className="sr-only" role="status" aria-live="polite">
+                {loading ? 'The agent is working.' : result ? `Answer ready: ${STATUS_LABEL[result.status]}.` : ''}
+              </p>
+              {loading && <R2Loader progress={progress} />}
+              {error && <Notice onClose={() => setError(null)}>{error}</Notice>}
+              {result && <R2Result result={result} mechanisms={ranWith} />}
+            </>
+          )}
+          {mode === 'submission' && <SubmissionPanel />}
+        </div>
+      </div>
     </div>
   )
 }

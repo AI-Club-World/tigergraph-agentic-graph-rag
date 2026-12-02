@@ -66,9 +66,15 @@ describe('App rounds', () => {
     expect(localStorage.getItem('ogr-round')).toBe('round1')
   })
 
-  it('still reaches Round 2 from Round 1', () => {
+  it('shows no Round 2 menu or page in Round 1, and sends /round2 to the Round 1 home', () => {
     setRound('round1')
     mount('/round2')
-    expect(screen.getByText('ROUND2 PAGE')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Round 2/ })).toBeNull()
+    expect(screen.queryByText('ROUND2 PAGE')).toBeNull()
+    expect(screen.getByText('ROUND1 SEARCH')).toBeInTheDocument()
+    for (const name of ['Search', 'Build', 'Dashboard', 'History']) {
+      expect(screen.getByRole('link', { name })).toBeInTheDocument()
+    }
+    expect(screen.getAllByRole('link')).toHaveLength(4)
   })
 })

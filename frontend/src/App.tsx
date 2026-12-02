@@ -64,7 +64,6 @@ export function App() {
                 <NavLink to="/" end>
                   Search
                 </NavLink>
-                <NavLink to="/round2">Round 2 agent</NavLink>
                 <NavLink to="/build">Build</NavLink>
                 <NavLink to="/dashboard">Dashboard</NavLink>
                 <NavLink to="/history">History</NavLink>
@@ -101,7 +100,7 @@ export function App() {
           ) : (
             <Routes>
               <Route path="/" element={<SearchView />} />
-              <Route path="/round2" element={<Round2View />} />
+              <Route path="/round2" element={<Navigate to="/" replace />} />
               <Route path="/build" element={<BuildView />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/benchmarks" element={<TabRedirect tab="runs" />} />

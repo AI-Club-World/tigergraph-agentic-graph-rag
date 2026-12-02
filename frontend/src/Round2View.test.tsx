@@ -163,7 +163,7 @@ describe('Round2View', () => {
         <Round2View />
       </MemoryRouter>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Reproduce a submitted answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Submitted answers' }))
     const select = await screen.findByRole('combobox', { name: 'Submitted question' })
     expect(within(select).getAllByRole('option')).toHaveLength(2)
     expect(await screen.findByText('Ann Alpha')).toBeInTheDocument()
@@ -180,7 +180,7 @@ describe('Round2View', () => {
         <Round2View />
       </MemoryRouter>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Reproduce a submitted answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Submitted answers' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('The public answers are not in this checkout')
   })
 })
@@ -440,7 +440,7 @@ describe('Round2View for judges', () => {
     mocked.loadRound2Submission.mockResolvedValue([record({ qid: 'r2-pub-028' })])
     mocked.loadRound2HiddenSubmission.mockResolvedValue([record({ qid: 'r2-007', status: 'not_in_corpus', answer: null })])
     mountView()
-    fireEvent.click(screen.getByRole('button', { name: 'Reproduce a submitted answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Submitted answers' }))
     expect(await screen.findByText(/Who won the women's 4 × 100 metres relay/)).toBeInTheDocument() // a public question
     fireEvent.click(screen.getByRole('button', { name: 'Hidden set' }))
     expect(await screen.findByRole('option', { name: /r2-007/ })).toBeInTheDocument()
@@ -450,5 +450,59 @@ describe('Round2View for judges', () => {
     expect(cmd).toHaveTextContent('R2_LLM_CACHE=replay R2_LLM_CACHE_STRICT=1')
     expect(screen.getByText('Not in corpus')).toBeInTheDocument()
     expect(mocked.askRound2).not.toHaveBeenCalled()
+  })
+})
+
+describe('Round2View layout and tabs', () => {
+  function mountView() {
+    return render(
+      <MemoryRouter>
+        <Round2View />
+      </MemoryRouter>,
+    )
+  }
+  beforeEach(() => localStorage.clear())
+
+  it('names the tabs plainly and explains the active one under the tab bar', () => {
+    mocked.loadRound2Submission.mockResolvedValue([])
+    mountView()
+    expect(screen.getByRole('button', { name: 'Ask a question' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Runs the agent now against TigerGraph with a live model call.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Submitted answers' }))
+    expect(screen.getByText(/Recorded results: nothing is run/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Browse the answers and traces we submitted for the public and hidden sets, and copy the command/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Ask live')).toBeNull()
+  })
+
+  it('puts the question box before the side column, which holds the statuses, providers and switches', () => {
+    mountView()
+    const question = screen.getByLabelText('Question')
+    const side = screen.getByLabelText('About, statuses and settings')
+    expect(question.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(side).getByRole('list', { name: 'The three statuses' })).toBeInTheDocument()
+    expect(within(side).getByRole('checkbox', { name: 'Empty-result probe + loop hygiene' })).toBeInTheDocument()
+  })
+
+  it('keeps About this agent collapsed by default and remembers it being opened', () => {
+    const { unmount } = mountView()
+    const about = () => screen.getByText('About this agent').closest('details') as HTMLDetailsElement
+    expect(about().open).toBe(false)
+    about().open = true
+    fireEvent(about(), new Event('toggle'))
+    expect(localStorage.getItem('ogr-r2-about')).toBe('open')
+    unmount()
+    mountView()
+    expect(about().open).toBe(true)
+  })
+
+  it('still works when browser storage is blocked', () => {
+    const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    mountView()
+    expect((screen.getByText('About this agent').closest('details') as HTMLDetailsElement).open).toBe(false)
+    get.mockRestore()
   })
 })

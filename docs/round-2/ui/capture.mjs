@@ -85,7 +85,7 @@ for (const [width, height] of [[1280, 900], [1920, 1080]]) {
   // reproduce tab (hidden set)
   ;({ ctx, page } = await open(browser, width, height))
   await page.goto(BASE)
-  await page.getByRole('button', { name: 'Reproduce a submitted answer' }).click()
+  await page.getByRole('button', { name: 'Submitted answers' }).click()
   await page.getByRole('button', { name: 'Hidden set' }).click()
   await page.getByLabel('Submitted question').waitFor()
   await page.getByText('Replay command (command line)').click()
