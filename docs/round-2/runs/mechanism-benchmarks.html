@@ -602,7 +602,7 @@ code{font:.85em var(--mono)}
 <line x1="280" y1="148" x2="280" y2="204" class="grid"/><line x1="560" y1="148" x2="560" y2="204" class="grid"/>
 <text x="20" y="228" class="small2">Mixed providers: calls that hit the NVIDIA rate limit failed over to Gemini, more in the flag-on arms.</text>
 </svg>
-    <figcaption>Mean accuracy (own scorer) and mean tokens per question, public set, 3 runs per arm. Direct-route report: <code>docs/round-2/runs/direct-route.md</code> on branch <code>r2-eval-direct-route</code>. Compression figures come from the trial's own run summary.</figcaption>
+    <figcaption>Mean accuracy (own scorer) and mean tokens per question, public set, 3 runs per arm. Direct-route report: <code>docs/round-2/runs/direct-route.md</code> on branch <code>r2-eval-direct-route</code>. Compression report: <code>docs/round-2/runs/compress.md</code> on branch <code>r2-eval-compress</code>.</figcaption>
   </figure>
 
   <p><b>Direct route inside the agent (<code>R2_DIRECT_ROUTE</code>).</b> A model-chosen router sends a fully specified question to one lookup plus a compact answer call, or sends it to the full loop. Overall, accuracy fell from 92.7% to 87.6% (paired difference −5.2 points, 95% CI −10.0 to −1.2) and tokens per question did not fall (20,354 to 21,650; median 16.6k to 18.2k; 95th percentile 48.8k to 50.7k). Median latency rose from 13.4 s to 17.6 s.</p>
@@ -625,7 +625,7 @@ code{font:.85em var(--mono)}
   </figure>
 
   <p><b>Compression (<code>R2_COMPRESS</code>).</b> A terse system prompt and terse tool descriptions, with terse intermediate notes. The final answer stays in normal prose. Offline, with a proxy tokenizer rather than the model's own, the fixed input of every call fell from 2,227 to 2,038 tokens (−8.5%), and tool results were unchanged (−0.1%; they are already compact). Live, accuracy was 93.9% for the control and 93.3% with compression (−0.6 points, 95% CI −4.0 to +3.7), and tokens per question went from 19,076 to 19,718 (+3.4%). Output tokens fell by only 1.2%: the terse instruction barely changed what the model wrote, and output is the small share of the bill (1.2k of 14.9k tokens per question in the submitted run), while the fixed input of every call dominates.</p>
-  <p>The NVIDIA-only questions, unpaired and per run, look better: about 97.9% and 14.5k tokens per question for the control against about 95.9% and 11.8k with compression, roughly 2 points of accuracy for 19% fewer tokens. pub-048 rose from 0.08 to about 0.93; it is a single question and the other conflict questions did not move, so we do not read anything into it.</p>
+  <p>The NVIDIA-only questions, unpaired and per run, look better: about 97.9% and 14.5k tokens per question for the control against about 95.9% and 11.8k with compression, roughly 2 points of accuracy for 19% fewer tokens. The subsets differ by run (26 to 36 of the 50 questions), so this is not a paired result. pub-048 rose from 0.08 to about 0.93; it is a single question and the other conflict questions did not move, so we do not read anything into it. Four questions swung between runs in each arm, so the per-question picture is noisy.</p>
 
   <div class="tablewrap"><table>
     <thead><tr><th>Trial</th><th>Overall (mixed providers)</th><th>NVIDIA-only questions (indicative)</th><th>Branch</th><th>Status</th></tr></thead>
