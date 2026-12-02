@@ -29,7 +29,8 @@ MECHANISM_VARS: dict[str, dict[bool, dict[str, str]]] = {
     "graph_off": {True: {"R2_TOOLSET": "text_only"}, False: {"R2_TOOLSET": ""}},
     "vector_search": {True: {"R2_SEMANTIC_SEARCH": "tool"}, False: {"R2_SEMANTIC_SEARCH": ""}},
 }
-_SETTING_NAMES = sorted({v for by_state in MECHANISM_VARS.values() for env in by_state.values() for v in env})
+_SETTING_NAMES = sorted({v for by_state in MECHANISM_VARS.values() for env in by_state.values() for v in env}
+                        | {"R2_COMPRESS"})  # the token-compression flag (ogr.r2.compress) is pinned too
 
 _OVERRIDES: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar(
     "r2_overrides", default=None)

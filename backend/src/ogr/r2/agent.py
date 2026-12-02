@@ -73,6 +73,13 @@ SYSTEM_PROMPT = "\n".join([
     "- finish: status, answer, short explanation, citations = doc_ids that support each fact.",
 ])
 
+def system_prompt() -> str:
+    """The submitted prompt, or the terse rewrite when R2_COMPRESS is on (same rules and answer contract)."""
+    from ogr.r2.compress import TERSE_SYSTEM_PROMPT, compress_enabled
+
+    return TERSE_SYSTEM_PROMPT if compress_enabled() else SYSTEM_PROMPT
+
+
 FORCE_MESSAGE = ("The tool budget is used up, or repeated searches found nothing. Call finish now with the "
                  "best answer the evidence supports.")
 
@@ -240,9 +247,9 @@ def _answer_question(qid: str, question: str, graph: R2Graph, model: Any, config
         if os.environ.get("R2_TOOL_MODE", "native").strip().lower() == "text":
             from ogr.r2.text_tools import run_text_loop
 
-            finish = run_text_loop(question, graph, model, config, trace, ctx, budget, _call, SYSTEM_PROMPT)
+            finish = run_text_loop(question, graph, model, config, trace, ctx, budget, _call, system_prompt())
             return _finalize(qid, finish, ctx, trace, started)
-        messages: list[Any] = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=question)]
+        messages: list[Any] = [SystemMessage(content=system_prompt()), HumanMessage(content=question)]
         bound = _bind(model, [*active_specs(), {"type": "function", "function": FINISH_SPEC}])
         force_at = force_after_zero()
         used = 0

@@ -143,3 +143,9 @@ def _vector_status_cache_reset():
     vector_status.reset_cache()
     yield
     vector_status.reset_cache()
+
+
+@pytest.fixture(autouse=True)
+def _compress_off(monkeypatch):
+    """The existing suites pin the submitted prompt and tool specs; R2_COMPRESS is tested in test_compress.py."""
+    monkeypatch.delenv("R2_COMPRESS", raising=False)

@@ -150,11 +150,13 @@ def active_tool_names() -> list[str]:
 
 
 def active_specs() -> list[dict[str, Any]]:
+    from ogr.r2.compress import compress_enabled, compressed_spec
+
     names = set(active_tool_names())
     specs = [s for s in TOOL_SPECS if s["function"]["name"] in names]
     if "semantic_search" in names:
         specs.append({"type": "function", "function": SEMANTIC_SPEC})
-    return specs
+    return [compressed_spec(s) for s in specs] if compress_enabled() else specs
 
 
 def _env_int(name: str, default: int) -> int:
@@ -260,11 +262,16 @@ def _dump(obj: Any) -> str:
 def compact_result(rows: list[dict[str, Any]], result_id: str, extra: dict[str, Any] | None = None,
                    max_rows: int = MAX_ROWS, text_cap: int = TEXT_CAP) -> tuple[str, list[dict[str, Any]]]:
     """(JSON text for the model, the rows it contains). Truncation is stated in the text."""
+    from ogr.r2.compress import compress_enabled
+
     state = {"text": False}
     total = len(rows)
     shown = [_clean(r, state, text_cap) for r in rows[:max_rows]]
+    terse = compress_enabled()
     while True:
-        head: dict[str, Any] = {"result_id": result_id, "total_rows": total, "shown_rows": len(shown)}
+        head: dict[str, Any] = {"result_id": result_id, "total_rows": total}
+        if not (terse and len(shown) == total):  # shown_rows only repeats total_rows when nothing is cut
+            head["shown_rows"] = len(shown)
         if extra:
             head.update(extra)
         notes = []
