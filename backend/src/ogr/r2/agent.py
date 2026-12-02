@@ -19,7 +19,7 @@ from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 
 from ogr.common.config import RunConfig, get_default_config
 from ogr.common.llm import invoke_and_count
-from ogr.r2 import llm_cache
+from ogr.r2 import direct_route, llm_cache
 from ogr.r2.features import MECHANISM_DEFAULTS, effective_mechanisms, pinned_settings, requested_mechanisms
 from ogr.r2.graph_backend import R2Graph
 from ogr.r2.output import STATUSES, AnswerRecord
@@ -246,6 +246,14 @@ def _answer_question(qid: str, question: str, graph: R2Graph, model: Any, config
         bound = _bind(model, [*active_specs(), {"type": "function", "function": FINISH_SPEC}])
         force_at = force_after_zero()
         used = 0
+        # experiment flag, off by default
+        if direct_route.enabled() and not switches["graph_off"] and not switches["vector_search"]:
+            outcome = direct_route.try_direct(question, graph, _bind, model, config, trace, ctx, _call,
+                                              SYSTEM_PROMPT)
+            if outcome.finish is not None:
+                return _finalize(qid, outcome.finish, ctx, trace, started)
+            messages.extend(outcome.seed)
+            used = outcome.used
         finish: dict[str, Any] | None = None
         while finish is None and used < budget and ctx.zero_streak < force_at:
             response = _call(bound, messages, trace, config, "plan" if used == 0 else "llm_step")
