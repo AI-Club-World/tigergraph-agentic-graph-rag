@@ -59,4 +59,4 @@ file, so the command-line scene shows the same mechanism on a public question in
   simple baselines, basic RAG on lexical retrieval, latency measured on different days). Edit `cards/baselines.html` if
   that file changes, and re-record.
 - Stills for checking legibility are in [`stills/`](stills/): seventeen frames taken from `demo.mp4` with ffmpeg
-  (`11` to `16` are the command-line scenes).
+  (`09` to `15` are the command-line scenes).
