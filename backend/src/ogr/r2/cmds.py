@@ -37,6 +37,10 @@ def add_parsers(subparsers) -> None:
     rn.add_argument("--qids", default=None, help="Comma-separated qids to run")
     rn.add_argument("--workers", type=int, default=1, help="Parallel questions (default 1: deterministic)")
     rn.add_argument("--query-log", default=None, help="TigerGraph query log path (default R2_QUERY_LOG)")
+    rn.add_argument("--pipeline", choices=["agent", "rag", "graphrag"], default="agent",
+                    help="agent (default, the submitted system) or one of the two simple baselines on "
+                         "the same graph and model: rag (top-k chunks, one call) or graphrag (one graph "
+                         "query plus chunks, two calls)")
     rn.add_argument("--mechanisms", default="", help="Live switches, e.g. probe_hygiene=on,graph_off=off "
                     "(default: the environment decides, i.e. the submitted configuration)")
 
@@ -164,11 +168,12 @@ def run_run(args: argparse.Namespace) -> int:
                 require_available(graph)  # never a silent fallback: refuse with the reason (exit 2)
             model = r2_run.make_model(config)
             s = r2_run.run_questions(questions, args.out, graph, model, config, querylog=log,
-                                     workers=args.workers)
+                                     workers=args.workers, pipeline=args.pipeline)
     except (MechanismError, VectorUnavailable) as e:
         print(f"r2-run: {e}", file=sys.stderr)
         return 2
-    print(f"r2-run [{args.backend}]: {s['answered_now']} answered, {s['skipped']} skipped (already in "
+    label = args.backend if args.pipeline == "agent" else f"{args.backend}, {args.pipeline}"
+    print(f"r2-run [{label}]: {s['answered_now']} answered, {s['skipped']} skipped (already in "
           f"{args.out}); statuses {s['statuses']}; tokens in/out {s['input_tokens']}/{s['output_tokens']}; "
           f"{s['seconds']}s")
     if s["failed"]:
