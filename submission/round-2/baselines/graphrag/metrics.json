@@ -1,0 +1,34 @@
+{
+  "public": {
+    "questions": 50,
+    "accuracy_pct": 70.5,
+    "mechanisms": {
+      "graph_off": false,
+      "probe_hygiene": true,
+      "vector_search": false
+    },
+    "accuracy_method": "Own deterministic fact-level partial-credit scorer (ogr.r2.score): status must match (not_in_corpus only if predicted not_in_corpus with no answer); gold answers are flattened to atomic facts (normalised strings, numbers, list items, dict values; prose answers reduced to numbers, capitalised names and yes/no polarity); score = F1 against facts found in a structured prediction, or recall of facts present as whole-word matches in a free-text prediction; mean over questions.",
+    "not_in_corpus_answers": 7,
+    "input_tokens_total": 265521,
+    "output_tokens_total": 71991,
+    "tokens_per_question_avg": 6750.2,
+    "latency_ms_avg": 14131.8,
+    "latency_ms_p50": 11658,
+    "latency_ms_p95": 34253,
+    "llm_calls_per_question_avg": 2.0,
+    "tigergraph_queries_per_question_avg": 1.98,
+    "trace_steps_per_question_avg": 5.34,
+    "answers_with_tigergraph_step": 50,
+    "total_run_time_s": 711.2,
+    "cost_usd_total": 0.0,
+    "llm_providers": {
+      "nvidia": {
+        "models": [
+          "nvidia/nemotron-3.5-super-vl-120b-a12b"
+        ],
+        "steps": 100,
+        "questions": 50
+      }
+    }
+  }
+}

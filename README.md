@@ -69,6 +69,7 @@ answer from the shipped files. `POST /r2/ask` answers the same question over the
 | [`docs/round-2/SUBMISSION.md`](docs/round-2/SUBMISSION.md) | The seven required deliverables and where each is |
 | [`docs/round-2/LIVE-JUDGING.md`](docs/round-2/LIVE-JUDGING.md) | Start the system, ask a new question, reproduce a submitted answer |
 | [`submission/round-2/RUN-INFO.md`](submission/round-2/RUN-INFO.md) | The submitted run: commands, code, model, graph, files |
+| [`submission/round-2/baselines/COMPARISON.md`](submission/round-2/baselines/COMPARISON.md) | The agent against basic RAG and GraphRAG baselines on the public set, with their files |
 | [`docs/round-2/RUNBOOK.md`](docs/round-2/RUNBOOK.md) | Build and run details, providers, replay, switches, repository map, limitations |
 | [`docs/round-2/runs/mechanism-benchmarks.html`](docs/round-2/runs/mechanism-benchmarks.html) | Benchmark record with a diagram per mechanism |
 | [`docs/round-2/runs/`](docs/round-2/runs/) | Evaluation reports, incl. [compress](docs/round-2/runs/token-trial-compress.md) and [direct-route](docs/round-2/runs/token-trial-direct-route.md) token trials |

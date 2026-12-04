@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Print the agent / graphrag / rag comparison table (Markdown) from the committed answer, score and metrics files."""
+"""Print the agent / graphrag / rag comparison table (Markdown) from the committed answer, score and
+metrics files."""
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "submission" / "round-2"
 GOLD = ROOT.parent.parent / "docs" / "round-2" / "data" / "questions_public.jsonl"
-ARMS = [("Agent (submitted)", ROOT), ("GraphRAG", ROOT / "baselines" / "graphrag"), ("Basic RAG", ROOT / "baselines" / "rag")]
+ARMS = [("Agent (submitted)", ROOT), ("GraphRAG", ROOT / "baselines" / "graphrag"),
+        ("Basic RAG", ROOT / "baselines" / "rag")]
 
 
 def rows(p):
@@ -25,7 +27,8 @@ for name, d in ARMS:
         "Exact (per-question score 1.0)": f"{exact} / {len(per_q)}",
         "Status accuracy (status equals gold)": f"{status_ok} / {len(gold)}",
         "Statuses answered / partial / not_in_corpus": " / ".join(
-            str(sum(1 for a in answers.values() if a["status"] == s)) for s in ("answered", "partial", "not_in_corpus")),
+            str(sum(1 for a in answers.values() if a["status"] == s))
+            for s in ("answered", "partial", "not_in_corpus")),
         "Tokens per question (average)": f"{m['tokens_per_question_avg']:,.0f}",
         "Tokens, total": f"{m['input_tokens_total'] + m['output_tokens_total']:,}",
         "Latency average (s)": f"{m['latency_ms_avg'] / 1000:.1f}",
@@ -35,7 +38,8 @@ for name, d in ARMS:
         "TigerGraph queries per question": f"{m['tigergraph_queries_per_question_avg']:.2f}",
         "Trace steps per question": f"{m['trace_steps_per_question_avg']:.2f}",
         "Run time (s)": f"{m['total_run_time_s']:.0f}",
-        "Cost (USD, from configured prices)": f"{m['cost_usd_total']:.4f}" if m["cost_usd_total"] else "not computed (no prices configured)",
+        "Cost (USD, from configured prices)": (
+            f"{m['cost_usd_total']:.4f}" if m["cost_usd_total"] else "not computed (no prices configured)"),
     }
 names = [n for n, _ in ARMS]
 print("| | " + " | ".join(names) + " |")
