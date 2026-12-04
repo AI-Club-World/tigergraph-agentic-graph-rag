@@ -114,7 +114,6 @@ def retrieve(graph: R2Graph, question: str, k: int, trace: TraceRecorder,
     """The top-k chunks for the question and the retrieval type ('vector' | 'lexical'). One TigerGraph step
     (plus the traced embedding step for vector retrieval); the chunks' doc_ids count as shown."""
     started_at = datetime.now(UTC)
-    t0 = time.perf_counter()
     if _vector_ready(graph):
         from ogr.r2.semantic import embed_query_traced
 
@@ -130,7 +129,8 @@ def retrieve(graph: R2Graph, question: str, k: int, trace: TraceRecorder,
         raise RuntimeError(f"{tool} failed: {result.error[:300]}")
     rows = result.rows[:k]
     ctx.note_shown(rows)
-    trace.local("retrieval", int((time.perf_counter() - t0) * 1000),
+    # a note only: its time is in the query step above and is never counted twice
+    trace.local("retrieval", 0,
                 note=f"{kind} retrieval of the top {k} chunks (" + (
                     "TigerGraph vector index" if kind == "vector"
                     else "TigerGraph text_search, lexical: no embeddings") + ")")
