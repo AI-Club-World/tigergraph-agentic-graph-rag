@@ -1,63 +1,91 @@
 1
-00:00:00,070 --> 00:00:05,112
+00:00:00,023 --> 00:00:05,058
 The problem: many documents, sources that disagree, and facts that are not there
 
 2
-00:00:05,112 --> 00:00:12,439
+00:00:05,058 --> 00:00:12,341
 A typed TigerGraph graph, ten installed GSQL tools, and an agent that plans its own steps
 
 3
-00:00:12,439 --> 00:00:15,445
+00:00:12,341 --> 00:00:15,350
 The Round 2 page: ask a question and watch the agent query TigerGraph live
 
 4
-00:00:15,445 --> 00:00:31,058
+00:00:15,350 --> 00:00:32,900
 A live question: the agent plans, then calls installed GSQL queries on TigerGraph
 
 5
-00:00:31,058 --> 00:00:37,216
+00:00:32,900 --> 00:00:38,997
 Status "answered", with citations: only documents a tool actually returned
 
 6
-00:00:37,216 --> 00:00:46,819
+00:00:38,997 --> 00:00:48,503
 Every model call and every TigerGraph call is a trace step: query, parameters, rows, tokens
 
 7
-00:00:46,819 --> 00:01:05,209
+00:00:48,503 --> 00:01:12,654
 A fact that is not there: the agent searches, then says so
 
 8
-00:01:05,209 --> 00:01:16,102
+00:01:12,654 --> 00:01:23,521
 "not_in_corpus": no answer is invented, and the trace shows how hard it looked
 
 9
-00:01:16,102 --> 00:01:43,422
+00:01:23,521 --> 00:01:51,770
 Conflicting sources: a blog posted later against a signed jury decision
 
 10
-00:01:43,422 --> 00:01:51,509
+00:01:51,770 --> 00:01:59,849
 Source records carry an authority class: a later blog does not override the jury
 
 11
-00:01:51,509 --> 00:01:59,703
+00:01:59,849 --> 00:02:08,020
 A submitted partial answer: two sources disagree (42 against 40) and the corpus gives no reason
 
 12
-00:01:59,703 --> 00:02:06,468
+00:02:08,020 --> 00:02:14,787
 Replay: recorded model responses, TigerGraph queried live: 50 of 50 identical
 
 13
-00:02:06,468 --> 00:02:23,893
+00:02:14,787 --> 00:02:31,212
 Per-question switches: graph traversal off leaves text search only, an ablation
 
 14
-00:02:23,893 --> 00:02:29,454
+00:02:31,212 --> 00:02:36,751
 The page marks the run as non-default: not the submitted configuration
 
 15
-00:02:29,454 --> 00:02:36,471
-Submitted run: 92.8% on the public set, 42 / 2 / 6 on the hidden set, replay 50 of 50
+00:02:36,751 --> 00:02:41,429
+Run it, live (1/6): a read-only check of the live TigerGraph graph against the shipped counts
 
 16
-00:02:36,471 --> 00:02:45,490
+00:02:41,429 --> 00:02:56,745
+Run it (2/6): ./run.sh on three public questions, live against TigerGraph and the model (sped up x4)
+
+17
+00:02:56,745 --> 00:03:01,554
+Run it (3/6): answers with their status, tokens, latency and TigerGraph queries
+
+18
+00:03:01,554 --> 00:03:09,965
+Run it (4/6): record one run: the model responses are saved as it goes (sped up x2)
+
+19
+00:03:09,965 --> 00:03:16,140
+Run it (5/6): strict replay: same answer, no model call, TigerGraph queried live
+
+20
+00:03:16,140 --> 00:03:20,366
+The replay matches the recorded run: status, answer, citations and every query
+
+21
+00:03:20,366 --> 00:03:26,574
+Run it (6/6): the validator recomputes every metric: PASSED
+
+22
+00:03:26,574 --> 00:03:33,592
+Submitted run: 92.8% on the public set, 42 / 2 / 6 on the hidden set, replay 50 of 50
+
+23
+00:03:33,592 --> 00:03:42,612
 Same LLM and graph: agent 92.8%, GraphRAG 70.5%, basic RAG 29.1%, at 2.2x GraphRAG's tokens

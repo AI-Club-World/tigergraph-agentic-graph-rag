@@ -8,7 +8,10 @@
 // Output (in media/video/out/): demo.webm, captions.srt, timeline.json. demo.mp4 is made from demo.webm by ffmpeg
 // (see media/README.md). Captions are injected into the page as an overlay; the SRT is written from the real
 // times at which each caption was shown, so it stays in sync with the recording. Only PUBLIC questions are
-// asked; the hidden question text is never loaded or shown (the hidden tab shows submitted answers only).
+// asked; the hidden question text is never loaded or shown (the hidden tab shows submitted answers only). The
+// command-line segment runs the real commands through media/video/terminal/server.py (a fixed allowlist, output
+// redacted by pattern) and shows their streamed output; waiting is sped up in post (assemble.py), and each sped-up
+// stretch is named in its caption.
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -28,6 +31,12 @@ const Q_BEST = "List Kaori Icho's Olympic titles found in the corpus, with weigh
 const Q_ABSENT = "Who won the women's 4 × 100 metres relay at the 2028 Summer Olympics?"                       // r2-pub-028
 const Q_CONFLICT = "A blog published on July 24 lists Bouchardy third. Does that supersede the athletics jury's result? Explain." // r2-pub-041
 
+import { spawn } from 'node:child_process'
+for (const f of fs.readdirSync('/tmp')) if (/^demo_.*\.jsonl$/.test(f)) fs.rmSync('/tmp/' + f)   // a clean slate for the record/replay demo
+const TERM = 'http://127.0.0.1:8765/term'
+const termServer = spawn('python3', [path.join(here, 'terminal', 'server.py'), '8765'], { stdio: 'ignore' })
+for (let i = 0; i < 50; i++) { try { if ((await fetch(TERM)).ok) break } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 200)) }
+
 const browser = await chromium.launch()
 const ctx = await browser.newContext({
   viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, colorScheme: 'light',
@@ -39,18 +48,11 @@ const now = () => (Date.now() - t0) / 1000
 
 // ---- captions: an overlay in the page, plus the cue list for the SRT
 const cues = []
+const speedups = []   // stretches that assemble.py plays faster: { start, end, factor } in recording seconds
 let current = null
 let currentText = ''
 async function paint() {
   await page.evaluate((text) => {
-    // The page shows the serving model's id in the run metrics and on each trace step. This demo blurs those
-    // two fields (everything else is the unmodified page); the provider name stays visible.
-    if (!document.getElementById('demo-redact')) {
-      const st = document.createElement('style')
-      st.id = 'demo-redact'
-      st.textContent = '.r2-served dd, .r2-trace span.tag[title] { filter: blur(7px); }'
-      document.head.appendChild(st)
-    }
     let d = document.getElementById('demo-caption')
     if (!d) {
       d = document.createElement('div')
@@ -180,8 +182,29 @@ await scrollToRegion('Answer', -30)
 await pause(4)
 await page.getByRole('checkbox', { name: /Graph traversal off/ }).uncheck().catch(() => {})
 
-// ---- 9. results and end
+// ---- 9. from the command line: the real commands, live (see terminal/server.py)
+const run = (id) => page.evaluate((i) => window.runCommand(i), id)
+async function command(id, text, { speed = 0, gap = 2 } = {}) {
+  await caption(speed ? `${text} (sped up x${speed})` : text)
+  const t1 = now()
+  await run(id)
+  if (speed) speedups.push({ start: t1 + 1.6, end: now(), factor: speed })
+  await pause(gap)
+}
+await show(TERM)
+await command('counts', 'Run it, live (1/6): a read-only check of the live TigerGraph graph against the shipped counts', { gap: 3 })
+await command('run', 'Run it (2/6): ./run.sh on three public questions, live against TigerGraph and the model', { speed: 4, gap: 1 })
+await command('summary', 'Run it (3/6): answers with their status, tokens, latency and TigerGraph queries', { gap: 4 })
+await command('record', 'Run it (4/6): record one run: the model responses are saved as it goes', { speed: 2, gap: 1 })
+await command('replay', 'Run it (5/6): strict replay: same answer, no model call, TigerGraph queried live', { gap: 1 })
+await command('replaycheck', 'The replay matches the recorded run: status, answer, citations and every query', { gap: 3 })
+await command('validate', 'Run it (6/6): the validator recomputes every metric: PASSED', { gap: 4 })
+
+// ---- 10. results and end
 await show(card('results'))
+// the serving model's name is read from the submitted metrics.json (llm_providers), not typed into the card
+const metrics = JSON.parse(fs.readFileSync(path.join(here, '..', '..', 'submission', 'round-2', 'metrics.json'), 'utf8'))
+await page.evaluate((m) => { document.getElementById('model').textContent = m }, metrics.public.llm_providers.primary.models[0])
 await caption('Submitted run: 92.8% on the public set, 42 / 2 / 6 on the hidden set, replay 50 of 50')
 await pause(7)
 await show(card('baselines'))
@@ -193,6 +216,7 @@ await pause(3)
 
 await caption('')
 const total = now()
+termServer.kill()
 const video = page.video()
 await ctx.close()
 const src = await video.path()
@@ -207,5 +231,5 @@ const ts = (s) => {
 }
 const srt = cues.map((c, i) => `${i + 1}\n${ts(c.start)} --> ${ts(c.end)}\n${c.text}\n`).join('\n')
 fs.writeFileSync(path.join(OUT, 'captions.srt'), srt)
-fs.writeFileSync(path.join(OUT, 'timeline.json'), JSON.stringify({ total_s: total, cues }, null, 2))
+fs.writeFileSync(path.join(OUT, 'timeline.json'), JSON.stringify({ total_s: total, cues, speedups }, null, 2))
 console.log(`recorded ${total.toFixed(1)} s, ${cues.length} captions`)
