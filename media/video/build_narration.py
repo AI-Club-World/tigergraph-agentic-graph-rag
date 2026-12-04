@@ -32,14 +32,8 @@ SCENES = [
     ([11], "A replay re-uses the recorded model responses, with TigerGraph queried live: fifty of fifty identical."),
     ([12, 13], "Switches work per question. With graph traversal off, the agent has only text search, an ablation. The "
                "page marks the run as non-default, so it is never mistaken for the submitted configuration."),
-    ([14, 15], "Now from the command line, live. First, a read-only check that the live graph matches the shipped counts. "
-               "Then run dot S H on three public questions, sped up four times."),
-    ([16], "Each answer's status, tokens, latency and TigerGraph queries."),
-    ([17, 18, 19], "Next we record a run, then replay it strictly: the same answer, no model call, TigerGraph queried "
-                   "live. The replay matches status, answer, citations and every query."),
-    ([20], "The validator recomputes every metric from the answer files, and passes."),
-    ([21], "Ninety-two point eight percent on the public set, and all fifty hidden questions answered."),
-    ([22], "On the same model and graph, GraphRAG scores seventy point five, and basic RAG twenty-nine point one."),
+    ([14], "Ninety-two point eight percent on the public set, and all fifty hidden questions answered."),
+    ([15], "On the same model and graph, GraphRAG scores seventy point five, and basic RAG twenty-nine point one."),
     ([], "Code and traces on GitHub."),
 ]
 

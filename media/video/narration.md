@@ -15,7 +15,7 @@ in this folder. Files used here:
 
 ## 1. The timed script
 
-16 scenes, 346 words, 2,059 characters, paced at about 140 to 150 words per minute (2.4 words
+12 scenes, 269 words, 1,592 characters, paced at about 140 to 150 words per minute (2.4 words
 per second). Each scene starts 0.2 s after its first caption appears and ends before the next scene starts; the video
 is 4:45.6 long. Numbers are spelled out so a text-to-speech voice reads them naturally. The model that
 produced the answers is named on screen in the video (in the trace and on the results card), so the script says "the
@@ -32,24 +32,19 @@ model" and does not repeat its name.
 | 7 | 2:00.0 | 8.2 s | 17 | A submitted partial answer reports two sources, forty-two and forty, and says the corpus gives no reason. |
 | 8 | 2:08.2 | 6.8 s | 15 | A replay re-uses the recorded model responses, with TigerGraph queried live: fifty of fifty identical. |
 | 9 | 2:15.0 | 22.0 s | 32 | Switches work per question. With graph traversal off, the agent has only text search, an ablation. The page marks the run as non-default, so it is never mistaken for the submitted configuration. |
-| 10 | 2:36.9 | 20.0 s | 31 | Now from the command line, live. First, a read-only check that the live graph matches the shipped counts. Then run dot S H on three public questions, sped up four times. |
-| 11 | 2:56.9 | 4.8 s | 8 | Each answer's status, tokens, latency and TigerGraph queries. |
-| 12 | 3:01.8 | 18.8 s | 27 | Next we record a run, then replay it strictly: the same answer, no model call, TigerGraph queried live. The replay matches status, answer, citations and every query. |
-| 13 | 3:20.6 | 6.2 s | 11 | The validator recomputes every metric from the answer files, and passes. |
-| 14 | 3:26.8 | 7.0 s | 14 | Ninety-two point eight percent on the public set, and all fifty hidden questions answered. |
-| 15 | 3:33.8 | 9.0 s | 17 | On the same model and graph, GraphRAG scores seventy point five, and basic RAG twenty-nine point one. |
-| 16 | 3:42.8 | 2.8 s | 5 | Code and traces on GitHub. |
+| 10 | 2:36.9 | 7.0 s | 14 | Ninety-two point eight percent on the public set, and all fifty hidden questions answered. |
+| 11 | 2:44.0 | 9.0 s | 17 | On the same model and graph, GraphRAG scores seventy point five, and basic RAG twenty-nine point one. |
+| 12 | 2:53.0 | 2.8 s | 5 | Code and traces on GitHub. |
 
-Scene 1 covers the title card, scene 2 the architecture, scene 3 the app, and the last three the results, the
-baselines and the end card. The command-line scenes (10 to 13) are partly sped up in the video, as their captions say,
-so the narration describes what is happening rather than reading the screen.
+Scene 1 covers the title card, scene 2 the architecture, scenes 3 to 9 the web page, and the last three the results, the
+baselines and the end card.
 
 ## 2. Add a voice with a free text-to-speech website
 
 1. Open `narration.txt`. Each scene is a short block headed "Scene n".
 2. In a free text-to-speech tool, choose an English voice at a normal speaking rate and paste **one scene at a time**
    (the clips must stay separate so they can be placed at their start times). Download each as `narration_1.mp3`,
-   `narration_2.mp3`, ... `narration_16.mp3`, in scene order, into one folder.
+   `narration_2.mp3`, ... `narration_12.mp3`, in scene order, into one folder.
 3. Listen to each clip: if a clip is longer than the "Time available" in the table above, lower the speaking rate's
    slowness or shorten the sentence; `scripts/mux_narration.sh` prints a warning when a clip runs into the next scene.
 4. Put the clips on the video with `scripts/mux_narration.sh` (section 4) or in a free editor (section 3).
@@ -61,7 +56,7 @@ site's current terms before you rely on a limit or publish the audio**):
 |---|---|---|
 | TTSMaker (ttsmaker.com), free web tool | Paste a scene, pick an English voice, download the MP3 | Characters allowed per request and per day; whether the licence allows your use and whether it asks for credit |
 | Microsoft Clipchamp (clipchamp.com), free editor | Its editor has a text-to-speech feature: add a text-to-speech item, paste a scene, pick a voice; it can also place the clips on the timeline | Which voices and export resolution your plan includes; sign-in is needed |
-| ElevenLabs free tier (elevenlabs.io) | Generate each scene, download the MP3 | The free tier has a small monthly character allowance (about 2,059 characters are needed here) and its terms on attribution and commercial use differ from paid plans |
+| ElevenLabs free tier (elevenlabs.io) | Generate each scene, download the MP3 | The free tier has a small monthly character allowance (about 1,592 characters are needed here) and its terms on attribution and commercial use differ from paid plans |
 | Canva free plan (canva.com) | Its text-to-speech or voiceover features, where your plan offers them, can produce each scene's audio | Whether the feature is available on the free plan and any limits on audio length |
 
 ## 3. Align the audio in a free editor
@@ -75,14 +70,14 @@ example scene 3 at 0:12.5), and export at 1280x720.
 
 ## 4. Align the audio with one ffmpeg command
 
-With the clips in a folder (`narration_1.mp3` ... `narration_16.mp3`), from `media/video/`:
+With the clips in a folder (`narration_1.mp3` ... `narration_12.mp3`), from `media/video/`:
 
 ```bash
 scripts/mux_narration.sh mp3 /path/to/your/clips demo_narrated.mp4      # use "wav" instead of "mp3" for WAV files
 ```
 
 The script reads `narration.json`, delays each clip to its scene start with `adelay`, mixes them and copies the
-video stream unchanged. The exact filter it builds is, for the first three clips (it generates all 16):
+video stream unchanged. The exact filter it builds is, for the first three clips (it generates all 12):
 
 ```bash
 ffmpeg -y -i demo.mp4 -i narration_1.mp3 -i narration_2.mp3 -i narration_3.mp3 \

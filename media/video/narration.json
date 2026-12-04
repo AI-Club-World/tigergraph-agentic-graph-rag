@@ -97,49 +97,6 @@
   {
     "n": 10,
     "start": 156.95,
-    "text": "Now from the command line, live. First, a read-only check that the live graph matches the shipped counts. Then run dot S H on three public questions, sped up four times.",
-    "captions": [
-      "Run it, live (1/6): a read-only check of the live TigerGraph graph against the shipped counts",
-      "Run it (2/6): ./run.sh on three public questions, live against TigerGraph and the model (sped up x4)"
-    ],
-    "slot_s": 20.0,
-    "words": 31
-  },
-  {
-    "n": 11,
-    "start": 176.94,
-    "text": "Each answer's status, tokens, latency and TigerGraph queries.",
-    "captions": [
-      "Run it (3/6): answers with their status, tokens, latency and TigerGraph queries"
-    ],
-    "slot_s": 4.8,
-    "words": 8
-  },
-  {
-    "n": 12,
-    "start": 181.75,
-    "text": "Next we record a run, then replay it strictly: the same answer, no model call, TigerGraph queried live. The replay matches status, answer, citations and every query.",
-    "captions": [
-      "Run it (4/6): record one run: the model responses are saved as it goes (sped up x2)",
-      "Run it (5/6): strict replay: same answer, no model call, TigerGraph queried live",
-      "The replay matches the recorded run: status, answer, citations and every query"
-    ],
-    "slot_s": 18.8,
-    "words": 27
-  },
-  {
-    "n": 13,
-    "start": 200.57,
-    "text": "The validator recomputes every metric from the answer files, and passes.",
-    "captions": [
-      "Run it (6/6): the validator recomputes every metric: PASSED"
-    ],
-    "slot_s": 6.2,
-    "words": 11
-  },
-  {
-    "n": 14,
-    "start": 206.77,
     "text": "Ninety-two point eight percent on the public set, and all fifty hidden questions answered.",
     "captions": [
       "Submitted run: 92.8% on the public set, 42 / 2 / 6 on the hidden set, replay 50 of 50"
@@ -148,8 +105,8 @@
     "words": 14
   },
   {
-    "n": 15,
-    "start": 213.79,
+    "n": 11,
+    "start": 163.97,
     "text": "On the same model and graph, GraphRAG scores seventy point five, and basic RAG twenty-nine point one.",
     "captions": [
       "Same LLM and graph: agent 92.8%, GraphRAG 70.5%, basic RAG 29.1%, at 2.2x GraphRAG's tokens"
@@ -158,8 +115,8 @@
     "words": 17
   },
   {
-    "n": 16,
-    "start": 222.81,
+    "n": 12,
+    "start": 172.99,
     "text": "Code and traces on GitHub.",
     "captions": [],
     "slot_s": 2.8,
