@@ -68,13 +68,27 @@ On the public set the agent scores **92.8%**, self-scored with a fact-level, par
 
 ## Baselines: basic RAG and GraphRAG (same LLM)
 
-> **PLACEHOLDER: numbers pending.** This section will be filled from `submission/round-2/baselines/COMPARISON.md` when the baseline runs are complete: a basic text-retrieval RAG baseline and a GraphRAG baseline, both on the same LLM and the same public questions as the agent above.
->
-> | System | Accuracy (same scorer) | Tokens per question | Latency |
-> |---|---|---|---|
-> | Basic RAG | *pending* | *pending* | *pending* |
-> | GraphRAG (single graph query) | *pending* | *pending* | *pending* |
-> | Agentic GraphRAG (this work) | 92.8% | 14,946 | 11.7 s avg |
+To see what the loop and the tools add, we ran two deliberately simple baselines on the 50 public questions, with the same LLM (pinned, no failover to another model), the same TigerGraph graph, the same answer format and the same scorer. **GraphRAG** makes one model call that picks a single graph tool, runs that query together with the top-5 text chunks, and makes a second call to write the answer. **Basic RAG** retrieves the top-5 chunks and makes one model call. Both are fixed pipelines: no loop, no follow-up queries.
+
+| Public set, same model and graph | Agent (submitted) | GraphRAG | Basic RAG |
+|---|---:|---:|---:|
+| Accuracy, partial credit | **92.8%** | 70.5% | 29.1% |
+| Exact (score 1.0), of 50 | 38 | 21 | 9 |
+| Status correct, of 50 | 48 | 34 | 18 |
+| Tokens per question | 14,946 | 6,750 | 3,407 |
+| Latency avg / p95 | 11.7 s / 24.1 s | 14.1 s / 34.3 s | 7.1 s / 21.5 s |
+| LLM calls per question | 2.94 | 2.00 | 1.00 |
+
+The agent costs about 2.2 times GraphRAG's tokens (and 4.4 times basic RAG's) for 22 more accuracy points (64 more than basic RAG), and it gets the status right on 48 of 50 questions against 34 and 18. The difference is structural: a fixed pipeline gets one retrieval step, while the agent can query again, compare and rank across results, and decide when it has looked enough.
+
+Caveats, stated plainly:
+
+- Basic RAG used lexical retrieval (the TigerGraph keyword search with the question's own words), because the embedding service was not available for these runs. A semantic index could retrieve differently.
+- The baselines are deliberately simple and untuned (one prompt, top-5 chunks), to isolate what the loop and tools add. They are not the strongest possible versions of these systems.
+- These are single runs, scored by our own scorer. The agent's own repeated runs varied by about three points, so only large gaps mean anything.
+- The agent's latency was measured on a different day from the baselines', through a provider whose response times vary with load, so latency differences are indicative only.
+
+The full comparison, with answers, traces and recorded model responses for each baseline, is in [`submission/round-2/baselines/COMPARISON.md`](https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/round-2/submission/round-2/baselines/COMPARISON.md).
 
 ## Run it
 

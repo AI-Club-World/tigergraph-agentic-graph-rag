@@ -6,15 +6,16 @@ Non-code artifacts for the submission: a blog post, social posts and a demo vide
 | Item | File | What it is |
 |---|---|---|
 | Blog post | [`blog/agentic-graphrag-on-tigergraph.md`](blog/agentic-graphrag-on-tigergraph.md) | About 1,300 words for a jury and developer audience: the problem, why a graph, the architecture, the agent loop, reproducibility, what did not work, results, how to run it. Three diagrams in `blog/img/`. |
-| Social posts | [`social/posts.md`](social/posts.md) | A LinkedIn post, an X thread (6 posts, character counts shown), a short version, hashtags and the image to attach (`social/architecture.png`, `social/ui-answer.png`). |
-| Demo video | [`video/demo.mp4`](video/demo.mp4), [`video/script.md`](video/script.md), [`video/captions.srt`](video/captions.srt), [`video/record_demo.mjs`](video/record_demo.mjs) | A captioned screen recording of the real system, 3:03, 1280x720, 5.5 MB, no narration audio: storyboard, subtitles and the script that records it. Ten legibility stills are in `video/stills/`; the title and results cards are in `video/cards/`. |
+| Social posts | [`social/posts.md`](social/posts.md) | A LinkedIn post, an X thread (7 posts, character counts shown), a short version, hashtags and the image to attach (`social/architecture.png`, `social/ui-answer.png`). |
+| Demo video | [`video/demo.mp4`](video/demo.mp4), [`video/script.md`](video/script.md), [`video/captions.srt`](video/captions.srt), [`video/record_demo.mjs`](video/record_demo.mjs) | A captioned screen recording of the real system, 2:49, 1280x720, 5.3 MB, no narration audio: storyboard, subtitles and the script that records it. Twelve legibility stills are in `video/stills/`; the title and results cards are in `video/cards/`. |
 
-## Placeholder to fill
+## Baselines
 
-The blog post and the social posts each contain a clearly marked placeholder, **"Baselines: basic RAG and GraphRAG
-(same LLM)"**. Fill it from `submission/round-2/baselines/COMPARISON.md` when that file exists, and do not publish
-either text with the placeholder unfilled. The video has no baseline slide: its results card shows the agent's own
-numbers (`submission/round-2/metrics.json`); add a row to `video/cards/results.html` and re-record if wanted.
+The blog post (section "Baselines: basic RAG and GraphRAG (same LLM)"), the posts and the video's baselines card carry
+the comparison from [`submission/round-2/baselines/COMPARISON.md`](../submission/round-2/baselines/COMPARISON.md):
+agent 92.8%, GraphRAG 70.5%, basic RAG 29.1% (partial-credit accuracy, public set, same LLM and graph), at about
+2.2 times GraphRAG's tokens. The caveats are stated alongside: single runs, deliberately simple baselines, basic RAG
+on lexical retrieval because the embedding service was unavailable, latency measured on different days.
 
 ## Where the numbers come from
 

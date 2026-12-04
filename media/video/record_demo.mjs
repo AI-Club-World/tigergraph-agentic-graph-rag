@@ -97,18 +97,18 @@ async function waitResult() {
 // ---- 1. title card
 await show(card('title'))
 await caption('The problem: many documents, sources that disagree, and facts that are not there')
-await pause(7)
+await pause(5)
 
 // ---- 2. architecture card
 await show(card('architecture'))
 await caption('A typed TigerGraph graph, ten installed GSQL tools, and an agent that plans its own steps')
-await pause(9)
+await pause(7)
 
 // ---- 3. the app
 await show(BASE)
 await page.getByRole('textbox', { name: 'Question' }).waitFor({ timeout: 30000 })
 await caption('The Round 2 page: ask a question and watch the agent query TigerGraph live')
-await pause(4)
+await pause(3)
 
 // ---- 4. a live question: trace, TigerGraph steps, citations
 await caption('A live question: the agent plans, then calls installed GSQL queries on TigerGraph')
@@ -122,12 +122,12 @@ await page.evaluate(() => { document.getElementById('demo-caption').style.displa
 await page.screenshot({ path: path.join(OUT, 'ui-answer.png') })   // a still for the social post, without the caption bar
 await paint()
 const chip = page.locator('[aria-label="Citations"] .cite-toggle').first()
-if (await chip.count()) { await chip.click(); await pause(3) }
+if (await chip.count()) { await chip.click(); await pause(2) }
 await caption('Every model call and every TigerGraph call is a trace step: query, parameters, rows, tokens')
 await scrollToRegion('Trace', -20)
-await pause(3)
+await pause(2.5)
 await scrollTo((await page.evaluate(() => window.scrollY)) + 260)
-await pause(3)
+await pause(2.5)
 
 // ---- 5. not_in_corpus
 await scrollTo(0)
@@ -137,9 +137,9 @@ await waitResult()
 await pause(1)
 await caption('"not_in_corpus": no answer is invented, and the trace shows how hard it looked')
 await scrollToRegion('Answer', -30)
-await pause(4)
+await pause(3)
 await scrollToRegion('Trace', -20)
-await pause(4)
+await pause(3)
 
 // ---- 6. conflicting sources
 await scrollTo(0)
@@ -149,7 +149,7 @@ await waitResult()
 await pause(1)
 await caption('Source records carry an authority class: a later blog does not override the jury')
 await scrollToRegion('Answer', -30)
-await pause(6)
+await pause(5)
 
 // ---- 7. submitted answers and replay
 await scrollTo(0)
@@ -159,12 +159,12 @@ await page.getByLabel('Submitted question').selectOption('r2-pub-047')
 await caption('A submitted partial answer: two sources disagree (42 against 40) and the corpus gives no reason')
 await pause(1)
 await scrollToRegion('Answer', -30).catch(() => {})
-await pause(5)
+await pause(4)
 await scrollTo(0)
 await page.getByRole('button', { name: 'Hidden set' }).click()
 await page.getByText('Replay command (command line)').click()
 await caption('Replay: recorded model responses, TigerGraph queried live: 50 of 50 identical')
-await pause(7)
+await pause(5.5)
 
 // ---- 8. switches
 await page.getByRole('button', { name: 'Ask a question' }).click()
@@ -177,16 +177,19 @@ await waitResult()
 await pause(1)
 await caption('The page marks the run as non-default: not the submitted configuration')
 await scrollToRegion('Answer', -30)
-await pause(5)
+await pause(4)
 await page.getByRole('checkbox', { name: /Graph traversal off/ }).uncheck().catch(() => {})
 
 // ---- 9. results and end
 await show(card('results'))
 await caption('Submitted run: 92.8% on the public set, 42 / 2 / 6 on the hidden set, replay 50 of 50')
-await pause(10)
+await pause(7)
+await show(card('baselines'))
+await caption('Same LLM and graph: agent 92.8%, GraphRAG 70.5%, basic RAG 29.1%, at 2.2x GraphRAG\'s tokens')
+await pause(9)
 await show(card('end'))
 await caption('')
-await pause(4)
+await pause(3)
 
 await caption('')
 const total = now()
