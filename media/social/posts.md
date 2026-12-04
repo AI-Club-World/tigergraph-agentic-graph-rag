@@ -18,7 +18,7 @@ How it works:
 
 On the public set it scores 92.8% (self-scored, status must match). We also measured 20 ideas that did not make the cut and wrote down why: compact tool results cost 15 accuracy points, a model-chosen shortcut lost 5.
 
-Same LLM, same graph, public set: the agent 92.8%, GraphRAG 70.5%, basic RAG 29.1%. The agent costs about 2.2x GraphRAG's tokens for 22 more points. (Single runs; the baselines are deliberately simple.)
+Same LLM (nvidia/nemotron-3.5-super-vl-120b-a12b), same graph, public set: the agent 92.8%, GraphRAG 70.5%, basic RAG 29.1%. The agent costs about 2.2x GraphRAG's tokens for 22 more points. (Single runs; the baselines are deliberately simple.)
 
 Code, traces and the full decision record: https://github.com/AI-Club-World/tigergraph-agentic-graph-rag
 

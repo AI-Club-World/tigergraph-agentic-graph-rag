@@ -64,7 +64,7 @@ The full ledger, with every number and its source, is in [`docs/round-2/DESIGN-D
 | Public (50 questions) | 44 / 2 / 4 | 14,946 | 2.94 / 2.80 | 11.7 s / 10.8 s / 24.1 s |
 | Hidden (50 questions) | 42 / 2 / 6 | 16,778 | 3.00 / 3.16 | 12.1 s / 9.8 s / 27.0 s |
 
-Every number here comes from one model served through the NVIDIA hosted API at temperature 0; its exact name is recorded in `metrics.json` (`llm_providers`) and on every trace step. On the public set the agent scores **92.8%**, self-scored with a fact-level, partial-credit scorer in which the status must also match. Hidden accuracy is not computed by us. Six questions about conflicting LA 2028 sources account for 6.0 of the 7.2 points lost; the other 1.2 are near-misses on long list questions. Conflicting sources remain the largest open problem.
+Every number here comes from one model, `nvidia/nemotron-3.5-super-vl-120b-a12b`, served through the NVIDIA hosted API at temperature 0; the same name is recorded in `metrics.json` (`llm_providers`) and on every trace step. On the public set the agent scores **92.8%**, self-scored with a fact-level, partial-credit scorer in which the status must also match. Hidden accuracy is not computed by us. Six questions about conflicting LA 2028 sources account for 6.0 of the 7.2 points lost; the other 1.2 are near-misses on long list questions. Conflicting sources remain the largest open problem.
 
 ## Baselines: basic RAG and GraphRAG (same LLM)
 
