@@ -92,10 +92,21 @@ def done_qids(path: str | Path) -> set[str]:
     return out
 
 
+def answer_function(pipeline: str) -> Callable[..., AnswerRecord]:
+    """The per-question function of a pipeline: the agent (default) or one of the two baselines."""
+    if pipeline == "agent":
+        return answer_question
+    from ogr.r2 import baselines
+
+    return {"rag": baselines.answer_question_rag, "graphrag": baselines.answer_question_graphrag}[pipeline]
+
+
 def run_questions(questions: list[dict], out: str | Path, graph: R2Graph, model: Any,
                   config: RunConfig | None = None, *, querylog: QueryLog | None = None, workers: int = 1,
-                  on_record: Callable[[AnswerRecord], None] | None = None) -> dict[str, Any]:
+                  on_record: Callable[[AnswerRecord], None] | None = None,
+                  pipeline: str = "agent") -> dict[str, Any]:
     """Answer every question not already in `out`; return a summary dict."""
+    answer = answer_function(pipeline)
     config = config or get_default_config()
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -107,7 +118,7 @@ def run_questions(questions: list[dict], out: str | Path, graph: R2Graph, model:
     failed: list[str] = []
 
     def one(q: dict) -> None:
-        rec = answer_question(q["qid"], q["question"], graph, model, config, querylog=querylog)
+        rec = answer(q["qid"], q["question"], graph, model, config, querylog=querylog)
         with lock:
             if rec.error:
                 # Not written: the next run (resume) retries it.
