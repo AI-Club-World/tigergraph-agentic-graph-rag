@@ -1,0 +1,60 @@
+<svg class="diagram" viewBox="0 0 900 270" role="img" aria-labelledby="reproT" xmlns="http://www.w3.org/2000/svg" width="900" height="270">
+<style>
+text{font-family:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;fill:#1d2321}
+.chart .tick{font:11px ui-monospace,Menlo,Consolas,monospace;fill:#5d6763}
+.chart .rowlab{font-size:12.5px}
+.chart .val{font:11px ui-monospace,Menlo,Consolas,monospace;fill:#5d6763}
+.chart .grid{stroke:#d5dbd8;stroke-width:1}
+.chart .zero{stroke:#1d2321;stroke-width:1.2;stroke-dasharray:3 3}
+.chart .ci{stroke-width:3;stroke-linecap:round}
+.ci.pos{stroke:#0f7b6c}.ci.neg{stroke:#b4472f}.ci.nil{stroke:#7a8580}
+.pt.pos{fill:#0f7b6c}.pt.neg{fill:#b4472f}.pt.nil{fill:#7a8580}
+.diagram .box{fill:#ffffff;stroke:#d5dbd8;stroke-width:1.5}
+.diagram .core{fill:#e7f3f0;stroke:#0f7b6c;stroke-width:1.5}
+.diagram .arrow{stroke:#5d6763;stroke-width:1.5;fill:none}
+.diagram .ah{fill:#5d6763}
+.diagram .mk{font:600 11px ui-monospace,Menlo,Consolas,monospace}
+.diagram .small{font-size:11.5px;fill:#5d6763}
+.diagram .tag-pos{fill:#0f7b6c}.diagram .tag-neg{fill:#b4472f}.diagram .tag-nil{fill:#7a8580}
+.chart .small2{font-size:12px;fill:#5d6763}
+.chart .inb{font:600 11px ui-monospace,Menlo,Consolas,monospace;fill:#f6f7f5}
+.chart .inf{font:600 11px ui-monospace,Menlo,Consolas,monospace;fill:#1d2321}
+</style>
+<rect x="0.5" y="0.5" width="899.0" height="269.0" rx="8" fill="#ffffff" stroke="#d5dbd8"/>
+<title id="reproT">How a submitted answer can be reproduced and checked</title>
+<defs><marker id="arD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+<rect x="20" y="40" width="156" height="104" rx="8" class="box"/>
+<text x="98.0" y="62" text-anchor="middle">Code and settings</text>
+<text x="98.0" y="80" text-anchor="middle" class="small">tag round2-submission</text>
+<text x="98.0" y="96" text-anchor="middle" class="small">requirements.lock</text>
+<text x="98.0" y="112" text-anchor="middle" class="small">.env.example</text>
+<path d="M176,92 L196,92" class="arrow" marker-end="url(#arD)"/>
+<rect x="196" y="40" width="156" height="104" rx="8" class="box"/>
+<text x="274.0" y="62" text-anchor="middle">Run</text>
+<text x="274.0" y="80" text-anchor="middle" class="small">FRESH run.sh, both sets,</text>
+<text x="274.0" y="96" text-anchor="middle" class="small">same code and settings</text>
+<text x="274.0" y="112" text-anchor="middle" class="small">temperature 0</text>
+<path d="M352,92 L372,92" class="arrow" marker-end="url(#arD)"/>
+<rect x="372" y="40" width="156" height="104" rx="8" class="box"/>
+<text x="450.0" y="62" text-anchor="middle">Record</text>
+<text x="450.0" y="80" text-anchor="middle" class="small">every step traced;</text>
+<text x="450.0" y="96" text-anchor="middle" class="small">150 hidden-run model</text>
+<text x="450.0" y="112" text-anchor="middle" class="small">responses recorded</text>
+<path d="M528,92 L548,92" class="arrow" marker-end="url(#arD)"/>
+<rect x="548" y="40" width="156" height="104" rx="8" class="core"/>
+<text x="626.0" y="62" text-anchor="middle">Strict replay</text>
+<text x="626.0" y="80" text-anchor="middle" class="small">cache + live TigerGraph:</text>
+<text x="626.0" y="96" text-anchor="middle" class="small">50 of 50 identical</text>
+<text x="626.0" y="112" text-anchor="middle" class="small">answers, citations,</text>
+<text x="626.0" y="128" text-anchor="middle" class="small">query sequences</text>
+<path d="M704,92 L724,92" class="arrow" marker-end="url(#arD)"/>
+<rect x="724" y="40" width="156" height="104" rx="8" class="core"/>
+<text x="802.0" y="62" text-anchor="middle">Validate</text>
+<text x="802.0" y="80" text-anchor="middle" class="small">validate_submission</text>
+<text x="802.0" y="96" text-anchor="middle" class="small">recomputes every metric;</text>
+<text x="802.0" y="112" text-anchor="middle" class="small">query log lines =</text>
+<text x="802.0" y="128" text-anchor="middle" class="small">TigerGraph steps (298)</text>
+<text x="450" y="176" text-anchor="middle">Golden-file tests: the default prompt and tool specs equal those of the run that produced the answers.</text>
+<text x="450" y="200" text-anchor="middle" class="small">The tag sits on a later commit than the run (see "Code after this run" in submission/round-2/RUN-INFO.md); the answer path is unchanged.</text>
+<text x="450" y="224" text-anchor="middle" class="small">Graph determinism: 140 stored TigerGraph calls (129 distinct), each re-executed twice: identical rows, two differ in row order only.</text>
+</svg>

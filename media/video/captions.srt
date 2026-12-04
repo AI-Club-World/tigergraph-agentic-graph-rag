@@ -1,0 +1,59 @@
+1
+00:00:00,035 --> 00:00:07,089
+The problem: many documents, sources that disagree, and facts that are not there
+
+2
+00:00:07,089 --> 00:00:16,606
+A typed TigerGraph graph, ten installed GSQL tools, and an agent that plans its own steps
+
+3
+00:00:16,606 --> 00:00:20,625
+The Round 2 page: ask a question and watch the agent query TigerGraph live
+
+4
+00:00:20,625 --> 00:00:32,130
+A live question: the agent plans, then calls installed GSQL queries on TigerGraph
+
+5
+00:00:32,130 --> 00:00:39,229
+Status "answered", with citations: only documents a tool actually returned
+
+6
+00:00:39,229 --> 00:00:49,821
+Every model call and every TigerGraph call is a trace step: query, parameters, rows, tokens
+
+7
+00:00:49,821 --> 00:01:14,072
+A fact that is not there: the agent searches, then says so
+
+8
+00:01:14,072 --> 00:01:26,987
+"not_in_corpus": no answer is invented, and the trace shows how hard it looked
+
+9
+00:01:26,987 --> 00:01:56,392
+Conflicting sources: a blog posted later against a signed jury decision
+
+10
+00:01:56,392 --> 00:02:05,494
+Source records carry an authority class: a later blog does not override the jury
+
+11
+00:02:05,494 --> 00:02:14,671
+A submitted partial answer: two sources disagree (42 against 40) and the corpus gives no reason
+
+12
+00:02:14,671 --> 00:02:22,936
+Replay: recorded model responses, TigerGraph queried live: 50 of 50 identical
+
+13
+00:02:22,936 --> 00:02:41,522
+Per-question switches: graph traversal off leaves text search only, an ablation
+
+14
+00:02:41,522 --> 00:02:48,075
+The page marks the run as non-default: not the submitted configuration
+
+15
+00:02:48,075 --> 00:02:58,101
+Submitted run: 92.8% on the public set, 42 / 2 / 6 on the hidden set, replay 50 of 50
