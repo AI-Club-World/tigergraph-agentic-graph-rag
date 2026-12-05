@@ -81,6 +81,20 @@ answer from the shipped files. `POST /r2/ask` answers the same question over the
 
 Tests and lint: `cd backend && ruff check src tests && python3 -m pytest -q -p no:cacheprovider`.
 
+## Submission checklist
+
+Where each Round 2 form item is (paths relative to the repository root; the numbers are in the linked files):
+
+| Form item | Where |
+|---|---|
+| Repo link, architecture README | this file: [Architecture](#architecture) and [Approach](#approach) |
+| Build, run, environment, lockfile | [`build.sh`](build.sh), [`run.sh`](run.sh), [`backend/requirements.lock`](backend/requirements.lock), [`.env.example`](.env.example) |
+| Answers to the public and hidden questions | [`submission/round-2/answers_public.jsonl`](submission/round-2/answers_public.jsonl), [`submission/round-2/answers_hidden.jsonl`](submission/round-2/answers_hidden.jsonl) |
+| Summary of both runs | [`submission/round-2/metrics.json`](submission/round-2/metrics.json) |
+| Accuracy, tokens and latency, three pipelines | [`submission/round-2/BENCHMARK.md`](submission/round-2/BENCHMARK.md) |
+| TigerGraph query log | [`submission/round-2/tg_query_log.jsonl`](submission/round-2/tg_query_log.jsonl) |
+| Vertex and edge counts by type | [`submission/round-2/graph_counts.json`](submission/round-2/graph_counts.json) |
+
 ## Attribution and licence
 
 The corpus is derived from English Wikipedia (CC BY-SA 4.0), plus fictional LA 2028 documents supplied by the

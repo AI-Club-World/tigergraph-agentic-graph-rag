@@ -1,0 +1,160 @@
+{
+  "generated_by": "scripts/benchmark_summary.py",
+  "set": "public",
+  "questions": 50,
+  "form": [
+    {
+      "pipeline": "Basic RAG",
+      "accuracy_pct": 29.1,
+      "tokens_per_question": 3407,
+      "latency_s": 7.1
+    },
+    {
+      "pipeline": "GraphRAG",
+      "accuracy_pct": 70.5,
+      "tokens_per_question": 6750,
+      "latency_s": 14.1
+    },
+    {
+      "pipeline": "Agentic GraphRAG",
+      "accuracy_pct": 92.8,
+      "tokens_per_question": 14946,
+      "latency_s": 11.7
+    }
+  ],
+  "pipelines": {
+    "rag": {
+      "label": "Basic RAG",
+      "accuracy_pct": 29.1,
+      "tokens_per_question": 3406.88,
+      "latency_s": 7.1059399999999995,
+      "not_in_corpus_answers": 23,
+      "models": [
+        "nvidia/nemotron-3.5-super-vl-120b-a12b"
+      ],
+      "measured": "2026-12-04",
+      "folder": "baselines/rag",
+      "files": [
+        "baselines/rag/answers_public.jsonl",
+        "baselines/rag/score_public.json",
+        "baselines/rag/metrics.json"
+      ]
+    },
+    "graphrag": {
+      "label": "GraphRAG",
+      "accuracy_pct": 70.5,
+      "tokens_per_question": 6750.24,
+      "latency_s": 14.13176,
+      "not_in_corpus_answers": 7,
+      "models": [
+        "nvidia/nemotron-3.5-super-vl-120b-a12b"
+      ],
+      "measured": "2026-12-04",
+      "folder": "baselines/graphrag",
+      "files": [
+        "baselines/graphrag/answers_public.jsonl",
+        "baselines/graphrag/score_public.json",
+        "baselines/graphrag/metrics.json"
+      ]
+    },
+    "agent": {
+      "label": "Agentic GraphRAG",
+      "accuracy_pct": 92.8,
+      "tokens_per_question": 14946.0,
+      "latency_s": 11.74216,
+      "not_in_corpus_answers": 4,
+      "models": [
+        "nvidia/nemotron-3.5-super-vl-120b-a12b"
+      ],
+      "measured": "2026-11-30",
+      "folder": ".",
+      "files": [
+        "answers_public.jsonl",
+        "score_public.json",
+        "metrics.json"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "check": "Basic RAG: question count",
+      "ok": true,
+      "detail": "50 answer rows, 50 distinct qids"
+    },
+    {
+      "check": "Basic RAG: qids equal the public question set",
+      "ok": true,
+      "detail": "50 of 50 public qids matched"
+    },
+    {
+      "check": "Basic RAG: accuracy equals the mean of per-question scores",
+      "ok": true,
+      "detail": "score file 29.1, recomputed 29.08"
+    },
+    {
+      "check": "Basic RAG: tokens per question equal metrics.json",
+      "ok": true,
+      "detail": "computed 3406.9, metrics 3406.9"
+    },
+    {
+      "check": "Basic RAG: latency equals metrics.json",
+      "ok": true,
+      "detail": "computed 7105.9 ms, metrics 7105.9 ms"
+    },
+    {
+      "check": "GraphRAG: question count",
+      "ok": true,
+      "detail": "50 answer rows, 50 distinct qids"
+    },
+    {
+      "check": "GraphRAG: qids equal the public question set",
+      "ok": true,
+      "detail": "50 of 50 public qids matched"
+    },
+    {
+      "check": "GraphRAG: accuracy equals the mean of per-question scores",
+      "ok": true,
+      "detail": "score file 70.5, recomputed 70.50"
+    },
+    {
+      "check": "GraphRAG: tokens per question equal metrics.json",
+      "ok": true,
+      "detail": "computed 6750.2, metrics 6750.2"
+    },
+    {
+      "check": "GraphRAG: latency equals metrics.json",
+      "ok": true,
+      "detail": "computed 14131.8 ms, metrics 14131.8 ms"
+    },
+    {
+      "check": "Agentic GraphRAG: question count",
+      "ok": true,
+      "detail": "50 answer rows, 50 distinct qids"
+    },
+    {
+      "check": "Agentic GraphRAG: qids equal the public question set",
+      "ok": true,
+      "detail": "50 of 50 public qids matched"
+    },
+    {
+      "check": "Agentic GraphRAG: accuracy equals the mean of per-question scores",
+      "ok": true,
+      "detail": "score file 92.8, recomputed 92.80"
+    },
+    {
+      "check": "Agentic GraphRAG: tokens per question equal metrics.json",
+      "ok": true,
+      "detail": "computed 14946.0, metrics 14946.0"
+    },
+    {
+      "check": "Agentic GraphRAG: latency equals metrics.json",
+      "ok": true,
+      "detail": "computed 11742.2 ms, metrics 11742.2 ms"
+    },
+    {
+      "check": "same LLM in all three pipelines (metrics.json)",
+      "ok": true,
+      "detail": "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    }
+  ]
+}

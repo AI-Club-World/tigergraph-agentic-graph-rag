@@ -71,4 +71,6 @@ hosted API or the Kaggle server, and the exact reproduction commands, are in [RU
 
 Baselines on the same model, graph and public questions (basic RAG and GraphRAG, with all their files): [`submission/round-2/baselines/COMPARISON.md`](../../submission/round-2/baselines/COMPARISON.md).
 
+Form values for the three pipelines (accuracy, average tokens and average latency per question on the public set, one number per field), computed from the files by `scripts/benchmark_summary.py`: [`submission/round-2/BENCHMARK.md`](../../submission/round-2/BENCHMARK.md) (JSON: [`benchmark.json`](../../submission/round-2/benchmark.json)).
+
 Comparison on the model of the current run (BASE against the improvement arms): [runs/evaluated-not-adopted.md](runs/evaluated-not-adopted.md).
