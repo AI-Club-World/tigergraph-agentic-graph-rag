@@ -15,9 +15,9 @@ in this folder. Files used here:
 
 ## 1. The timed script
 
-12 scenes, 269 words, 1,592 characters, paced at about 140 to 150 words per minute (2.4 words
+18 scenes, 423 words, 2,528 characters, paced at about 140 to 150 words per minute (2.4 words
 per second). Each scene starts 0.2 s after its first caption appears and ends before the next scene starts; the video
-is 4:45.6 long. Numbers are spelled out so a text-to-speech voice reads them naturally. The model that
+is 4:17.1 long. Numbers are spelled out so a text-to-speech voice reads them naturally. The model that
 produced the answers is named on screen in the video (in the trace and on the results card), so the script says "the
 model" and does not repeat its name.
 
@@ -32,12 +32,18 @@ model" and does not repeat its name.
 | 7 | 2:00.0 | 8.2 s | 17 | A submitted partial answer reports two sources, forty-two and forty, and says the corpus gives no reason. |
 | 8 | 2:08.2 | 6.8 s | 15 | A replay re-uses the recorded model responses, with TigerGraph queried live: fifty of fifty identical. |
 | 9 | 2:15.0 | 22.0 s | 32 | Switches work per question. With graph traversal off, the agent has only text search, an ablation. The page marks the run as non-default, so it is never mistaken for the submitted configuration. |
-| 10 | 2:36.9 | 7.0 s | 14 | Ninety-two point eight percent on the public set, and all fifty hidden questions answered. |
-| 11 | 2:44.0 | 9.0 s | 17 | On the same model and graph, GraphRAG scores seventy point five, and basic RAG twenty-nine point one. |
-| 12 | 2:53.0 | 2.8 s | 5 | Code and traces on GitHub. |
+| 10 | 2:37.0 | 7.0 s | 14 | Ninety-two point eight percent on the public set, and all fifty hidden questions answered. |
+| 11 | 2:44.0 | 9.1 s | 17 | On the same model and graph, GraphRAG scores seventy point five, and basic RAG twenty-nine point one. |
+| 12 | 2:53.1 | 14.0 s | 32 | What we tried, and why. We compared each idea per question against controls run at the same time. Thirteen were screened. One made it in: the empty-result probe, seven percent fewer tokens. |
+| 13 | 3:07.2 | 14.0 s | 25 | Not adopted for accuracy: compact tool results cost fifteen points, because the answer needed those rows. The other screened ideas showed no gain beyond noise. |
+| 14 | 3:21.2 | 13.0 s | 26 | Why Round two uses more tokens. Every question runs the full loop, and each call resends the history. Questions with nothing to find cost the most. |
+| 15 | 3:34.2 | 15.0 s | 31 | Two token trials, neither adopted. A direct route lost five point two accuracy points. Compression added three point four percent tokens. Both trials were confounded by failover to a second model. |
+| 16 | 3:49.2 | 14.0 s | 27 | Optional, and not the default: vector search, which needs an embedding service; graph traversal off, an ablation; text tool mode; and fallback providers for live demos only. |
+| 17 | 4:03.2 | 11.0 s | 13 | At a glance: what we adopted, what stays optional, and what we rejected. |
+| 18 | 4:14.3 | 2.8 s | 5 | Code and traces on GitHub. |
 
-Scene 1 covers the title card, scene 2 the architecture, scenes 3 to 9 the web page, and the last three the results, the
-baselines and the end card.
+Scene 1 covers the title card, scene 2 the architecture, scenes 3 to 9 the web page, scenes 10 and 11 the results and the
+baselines, scenes 12 to 17 the "What we tried, and why" cards and scene 18 the end card.
 
 ## 2. Add a voice with a free text-to-speech website
 
@@ -56,7 +62,7 @@ site's current terms before you rely on a limit or publish the audio**):
 |---|---|---|
 | TTSMaker (ttsmaker.com), free web tool | Paste a scene, pick an English voice, download the MP3 | Characters allowed per request and per day; whether the licence allows your use and whether it asks for credit |
 | Microsoft Clipchamp (clipchamp.com), free editor | Its editor has a text-to-speech feature: add a text-to-speech item, paste a scene, pick a voice; it can also place the clips on the timeline | Which voices and export resolution your plan includes; sign-in is needed |
-| ElevenLabs free tier (elevenlabs.io) | Generate each scene, download the MP3 | The free tier has a small monthly character allowance (about 1,592 characters are needed here) and its terms on attribution and commercial use differ from paid plans |
+| ElevenLabs free tier (elevenlabs.io) | Generate each scene, download the MP3 | The free tier has a small monthly character allowance (about 2,528 characters are needed here) and its terms on attribution and commercial use differ from paid plans |
 | Canva free plan (canva.com) | Its text-to-speech or voiceover features, where your plan offers them, can produce each scene's audio | Whether the feature is available on the free plan and any limits on audio length |
 
 ## 3. Align the audio in a free editor

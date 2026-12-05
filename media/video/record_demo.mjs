@@ -5,7 +5,7 @@
 //   (cd frontend && npm ci && npm run build && npx vite preview --port 5173 --strictPort --host 127.0.0.1 &)
 //   node media/video/record_demo.mjs        (uses the pre-installed Playwright; needs .env / environment filled in)
 //
-// Output (in media/video/out/): demo.webm, captions.srt, timeline.json. demo.mp4 and captions.srt are made from them by assemble.py
+// Output (in media/video/out/): demo.webm, captions.srt, timeline.json (then record_cards.mjs for the last cards). demo.mp4 and captions.srt are made from them by assemble.py
 // (see media/README.md). Captions are injected into the page as an overlay; the SRT is written from the real
 // times at which each caption was shown, so it stays in sync with the recording. Only PUBLIC questions are
 // asked; the hidden question text is never loaded or shown (the hidden tab shows submitted answers only).
@@ -172,7 +172,7 @@ await scrollToRegion('Answer', -30)
 await pause(4)
 await page.getByRole('checkbox', { name: /Graph traversal off/ }).uncheck().catch(() => {})
 
-// ---- 9. results and end
+// ---- 9. results and baselines (the "What we tried, and why" cards and the end card are recorded by record_cards.mjs)
 await show(card('results'))
 // the serving model's name is read from the submitted metrics.json (llm_providers), not typed into the card
 const metrics = JSON.parse(fs.readFileSync(path.join(here, '..', '..', 'submission', 'round-2', 'metrics.json'), 'utf8'))
@@ -182,9 +182,6 @@ await pause(7)
 await show(card('baselines'))
 await caption('Same LLM and graph: agent 92.8%, GraphRAG 70.5%, basic RAG 29.1%, at 2.2x GraphRAG\'s tokens')
 await pause(9)
-await show(card('end'))
-await caption('')
-await pause(3)
 
 await caption('')
 const total = now()

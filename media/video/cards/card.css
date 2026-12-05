@@ -17,3 +17,20 @@ th{font:600 14px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text
 td.n{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:600;white-space:nowrap;font-size:20px}
 tr:last-child td{border-bottom:0}
 .url{font:600 28px ui-monospace,Menlo,Consolas,monospace;color:#7fe0cd;margin-top:26px}
+/* "What we tried, and why" cards */
+.eyebrow.small{font-size:13px;margin-bottom:6px}
+h2.t{font-size:34px;margin:0 0 14px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.box{background:var(--panel);color:var(--fg);border-radius:14px;padding:16px 20px;font-size:21px;line-height:1.4}
+.box h3{margin:0 0 8px;font:600 15px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
+.box.ad{border-left:8px solid #0f7b6c}.box.ad h3{color:#0f7b6c}
+.box.rj{border-left:8px solid #b4472f}.box.rj h3{color:#b4472f}
+.box.nt{border-left:8px solid #7a8580}.box.nt h3{color:#5d6763}
+.box ul{max-width:none;gap:8px;margin:0}.box li{font-size:21px;padding-left:22px}.box li:before{width:9px;height:9px;top:10px;background:#7a8580}
+.box.ad li:before{background:#0f7b6c}.box.rj li:before{background:#b4472f}
+.big{font:600 40px/1.1 ui-monospace,Menlo,Consolas,monospace;color:#0f7b6c;margin:6px 0}
+.small{font-size:17px;color:#5d6763}
+table.t{font-size:20px}table.t td{padding:8px 12px;vertical-align:top}table.t td:first-child{font-weight:600;white-space:nowrap}
+table.t td.r{color:#b4472f;font-weight:600;white-space:nowrap}
+.note2{margin-top:12px;font-size:17px;color:#cfe9e3;max-width:1136px;line-height:1.4}
+.fig img{display:block;width:560px;height:auto}

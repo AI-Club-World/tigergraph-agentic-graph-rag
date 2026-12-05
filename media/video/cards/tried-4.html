@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tokens: two trials</title><link rel="stylesheet" href="card.css"><style>body{padding-bottom:92px;justify-content:flex-start;padding-top:34px}</style></head><body>
+<div class="eyebrow small">What we tried, and why · 4 of 6 · token optimisation</div>
+<h2 class="t">Two token trials, neither adopted</h2>
+<div class="box rj" style="padding:10px 16px"><table class="t"><tbody>
+<tr><td>Direct route inside the agent</td><td class="r">accuracy &minus;5.2 pts [&minus;10.0, &minus;1.2]</td><td>tokens 20,354 &rarr; 21,650 (+6%); 29% of runs went direct at &minus;57% tokens, but the router call was overhead on the rest</td></tr>
+<tr><td>Terse prompt and output compression</td><td class="r">accuracy &minus;0.6 pts [&minus;4.0, +3.7]</td><td>tokens 19,076 &rarr; 19,718 (+3.4%); output only &minus;1.2%: the fixed input of each call dominates</td></tr>
+</tbody></table></div>
+<div class="box nt" style="margin-top:14px;padding:12px 20px;font-size:19px"><h3>Confound</h3>Six runs at once hit the provider's rate limit, so calls failed over to a second model (37% against 68% of calls in one trial, 36% against 48% in the other): the arms were not on the same model. On the first-provider questions alone: direct route &minus;3.4 pts and &minus;3,027 tokens per question; compression about &minus;2 pts and about &minus;19% tokens. Indicative only.</div>
+</body></html>

@@ -7,7 +7,7 @@ Non-code artifacts for the submission: a blog post, social posts and a demo vide
 |---|---|---|
 | Blog post | [`blog/agentic-graphrag-on-tigergraph.md`](blog/agentic-graphrag-on-tigergraph.md) | About 1,650 words for a jury and developer audience: the problem, why a graph, the architecture, the agent loop, reproducibility, what did not work, results, how to run it. Three diagrams in `blog/img/`. |
 | Social posts | [`social/posts.md`](social/posts.md) | A LinkedIn post, an X thread (7 posts, character counts shown), a short version, hashtags and the image to attach (`social/architecture.png`, `social/ui-answer.png`). |
-| Demo video | [`video/demo.mp4`](video/demo.mp4) (2:56, 1280x720, 5.2 MB), [`video/demo_narrated.mp4`](video/demo_narrated.mp4) (the same with an offline synthetic voice, 6.5 MB), [`video/script.md`](video/script.md), [`video/captions.srt`](video/captions.srt), [`video/narration.md`](video/narration.md), [`video/narration.txt`](video/narration.txt), [`video/record_demo.mjs`](video/record_demo.mjs) | A captioned screen recording of the real web page (live questions with the model visible, trace, citations, not-in-corpus, conflicting sources, submitted answers, the graph-off switch) with explanation cards (problem, architecture, results, baselines). Storyboard, subtitles, the recording script, a timed narration script with free text-to-speech routes, and an offline voice script. Twelve legibility stills are in `video/stills/`; the cards are in `video/cards/`. |
+| Demo video | [`video/demo.mp4`](video/demo.mp4) (4:17, 1280x720, 6.7 MB), [`video/demo_narrated.mp4`](video/demo_narrated.mp4) (the same with an offline synthetic voice, 8.7 MB), [`video/script.md`](video/script.md), [`video/captions.srt`](video/captions.srt), [`video/narration.md`](video/narration.md), [`video/narration.txt`](video/narration.txt), [`video/record_demo.mjs`](video/record_demo.mjs) | A captioned screen recording of the real web page (live questions with the model visible, trace, citations, not-in-corpus, conflicting sources, submitted answers, the graph-off switch) with explanation cards (problem, architecture, results, baselines) and a section "What we tried, and why" (six cards: the accuracy experiments, the token optimisation and its two trials, the optional switches, a summary). Storyboard, subtitles, the recording script, a timed narration script with free text-to-speech routes, and an offline voice script. Eighteen legibility stills are in `video/stills/`; the cards are in `video/cards/`. |
 
 ## Baselines
 
@@ -32,7 +32,8 @@ configured LLM provider. From the repository root, with `.env` or the environmen
 python3 -m uvicorn ogr.api.main:app --app-dir backend/src --host 127.0.0.1 --port 8000 &
 (cd frontend && npm ci && npm run build && npx vite preview --port 5173 --strictPort --host 127.0.0.1 &)
 node media/video/record_demo.mjs         # records out/demo.webm and out/timeline.json (about 3 minutes, live)
-python3 media/video/assemble.py          # writes demo.mp4 and captions.srt
+node media/video/record_cards.mjs        # records out/cards.webm: the "What we tried, and why" cards and the end card
+python3 media/video/assemble.py          # joins both into demo.mp4 and captions.srt
 python3 media/video/build_narration.py   # narration.json / narration.txt from the final caption times
 media/video/scripts/make_narration.sh    # optional: offline voice, writes demo_narrated.mp4
 ```
@@ -40,6 +41,4 @@ media/video/scripts/make_narration.sh    # optional: offline voice, writes demo_
 Only public questions are asked or shown; the hidden question text is never loaded. The serving model's id appears in
 the page (run metrics, trace steps) and on the results card, which reads it from `metrics.json`; it is not blurred.
 The captions are an overlay added by the script, and `captions.srt` is written from the times at which each caption was
-actually shown. Live runs vary in wording and timing, so a re-recording will differ in detail. The committed recording
-had a command-line segment that was cut out afterwards with `assemble.py --drop-cues '^Run it|^The replay matches'`
-(see `video/script.md`).
+actually shown. Live runs vary in wording and timing, so a re-recording will differ in detail.

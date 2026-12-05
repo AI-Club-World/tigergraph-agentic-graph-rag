@@ -96,7 +96,7 @@
   },
   {
     "n": 10,
-    "start": 156.95,
+    "start": 157.01,
     "text": "Ninety-two point eight percent on the public set, and all fifty hidden questions answered.",
     "captions": [
       "Submitted run: 92.8% on the public set, 42 / 2 / 6 on the hidden set, replay 50 of 50"
@@ -106,17 +106,77 @@
   },
   {
     "n": 11,
-    "start": 163.97,
+    "start": 164.03,
     "text": "On the same model and graph, GraphRAG scores seventy point five, and basic RAG twenty-nine point one.",
     "captions": [
       "Same LLM and graph: agent 92.8%, GraphRAG 70.5%, basic RAG 29.1%, at 2.2x GraphRAG's tokens"
     ],
-    "slot_s": 9.0,
+    "slot_s": 9.1,
     "words": 17
   },
   {
     "n": 12,
-    "start": 172.99,
+    "start": 173.13,
+    "text": "What we tried, and why. We compared each idea per question against controls run at the same time. Thirteen were screened. One made it in: the empty-result probe, seven percent fewer tokens.",
+    "captions": [
+      "What we tried: 13 ideas screened with paired comparisons; one made it in, at 7.3% fewer tokens"
+    ],
+    "slot_s": 14.0,
+    "words": 32
+  },
+  {
+    "n": 13,
+    "start": 187.16,
+    "text": "Not adopted for accuracy: compact tool results cost fifteen points, because the answer needed those rows. The other screened ideas showed no gain beyond noise.",
+    "captions": [
+      "Not adopted for accuracy: compact tool results cost 15 points; the others showed no gain"
+    ],
+    "slot_s": 14.0,
+    "words": 25
+  },
+  {
+    "n": 14,
+    "start": 201.18,
+    "text": "Why Round two uses more tokens. Every question runs the full loop, and each call resends the history. Questions with nothing to find cost the most.",
+    "captions": [
+      "Why Round 2 uses more tokens than Round 1: every question runs the full loop, and each call resends history"
+    ],
+    "slot_s": 13.0,
+    "words": 26
+  },
+  {
+    "n": 15,
+    "start": 214.21,
+    "text": "Two token trials, neither adopted. A direct route lost five point two accuracy points. Compression added three point four percent tokens. Both trials were confounded by failover to a second model.",
+    "captions": [
+      "Two token trials, neither adopted: a direct route lost 5.2 points; compression added 3.4% tokens"
+    ],
+    "slot_s": 15.0,
+    "words": 31
+  },
+  {
+    "n": 16,
+    "start": 229.23,
+    "text": "Optional, and not the default: vector search, which needs an embedding service; graph traversal off, an ablation; text tool mode; and fallback providers for live demos only.",
+    "captions": [
+      "Optional, not default: vector search, graph traversal off, text tool mode, and the demo-only fallback providers"
+    ],
+    "slot_s": 14.0,
+    "words": 27
+  },
+  {
+    "n": 17,
+    "start": 243.25,
+    "text": "At a glance: what we adopted, what stays optional, and what we rejected.",
+    "captions": [
+      "At a glance: adopted, optional, rejected"
+    ],
+    "slot_s": 11.0,
+    "words": 13
+  },
+  {
+    "n": 18,
+    "start": 254.26,
     "text": "Code and traces on GitHub.",
     "captions": [],
     "slot_s": 2.8,

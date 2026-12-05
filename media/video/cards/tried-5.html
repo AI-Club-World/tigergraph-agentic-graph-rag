@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Optional, not default</title><link rel="stylesheet" href="card.css"><style>body{padding-bottom:92px;justify-content:flex-start;padding-top:34px}</style></head><body>
+<div class="eyebrow small">What we tried, and why · 5 of 6 · optional, not default</div>
+<h2 class="t">Optional, and why they are not the default</h2>
+<div class="box nt" style="padding:10px 16px"><table class="t"><tbody>
+<tr><td>Vector search</td><td class="r" style="color:#0f7b6c">+2.3 pts [+0.4, +4.4]; +745 tokens</td><td>needs the embedding service and the stored vectors; evidence on the public set only: a switch, off</td></tr>
+<tr><td>Graph traversal off</td><td class="r" style="color:#0f7b6c">64.0% against 90.5%</td><td>text search only: an ablation that shows the graph's value (same 41 questions, 57% of the tokens with the graph)</td></tr>
+<tr><td>Text tool mode</td><td class="r" style="color:#5d6763">R2_TOOL_MODE=text</td><td>prompt-based tool calls for models without native tool calling; the submitted answers used native calls</td></tr>
+<tr><td>Gemini and Kaggle fallbacks</td><td class="r" style="color:#5d6763">live demo only</td><td>one provider produced the submitted answers; the Kaggle server serves a different model</td></tr>
+</tbody></table></div>
+</body></html>

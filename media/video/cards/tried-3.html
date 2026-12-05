@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tokens: why Round 2 costs more</title><link rel="stylesheet" href="card.css"><style>body{padding-bottom:92px;justify-content:flex-start;padding-top:34px}</style></head><body>
+<div class="eyebrow small">What we tried, and why · 3 of 6 · token optimisation</div>
+<h2 class="t">Why Round 2 costs more tokens than Round 1</h2>
+<div class="cols" style="grid-template-columns:1.05fr .95fr">
+<div class="box nt"><h3>Round 1 against Round 2</h3><ul>
+<li>Round 1 routed first: median 2.6k tokens (direct route 1.9k)</li>
+<li>Round 2 runs the full loop every time: median 11.7k, mean 14.9k</li>
+<li>Not-in-corpus answers average 36.1k, against 12.2k when answered: the agent must show it looked</li>
+<li>Vague questions return large result sets (108 and 281 rows), resent on each step</li></ul></div>
+<div class="box nt"><h3>Input tokens by LLM calls per question</h3>
+<table class="t"><tbody>
+<tr><td>2 calls</td><td>23 of 50 questions</td><td class="r" style="color:#0f7b6c">7.5k</td></tr>
+<tr><td>4 calls</td><td>9 questions</td><td class="r" style="color:#0f7b6c">18.5k</td></tr>
+<tr><td>5 calls</td><td>4 questions</td><td class="r" style="color:#b4472f">30.6k</td></tr>
+<tr><td>6 calls</td><td>1 question</td><td class="r" style="color:#b4472f">59.2k</td></tr></tbody></table>
+<p class="small" style="margin:8px 0 0">Each call resends the history and every tool result. Call 1 alone is about 3.0k.</p></div>
+</div>
+</body></html>

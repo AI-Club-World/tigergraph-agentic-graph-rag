@@ -34,6 +34,17 @@ SCENES = [
                "page marks the run as non-default, so it is never mistaken for the submitted configuration."),
     ([14], "Ninety-two point eight percent on the public set, and all fifty hidden questions answered."),
     ([15], "On the same model and graph, GraphRAG scores seventy point five, and basic RAG twenty-nine point one."),
+    ([16], "What we tried, and why. We compared each idea per question against controls run at the same time. Thirteen were "
+           "screened. One made it in: the empty-result probe, seven percent fewer tokens."),
+    ([17], "Not adopted for accuracy: compact tool results cost fifteen points, because the answer needed those rows. "
+           "The other screened ideas showed no gain beyond noise."),
+    ([18], "Why Round two uses more tokens. Every question runs the full loop, and each call resends the history. "
+           "Questions with nothing to find cost the most."),
+    ([19], "Two token trials, neither adopted. A direct route lost five point two accuracy points. Compression added "
+           "three point four percent tokens. Both trials were confounded by failover to a second model."),
+    ([20], "Optional, and not the default: vector search, which needs an embedding service; graph traversal off, an "
+           "ablation; text tool mode; and fallback providers for live demos only."),
+    ([21], "At a glance: what we adopted, what stays optional, and what we rejected."),
     ([], "Code and traces on GitHub."),
 ]
 

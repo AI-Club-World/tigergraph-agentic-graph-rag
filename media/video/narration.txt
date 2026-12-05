@@ -32,4 +32,22 @@ Scene 11
 On the same model and graph, GraphRAG scores seventy point five, and basic RAG twenty-nine point one.
 
 Scene 12
+What we tried, and why. We compared each idea per question against controls run at the same time. Thirteen were screened. One made it in: the empty-result probe, seven percent fewer tokens.
+
+Scene 13
+Not adopted for accuracy: compact tool results cost fifteen points, because the answer needed those rows. The other screened ideas showed no gain beyond noise.
+
+Scene 14
+Why Round two uses more tokens. Every question runs the full loop, and each call resends the history. Questions with nothing to find cost the most.
+
+Scene 15
+Two token trials, neither adopted. A direct route lost five point two accuracy points. Compression added three point four percent tokens. Both trials were confounded by failover to a second model.
+
+Scene 16
+Optional, and not the default: vector search, which needs an embedding service; graph traversal off, an ablation; text tool mode; and fallback providers for live demos only.
+
+Scene 17
+At a glance: what we adopted, what stays optional, and what we rejected.
+
+Scene 18
 Code and traces on GitHub.

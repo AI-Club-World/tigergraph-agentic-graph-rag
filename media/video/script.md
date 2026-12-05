@@ -1,14 +1,14 @@
 # Demo video: storyboard and captions
 
-About 2:56, 1280x720. The captions carry the story; a voice can be added from [`narration.md`](narration.md)
+About 4:17, 1280x720. The captions carry the story; a voice can be added from [`narration.md`](narration.md)
 (timed script, free text-to-speech routes) or with the offline script, which produced
 [`demo_narrated.mp4`](demo_narrated.mp4). The video is recorded by [`record_demo.mjs`](record_demo.mjs) against the real
 running system (API, built web UI, live TigerGraph, the configured LLM provider), with nothing mocked, and
-[`assemble.py`](assemble.py) turns the recording into `demo.mp4` and [`captions.srt`](captions.srt). Timings below are those
+[`record_cards.mjs`](record_cards.mjs) records the last cards, and [`assemble.py`](assemble.py) joins the two recordings into `demo.mp4` and [`captions.srt`](captions.srt). Timings below are those
 of the committed recording.
 
 What is real in the video: the UI scenes are the unmodified page running against live TigerGraph and the model; the
-explanation cards (title, architecture, results, baselines, end) are static pages rendered from `cards/` and the figures.
+explanation cards (title, architecture, results, baselines, the six "What we tried, and why" cards, end) are static pages rendered from `cards/` and the figures.
 
 Rules kept on screen: only public questions are asked or shown; the hidden question text is never loaded or shown (the
 hidden tab shows submitted answers only); no `.env`, credentials or hostnames appear. The page prints the serving model's id
@@ -30,19 +30,26 @@ in the run metrics and on each trace step, and the results card reads it from `m
 | 2:08 to 2:15 | Replay (page) | The hidden-set tab (submitted answers only, no question text) and the "Replay command" panel with the live and replay commands | Replay: recorded model responses, TigerGraph queried live: 50 of 50 identical |
 | 2:15 to 2:31 | Switches (run) | "Graph traversal off" ticked, the same Icho question asked again; the trace begins with a `mechanisms` step recording the request and the effective switches | Per-question switches: graph traversal off leaves text search only, an ablation |
 | 2:31 to 2:37 | Switches (result) | The answer carries the switches it ran with | The page marks the run as non-default: not the submitted configuration |
-| 2:37 to 2:44 | Results (title card) | A table from `submission/round-2/metrics.json`: public and hidden accuracy, statuses, tokens, the LLM as recorded in the file (read from it when recording), latency, calls, replay, graph against text-only | Submitted run: 92.8% on the public set, 42 / 2 / 6 on the hidden set, replay 50 of 50 |
-| 2:44 to 2:53 | Baselines (title card) | A table from `submission/round-2/baselines/COMPARISON.md`: agent, GraphRAG and basic RAG on the public set with the same LLM and graph: accuracy, exact answers, status accuracy, tokens, latency, calls; a footnote with the caveats | Same LLM and graph: agent 92.8%, GraphRAG 70.5%, basic RAG 29.1%, at 2.2x GraphRAG's tokens |
-| 2:53 to 2:56 | End card | Title and repository address | (no caption) |
+| 2:36 to 2:43 | Results (title card) | A table from `submission/round-2/metrics.json`: public and hidden accuracy, statuses, tokens, the LLM as recorded in the file (read from it when recording), latency, calls, replay, graph against text-only | Submitted run: 92.8% on the public set, 42 / 2 / 6 on the hidden set, replay 50 of 50 |
+| 2:43 to 2:52 | Baselines (title card) | A table from `submission/round-2/baselines/COMPARISON.md`: agent, GraphRAG and basic RAG on the public set with the same LLM and graph: accuracy, exact answers, status accuracy, tokens, latency, calls; a footnote with the caveats | Same LLM and graph: agent 92.8%, GraphRAG 70.5%, basic RAG 29.1%, at 2.2x GraphRAG's tokens |
+| 2:52 to 3:06 | Tried 1 of 6: method and adopted | The method (identical code scores 87.8% to 95.6%, so paired comparisons against concurrent controls, 13 mechanisms screened) and the one adopted idea, the empty-result probe with loop hygiene: tokens -7.3% [-1,917, -240 per question], accuracy +0.6 [-1.4, +2.7] | What we tried: 13 ideas screened with paired comparisons; one made it in, at 7.3% fewer tokens |
+| 3:06 to 3:20 | Tried 2 of 6: accuracy, not adopted | Compact tool results (92.9 to 77.6%), observation masking, source resolution, fixed result order, status check, eight more screened ideas and vector search plus a second idea, each with its number and reason | Not adopted for accuracy: compact tool results cost 15 points; the others showed no gain |
+| 3:20 to 3:33 | Tried 3 of 6: why Round 2 costs more tokens | Round 1 routed first (median 2.6k), Round 2 runs the full loop (median 11.7k, mean 14.9k); input tokens by number of LLM calls; not-in-corpus answers 36.1k against 12.2k; vague questions' large result sets | Why Round 2 uses more tokens than Round 1: every question runs the full loop, and each call resends history |
+| 3:34 to 3:49 | Tried 4 of 6: two token trials | Direct route (-5.2 points, tokens +6%) and compression (-0.6 points, tokens +3.4%), neither adopted, with the model-failover confound and the indicative first-provider figures | Two token trials, neither adopted: a direct route lost 5.2 points; compression added 3.4% tokens |
+| 3:49 to 4:03 | Tried 5 of 6: optional, not default | Vector search (+2.3 points, +745 tokens; needs an embedding service), graph traversal off (64.0% against 90.5%), text tool mode, the Gemini and Kaggle fallbacks for live demos | Optional, not default: vector search, graph traversal off, text tool mode, and the demo-only fallback providers |
+| 4:03 to 4:14 | Tried 6 of 6: at a glance | Three columns: adopted, optional switches, rejected | At a glance: adopted, optional, rejected |
+| 4:14 to 4:17 | End card | Title and repository address | (no caption) |
 
 ## Notes for re-recording
 
-- Start the API and the built web UI (see `../README.md`), then `node media/video/record_demo.mjs` and
-  `python3 media/video/assemble.py`. Live wording, timings and statuses vary between runs; the submitted partial answer
+- Start the API and the built web UI (see `../README.md`), then `node media/video/record_demo.mjs`, `node media/video/record_cards.mjs`
+  (no system needed) and `python3 media/video/assemble.py`. Live wording, timings and statuses vary between runs; the submitted partial answer
   for r2-pub-047 is shown from the shipped file for that reason. Re-read the captions against a new recording.
-- The committed recording was made with a command-line segment that was later cut out: `assemble.py --drop-cues
-  '^Run it|^The replay matches'` removes it from that recording. `record_demo.mjs` no longer contains the segment, so a
-  fresh recording does not need the option.
 - The baselines card reads its numbers from `submission/round-2/baselines/COMPARISON.md` (single runs, deliberately
   simple baselines, basic RAG on lexical retrieval, latency measured on different days). Edit `cards/baselines.html` if
   that file changes, and re-record.
-- Stills for checking legibility are in [`stills/`](stills/): twelve frames taken from `demo.mp4` with ffmpeg.
+- The "What we tried, and why" cards (`cards/tried-1.html` to `tried-6.html`) take their numbers from
+  `docs/round-2/DESIGN-DECISIONS.md`, `docs/round-2/runs/*.md` (including the two token-trial reports) and
+  `submission/round-2/baselines/COMPARISON.md`; the text tool mode and the demo-only fallback providers are from
+  `docs/round-2/RUNBOOK.md` and `docs/round-2/LIVE-JUDGING.md`. Re-check them if those files change.
+- Stills for checking legibility are in [`stills/`](stills/): eighteen frames taken from `demo.mp4` with ffmpeg.
