@@ -7,7 +7,7 @@ Non-code artifacts for the submission: a blog post, social posts and a demo vide
 |---|---|---|
 | Blog post | [`blog/agentic-graphrag-on-tigergraph.md`](blog/agentic-graphrag-on-tigergraph.md) | About 1,650 words for a jury and developer audience: the problem, why a graph, the architecture, the agent loop, reproducibility, what did not work, results, how to run it. Three diagrams in `blog/img/`. |
 | Social posts | [`social/posts.md`](social/posts.md) | A LinkedIn post, an X thread (7 posts, character counts shown), a short version, hashtags and the image to attach (`social/architecture.png`, `social/ui-answer.png`). |
-| Demo video | [`video/demo.mp4`](video/demo.mp4) (4:17, 1280x720, 6.7 MB), [`video/demo_narrated.mp4`](video/demo_narrated.mp4) (the same with an offline synthetic voice, 8.7 MB), [`video/script.md`](video/script.md), [`video/captions.srt`](video/captions.srt), [`video/narration.md`](video/narration.md), [`video/narration.txt`](video/narration.txt), [`video/record_demo.mjs`](video/record_demo.mjs) | A captioned screen recording of the real web page (live questions with the model visible, trace, citations, not-in-corpus, conflicting sources, submitted answers, the graph-off switch) with explanation cards (problem, architecture, results, baselines) and a section "What we tried, and why" (six cards: the accuracy experiments, the token optimisation and its two trials, the optional switches, a summary). Storyboard, subtitles, the recording script, a timed narration script with free text-to-speech routes, and an offline voice script. Eighteen legibility stills are in `video/stills/`; the cards are in `video/cards/`. |
+| Demo video | [`video/demo.mp4`](video/demo.mp4) (4:25, 1280x720, 6.6 MB), [`video/demo_narrated.mp4`](video/demo_narrated.mp4) (the same with an offline neural voice, 10.6 MB), [`video/script.md`](video/script.md), [`video/captions.srt`](video/captions.srt), [`video/narration.md`](video/narration.md), [`video/narration.txt`](video/narration.txt), [`video/record_demo.mjs`](video/record_demo.mjs) | A captioned screen recording of the real web page (live questions with the model visible, trace, citations, not-in-corpus, conflicting sources, submitted answers, the graph-off switch) with explanation cards (problem, architecture, results, baselines) and a section "What we tried, and why" (six cards: the accuracy experiments, the token optimisation and its two trials, the optional switches, a summary). Storyboard, subtitles, the recording script, a timed narration script with free text-to-speech routes, and an offline voice script. Eighteen legibility stills are in `video/stills/`; the cards are in `video/cards/`. |
 
 ## Baselines
 
@@ -35,7 +35,7 @@ node media/video/record_demo.mjs         # records out/demo.webm and out/timelin
 node media/video/record_cards.mjs        # records out/cards.webm: the "What we tried, and why" cards and the end card
 python3 media/video/assemble.py          # joins both into demo.mp4 and captions.srt
 python3 media/video/build_narration.py   # narration.json / narration.txt from the final caption times
-media/video/scripts/make_narration.sh    # optional: offline voice, writes demo_narrated.mp4
+media/video/scripts/make_narration.sh    # optional: offline voice (Kokoro-82M), fits the cards to the speech, writes demo_narrated.mp4 and demo.mp4
 ```
 
 Only public questions are asked or shown; the hidden question text is never loaded. The serving model's id appears in

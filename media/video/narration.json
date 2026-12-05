@@ -2,60 +2,60 @@
   {
     "n": 1,
     "start": 0.22,
-    "text": "Many documents. Conflicting sources. Facts that are not there.",
+    "text": "Lots of documents. Sources that disagree. And facts that simply aren't there.",
     "captions": [
       "The problem: many documents, sources that disagree, and facts that are not there"
     ],
-    "slot_s": 5.0,
-    "words": 9
+    "slot_s": 5.8,
+    "words": 12
   },
   {
     "n": 2,
-    "start": 5.26,
-    "text": "A typed TigerGraph graph, ten GSQL tools, and one agent loop that plans its own steps.",
+    "start": 5.98,
+    "text": "So we built a typed TigerGraph graph, with ten GSQL tools. One agent loop plans its own steps.",
     "captions": [
       "A typed TigerGraph graph, ten installed GSQL tools, and an agent that plans its own steps"
     ],
     "slot_s": 7.3,
-    "words": 16
+    "words": 18
   },
   {
     "n": 3,
-    "start": 12.54,
-    "text": "This is the Round two page. We ask for Kaori Icho's Olympic titles. The agent plans, then calls installed GSQL queries on TigerGraph, and its steps appear live.",
+    "start": 13.32,
+    "text": "This is the Round Two page. Let's ask for Kaori Icho's Olympic titles. The agent plans, then calls installed GSQL queries on TigerGraph, and you can watch each step appear live.",
     "captions": [
       "The Round 2 page: ask a question and watch the agent query TigerGraph live",
       "A live question: the agent plans, then calls installed GSQL queries on TigerGraph"
     ],
     "slot_s": 20.6,
-    "words": 28
+    "words": 31
   },
   {
     "n": 4,
-    "start": 33.1,
-    "text": "The answer carries a status and citations: only documents a tool actually returned. Below it, every model call and every TigerGraph call is a trace step, with its query, rows and tokens.",
+    "start": 33.88,
+    "text": "The answer comes with a status and citations. Only documents a tool actually returned. Below it, every model call and every TigerGraph call is a trace step, with its query, its rows, and its tokens.",
     "captions": [
       "Status \"answered\", with citations: only documents a tool actually returned",
       "Every model call and every TigerGraph call is a trace step: query, parameters, rows, tokens"
     ],
     "slot_s": 15.6,
-    "words": 32
+    "words": 35
   },
   {
     "n": 5,
-    "start": 48.7,
-    "text": "Now a fact that is not in the corpus: the women's four by one hundred relay at the twenty twenty-eight Games. The agent searches, finds nothing, and says so. The status is not in corpus, the answer is null, and the trace shows how hard it looked.",
+    "start": 49.48,
+    "text": "Now, a fact that isn't in the corpus. Who won the women's four by one hundred relay at the twenty twenty-eight Games? The agent searches, finds nothing, and says so. The status is not in corpus, the answer is null, and the trace shows how hard it looked.",
     "captions": [
       "A fact that is not there: the agent searches, then says so",
       "\"not_in_corpus\": no answer is invented, and the trace shows how hard it looked"
     ],
     "slot_s": 35.0,
-    "words": 47
+    "words": 48
   },
   {
     "n": 6,
-    "start": 83.72,
-    "text": "A conflicting-source question. A blog posted on July twenty-fourth lists a different result from the athletics jury. Source records carry an authority class, so the signed jury decision stands, and the later blog does not override it.",
+    "start": 84.5,
+    "text": "Next, a conflict. A blog posted on July twenty-fourth lists a different result from the athletics jury. But source records carry an authority class. So the signed jury decision stands, and the later blog doesn't override it.",
     "captions": [
       "Conflicting sources: a blog posted later against a signed jury decision",
       "Source records carry an authority class: a later blog does not override the jury"
@@ -65,8 +65,8 @@
   },
   {
     "n": 7,
-    "start": 120.05,
-    "text": "A submitted partial answer reports two sources, forty-two and forty, and says the corpus gives no reason.",
+    "start": 120.83,
+    "text": "Here's a submitted partial answer. Two sources disagree, forty-two against forty, and the corpus gives no reason.",
     "captions": [
       "A submitted partial answer: two sources disagree (42 against 40) and the corpus gives no reason"
     ],
@@ -75,39 +75,39 @@
   },
   {
     "n": 8,
-    "start": 128.22,
-    "text": "A replay re-uses the recorded model responses, with TigerGraph queried live: fifty of fifty identical.",
+    "start": 129.0,
+    "text": "A replay reuses the recorded model responses, with TigerGraph queried live. Fifty of fifty answers, identical.",
     "captions": [
       "Replay: recorded model responses, TigerGraph queried live: 50 of 50 identical"
     ],
-    "slot_s": 6.8,
-    "words": 15
+    "slot_s": 8.7,
+    "words": 16
   },
   {
     "n": 9,
-    "start": 134.99,
-    "text": "Switches work per question. With graph traversal off, the agent has only text search, an ablation. The page marks the run as non-default, so it is never mistaken for the submitted configuration.",
+    "start": 137.66,
+    "text": "Switches work per question. With graph traversal off, the agent only has text search. That's an ablation, and the page marks the run as non-default, so it's never mistaken for the submitted configuration.",
     "captions": [
       "Per-question switches: graph traversal off leaves text search only, an ablation",
       "The page marks the run as non-default: not the submitted configuration"
     ],
     "slot_s": 22.0,
-    "words": 32
+    "words": 33
   },
   {
     "n": 10,
-    "start": 157.01,
-    "text": "Ninety-two point eight percent on the public set, and all fifty hidden questions answered.",
+    "start": 159.68,
+    "text": "The submitted run scores ninety-two point eight percent on the public set. And all fifty hidden questions are answered.",
     "captions": [
       "Submitted run: 92.8% on the public set, 42 / 2 / 6 on the hidden set, replay 50 of 50"
     ],
-    "slot_s": 7.0,
-    "words": 14
+    "slot_s": 7.6,
+    "words": 19
   },
   {
     "n": 11,
-    "start": 164.03,
-    "text": "On the same model and graph, GraphRAG scores seventy point five, and basic RAG twenty-nine point one.",
+    "start": 167.3,
+    "text": "On the same model and graph, GraphRAG scores seventy point five percent. Basic RAG, twenty-nine point one.",
     "captions": [
       "Same LLM and graph: agent 92.8%, GraphRAG 70.5%, basic RAG 29.1%, at 2.2x GraphRAG's tokens"
     ],
@@ -116,57 +116,57 @@
   },
   {
     "n": 12,
-    "start": 173.13,
-    "text": "What we tried, and why. We compared each idea per question against controls run at the same time. Thirteen were screened. One made it in: the empty-result probe, seven percent fewer tokens.",
+    "start": 176.4,
+    "text": "So, what did we try, and why? Identical code varies by several points, so we compared every idea per question, against controls run at the same time. We screened thirteen ideas. One made it in: the empty-result probe, with about seven percent fewer tokens.",
     "captions": [
       "What we tried: 13 ideas screened with paired comparisons; one made it in, at 7.3% fewer tokens"
     ],
-    "slot_s": 14.0,
-    "words": 32
+    "slot_s": 18.3,
+    "words": 44
   },
   {
     "n": 13,
-    "start": 187.16,
-    "text": "Not adopted for accuracy: compact tool results cost fifteen points, because the answer needed those rows. The other screened ideas showed no gain beyond noise.",
+    "start": 194.67,
+    "text": "Not everything worked. Compact tool results cost fifteen points, because the answer needed those rows. The other ideas showed no gain beyond noise.",
     "captions": [
       "Not adopted for accuracy: compact tool results cost 15 points; the others showed no gain"
     ],
     "slot_s": 14.0,
-    "words": 25
+    "words": 23
   },
   {
     "n": 14,
-    "start": 201.18,
-    "text": "Why Round two uses more tokens. Every question runs the full loop, and each call resends the history. Questions with nothing to find cost the most.",
+    "start": 208.69,
+    "text": "Why does Round Two use more tokens? Every question runs the full loop, and each call resends the history. Questions with nothing to find cost the most.",
     "captions": [
       "Why Round 2 uses more tokens than Round 1: every question runs the full loop, and each call resends history"
     ],
     "slot_s": 13.0,
-    "words": 26
-  },
-  {
-    "n": 15,
-    "start": 214.21,
-    "text": "Two token trials, neither adopted. A direct route lost five point two accuracy points. Compression added three point four percent tokens. Both trials were confounded by failover to a second model.",
-    "captions": [
-      "Two token trials, neither adopted: a direct route lost 5.2 points; compression added 3.4% tokens"
-    ],
-    "slot_s": 15.0,
-    "words": 31
-  },
-  {
-    "n": 16,
-    "start": 229.23,
-    "text": "Optional, and not the default: vector search, which needs an embedding service; graph traversal off, an ablation; text tool mode; and fallback providers for live demos only.",
-    "captions": [
-      "Optional, not default: vector search, graph traversal off, text tool mode, and the demo-only fallback providers"
-    ],
-    "slot_s": 14.0,
     "words": 27
   },
   {
+    "n": 15,
+    "start": 221.72,
+    "text": "We also ran two token trials, and adopted neither. A direct route lost five point two accuracy points. Compression added three point four percent tokens. Both trials were confounded, because calls failed over to a second model.",
+    "captions": [
+      "Two token trials, neither adopted: a direct route lost 5.2 points; compression added 3.4% tokens"
+    ],
+    "slot_s": 15.1,
+    "words": 37
+  },
+  {
+    "n": 16,
+    "start": 236.85,
+    "text": "Some things stay optional. Vector search needs an embedding service. Graph traversal off is an ablation. Text tool mode is for models without native tool calls. And the fallback providers are for live demos only.",
+    "captions": [
+      "Optional, not default: vector search, graph traversal off, text tool mode, and the demo-only fallback providers"
+    ],
+    "slot_s": 14.7,
+    "words": 35
+  },
+  {
     "n": 17,
-    "start": 243.25,
+    "start": 251.59,
     "text": "At a glance: what we adopted, what stays optional, and what we rejected.",
     "captions": [
       "At a glance: adopted, optional, rejected"
@@ -176,10 +176,10 @@
   },
   {
     "n": 18,
-    "start": 254.26,
-    "text": "Code and traces on GitHub.",
+    "start": 262.6,
+    "text": "Code and traces are on GitHub.",
     "captions": [],
     "slot_s": 2.8,
-    "words": 5
+    "words": 6
   }
 ]

@@ -1,53 +1,53 @@
 Scene 1
-Many documents. Conflicting sources. Facts that are not there.
+Lots of documents. Sources that disagree. And facts that simply aren't there.
 
 Scene 2
-A typed TigerGraph graph, ten GSQL tools, and one agent loop that plans its own steps.
+So we built a typed TigerGraph graph, with ten GSQL tools. One agent loop plans its own steps.
 
 Scene 3
-This is the Round two page. We ask for Kaori Icho's Olympic titles. The agent plans, then calls installed GSQL queries on TigerGraph, and its steps appear live.
+This is the Round Two page. Let's ask for Kaori Icho's Olympic titles. The agent plans, then calls installed GSQL queries on TigerGraph, and you can watch each step appear live.
 
 Scene 4
-The answer carries a status and citations: only documents a tool actually returned. Below it, every model call and every TigerGraph call is a trace step, with its query, rows and tokens.
+The answer comes with a status and citations. Only documents a tool actually returned. Below it, every model call and every TigerGraph call is a trace step, with its query, its rows, and its tokens.
 
 Scene 5
-Now a fact that is not in the corpus: the women's four by one hundred relay at the twenty twenty-eight Games. The agent searches, finds nothing, and says so. The status is not in corpus, the answer is null, and the trace shows how hard it looked.
+Now, a fact that isn't in the corpus. Who won the women's four by one hundred relay at the twenty twenty-eight Games? The agent searches, finds nothing, and says so. The status is not in corpus, the answer is null, and the trace shows how hard it looked.
 
 Scene 6
-A conflicting-source question. A blog posted on July twenty-fourth lists a different result from the athletics jury. Source records carry an authority class, so the signed jury decision stands, and the later blog does not override it.
+Next, a conflict. A blog posted on July twenty-fourth lists a different result from the athletics jury. But source records carry an authority class. So the signed jury decision stands, and the later blog doesn't override it.
 
 Scene 7
-A submitted partial answer reports two sources, forty-two and forty, and says the corpus gives no reason.
+Here's a submitted partial answer. Two sources disagree, forty-two against forty, and the corpus gives no reason.
 
 Scene 8
-A replay re-uses the recorded model responses, with TigerGraph queried live: fifty of fifty identical.
+A replay reuses the recorded model responses, with TigerGraph queried live. Fifty of fifty answers, identical.
 
 Scene 9
-Switches work per question. With graph traversal off, the agent has only text search, an ablation. The page marks the run as non-default, so it is never mistaken for the submitted configuration.
+Switches work per question. With graph traversal off, the agent only has text search. That's an ablation, and the page marks the run as non-default, so it's never mistaken for the submitted configuration.
 
 Scene 10
-Ninety-two point eight percent on the public set, and all fifty hidden questions answered.
+The submitted run scores ninety-two point eight percent on the public set. And all fifty hidden questions are answered.
 
 Scene 11
-On the same model and graph, GraphRAG scores seventy point five, and basic RAG twenty-nine point one.
+On the same model and graph, GraphRAG scores seventy point five percent. Basic RAG, twenty-nine point one.
 
 Scene 12
-What we tried, and why. We compared each idea per question against controls run at the same time. Thirteen were screened. One made it in: the empty-result probe, seven percent fewer tokens.
+So, what did we try, and why? Identical code varies by several points, so we compared every idea per question, against controls run at the same time. We screened thirteen ideas. One made it in: the empty-result probe, with about seven percent fewer tokens.
 
 Scene 13
-Not adopted for accuracy: compact tool results cost fifteen points, because the answer needed those rows. The other screened ideas showed no gain beyond noise.
+Not everything worked. Compact tool results cost fifteen points, because the answer needed those rows. The other ideas showed no gain beyond noise.
 
 Scene 14
-Why Round two uses more tokens. Every question runs the full loop, and each call resends the history. Questions with nothing to find cost the most.
+Why does Round Two use more tokens? Every question runs the full loop, and each call resends the history. Questions with nothing to find cost the most.
 
 Scene 15
-Two token trials, neither adopted. A direct route lost five point two accuracy points. Compression added three point four percent tokens. Both trials were confounded by failover to a second model.
+We also ran two token trials, and adopted neither. A direct route lost five point two accuracy points. Compression added three point four percent tokens. Both trials were confounded, because calls failed over to a second model.
 
 Scene 16
-Optional, and not the default: vector search, which needs an embedding service; graph traversal off, an ablation; text tool mode; and fallback providers for live demos only.
+Some things stay optional. Vector search needs an embedding service. Graph traversal off is an ablation. Text tool mode is for models without native tool calls. And the fallback providers are for live demos only.
 
 Scene 17
 At a glance: what we adopted, what stays optional, and what we rejected.
 
 Scene 18
-Code and traces on GitHub.
+Code and traces are on GitHub.
