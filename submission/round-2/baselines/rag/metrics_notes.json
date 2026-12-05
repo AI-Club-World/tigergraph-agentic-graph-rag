@@ -1,0 +1,5 @@
+{
+  "public": [
+    "cost_usd_total is 0: R2_LLM_INPUT_USD_PER_M / R2_LLM_OUTPUT_USD_PER_M are not set"
+  ]
+}

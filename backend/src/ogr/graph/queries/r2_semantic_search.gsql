@@ -1,0 +1,42 @@
+USE GRAPH OlympicGraphRAG
+
+// r2_semantic_search(query_vector, k, doc_ids): the k chunks nearest to a query vector
+// (R2_SEMANTIC_SEARCH, off by default). ADDITIVE: a new query over the existing, otherwise empty
+// Embedding_BGELarge vertex type (1024-dim, COSINE HNSW) and its HAS_EMBEDDING edges; it touches no
+// existing query, vertex or edge. Rows have the shape of r2_text_search plus `distance`, nearest first.
+// The caller embeds the question with bge-large-en-v1.5 and its retrieval prompt
+// (common/embeddings.embed_query) and turns the distance into a similarity (1 - distance).
+// `doc_ids` optionally restricts the search to the chunks of those documents (empty = all).
+// Removed by scripts/remove_experimental_layers.py.
+
+CREATE OR REPLACE QUERY r2_semantic_search(
+  LIST<FLOAT> query_vector,
+  INT k = 5,
+  SET<STRING> doc_ids
+) FOR GRAPH OlympicGraphRAG SYNTAX V2 {
+
+  TYPEDEF TUPLE<FLOAT distance, STRING doc_id, INT seq, STRING title, STRING chunk_id, STRING text> HitRow;
+  HeapAccum<HitRow>(k, distance ASC, doc_id ASC, seq ASC) @@rows;
+  MapAccum<VERTEX, FLOAT> @@distances;
+  SumAccum<FLOAT> @dist;
+  SumAccum<INT> @hit;
+
+  IF doc_ids.size() > 0 THEN
+    Scope = SELECT c FROM Document:d -(HAS_CHUNK>)- Chunk:c WHERE doc_ids.contains(d.doc_id);
+    Seeds = SELECT e FROM Scope:c -(HAS_EMBEDDING>)- Embedding_BGELarge:e;
+    Top = vectorSearch({Embedding_BGELarge.emb}, query_vector, k, {candidate_set: Seeds, distance_map: @@distances});
+  ELSE
+    Top = vectorSearch({Embedding_BGELarge.emb}, query_vector, k, {distance_map: @@distances});
+  END;
+
+  Chunks = SELECT c FROM Top:e -(reverse_HAS_EMBEDDING>)- Chunk:c
+    ACCUM c.@dist += @@distances.get(e), c.@hit += 1;
+
+  Docs = SELECT d FROM Document:d -(HAS_CHUNK>)- Chunk:c
+    WHERE c.@hit > 0
+    ACCUM @@rows += HitRow(c.@dist, d.doc_id, c.seq, d.title, c.chunk_id, c.text);
+
+  PRINT @@rows AS results;
+}
+
+INSTALL QUERY r2_semantic_search

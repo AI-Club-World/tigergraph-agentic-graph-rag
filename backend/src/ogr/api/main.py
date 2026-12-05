@@ -63,11 +63,15 @@ from ogr.ingest.chunk_embed import chunk_and_embed_corpus
 from ogr.ingest.embedding_index import EmbeddingStore, SwitchRefused, run_job
 from ogr.ingest.infobox import parse_corpus
 from ogr.ingest.load import load_graph
+from ogr.ingest.load_claims import load_claims_for_build
 from ogr.ingest.progress import BuildEvent, BuildProgress
 from ogr.ingest.registry import DatasetRegistry
 from ogr.pipelines.p1_rag import run_p1_rag
 from ogr.pipelines.p2_graphrag import run_p2_graphrag
 from ogr.pipelines.p3_agentic.orchestrator import astream_p3_agentic
+from ogr.r2 import run as r2_run
+from ogr.r2.agent import answer_question as r2_answer_question
+from ogr.r2.features import MECHANISM_DEFAULTS
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +80,13 @@ async def _lifespan(_app: FastAPI):
     # Adopt a graph built elsewhere off the event loop: the first page load
     # should not wait on TigerGraph (ingest/adopt.py).
     threading.Thread(target=_ensure_adopted, name="adopt-graph", daemon=True).start()
+    # LLM provider health: probe now and every LLM_HEALTH_INTERVAL_S on a daemon thread (off with
+    # LLM_HEALTH_CHECK=0 and in replay mode); the fallback chain then skips providers that are down.
+    from ogr.common import llm_health
+
+    llm_health.start_periodic(get_default_config())
     yield
+    llm_health.stop_periodic()
 
 
 app = FastAPI(title="OGR API", lifespan=_lifespan)
@@ -324,7 +334,7 @@ async def patch_settings(body: SettingsPatch) -> dict[str, Any]:
 
 
 # ─────────────────────────────────────────── /embeddings ────────────────────
-# Embedding model switching (config-docs/EMBEDDING-SWITCHING.md). Every
+# Embedding model switching (archive-round-1/docs/round-1/EMBEDDING-SWITCHING.md). Every
 # refusal is enforced here, whatever state a (possibly stale) UI shows.
 
 _embedding_job: dict[str, Any] = {"task": None}
@@ -1251,7 +1261,12 @@ async def _run_build(build_id: str, queue: asyncio.Queue, config: RunConfig, req
         begin("install_graph_queries", everyone, items_total=5)
         await asyncio.to_thread(install_queries, client)
         client._vocab_cache.clear()  # the reload may have changed Games/Sport/Venue
-        progress.finish(stage, affected, items_done=5)
+        # Round 2: the dataset's fact layer, when the graph has its types.
+        claims_note = await asyncio.to_thread(
+            load_claims_for_build, client, corpus, request.dataset, [c.chunk_id for c in chunks],
+            sorted({e for d in registry.read()["datasets"].values() for e in d.get("event_ids", [])}),
+        )
+        progress.finish(stage, affected, items_done=5, note=claims_note)
         # GraphRAG needs no vectors: answerable once the graph and Q1-Q4 are in.
         progress.ready(["graphrag"])
         ready_ms["graphrag"] = round((time.monotonic() - started) * 1000)
@@ -1511,6 +1526,348 @@ async def get_batch_records(run_id: str) -> list[dict[str, Any]]:
         raise HTTPException(status_code=404, detail=f"No run {run_id!r}")
     _run_config, records = read_run(path)
     return [view_record(r) for r in records]
+
+
+# ─────────────────────────────────────────── /r2 (Round-2 agent) ────────────
+# Live demo: a judge types a question, the Round-2 agent answers it over the
+# TigerGraph graph (or, for development only, an in-process corpus copy) and
+# the full trace comes back with the answer.
+
+R2_LOCAL_CORPUS = Path(
+    os.environ.get("R2_CORPUS", str(_REPO_ROOT / "docs" / "round-2" / "data" / "corpus.jsonl"))
+)
+_R2_UNREACHABLE = ("connection", "connect", "timed out", "timeout", "unreachable", "refused", "tigergraph",
+                   "name resolution", "ssl", "401", "403", "502", "503", "504")
+
+
+# Per-request mechanism switches for the Round-2 agent (live judging). Names are a closed allowlist:
+# an unknown name is a 422, and raw environment variable names are never accepted. Only the switches a
+# request names are overridden; the rest follow the environment, which by default is the submitted
+# configuration. The answer reports the effective switches.
+R2_MECHANISM_DEFAULTS: dict[str, bool] = dict(MECHANISM_DEFAULTS)  # one source of truth: r2/features.py
+R2MechanismName = Literal["probe_hygiene", "graph_off", "vector_search"]
+
+
+class R2AskRequest(BaseModel):
+    question: str
+    backend: Literal["tigergraph", "local"] = "tigergraph"
+    mechanisms: dict[R2MechanismName, bool] | None = None
+
+
+def _r2_unavailable(detail: str) -> HTTPException:
+    return HTTPException(status_code=503, detail=detail)
+
+
+def _r2_run_sync(question: str, backend: str, config: RunConfig, switches: dict[str, bool]) -> dict[str, Any]:
+    from ogr.common import llm_providers
+    from ogr.r2.features import MechanismError, mechanisms
+
+    config = llm_providers.effective_config(config)  # the file provider's model and settings, if it wins
+    try:
+        model = r2_run.make_model(config)
+    except Exception as e:  # noqa: BLE001 - reported, never answered around
+        raise _r2_unavailable(f"The language model is not configured or unavailable: {str(e)[:300]}") from e
+    try:
+        graph = r2_run.make_graph(backend, R2_LOCAL_CORPUS, config)
+    except Exception as e:  # noqa: BLE001
+        raise _r2_unavailable(f"Could not open the {backend} graph: {str(e)[:300]}") from e
+    qid = "live-" + uuid.uuid4().hex[:8]
+    try:
+        with mechanisms(switches) as effective:
+            if effective["vector_search"]:  # refused with the reason, never answered without it
+                from ogr.r2.vector_status import VectorUnavailable, require_available
+
+                try:
+                    require_available(graph)
+                except VectorUnavailable as e:
+                    raise HTTPException(status_code=503, detail=str(e)) from e
+            record = r2_answer_question(qid, question, graph, model, config)
+    except MechanismError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    if record.error:
+        text = record.error
+        down = any(k in text.lower() for k in _R2_UNREACHABLE)
+        raise HTTPException(
+            status_code=503 if down else 500,
+            detail=("TigerGraph or the model service could not be reached: " if down
+                    else "The agent failed on this question: ") + text,
+        )
+    return {**record.to_dict(), "graph_backend": backend}
+
+
+@router.post("/r2/ask")
+async def r2_ask(body: R2AskRequest, config: RunConfig = Depends(get_config)) -> dict[str, Any]:
+    question = body.question.strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="question must not be empty")
+    started = time.monotonic()
+    switches = dict(body.mechanisms or {})
+    try:
+        result = await asyncio.to_thread(_r2_run_sync, question, body.backend, config, switches)
+    except HTTPException as e:
+        _r2_record(question, body.backend, "error", started, config, error=str(e.detail))
+        raise
+    except Exception as e:  # noqa: BLE001
+        logger.error("Round-2 ask failed: %s", e)
+        _r2_record(question, body.backend, "error", started, config, error=str(e))
+        raise HTTPException(status_code=500, detail=f"Round-2 agent failed: {str(e)[:300]}") from e
+    _r2_record(question, body.backend, "done", started, config, result=result)
+    return result
+
+
+def _r2_record(question: str, backend: str, status: str, started: float, config: RunConfig,
+               result: dict[str, Any] | None = None, error: str | None = None) -> None:
+    try:
+        _trials().append(
+            "query", status, subject=question, round=2, graph_backend=backend,
+            answer_status=(result or {}).get("status"),
+            duration_ms=round((time.monotonic() - started) * 1000),
+            tokens=(result or {}).get("input_tokens", 0) + (result or {}).get("output_tokens", 0),
+            error=error, **_model_fields(config),
+        )
+    except Exception as e:  # noqa: BLE001 - history must never fail an answer
+        logger.warning("Could not record the Round-2 query: %s", e)
+
+
+def _llm_providers(config: RunConfig) -> list[dict[str, Any]]:
+    """Per provider: name, model, healthy (null until checked), last_checked, reason (no URLs or keys)."""
+    from ogr.common import llm_health
+
+    try:
+        return llm_health.snapshot(config)
+    except Exception as e:  # noqa: BLE001 - the status page must still answer
+        logger.warning("Could not read the LLM provider health: %s", type(e).__name__)
+        return []
+
+
+def _llm_source() -> str:
+    from ogr.common import llm_health
+
+    try:
+        return llm_health.source_line()
+    except Exception as e:  # noqa: BLE001
+        return f"unknown ({type(e).__name__})"
+
+
+# GET /r2/status must answer at once: the schema check, the vector-search checks (TigerGraph calls and the
+# embedding probe) can each take seconds, or hang while TigerGraph is paused or the embedding host is down.
+# They run in the background, single-flight, and the endpoint returns the last result (refreshed at most
+# every _R2_STATUS_TTL_S), or a "checking" placeholder, after a short bounded wait. The provider health line
+# is read from memory and always current.
+_R2_STATUS_TTL_S = 30.0
+_R2_STATUS_WAIT_S = 1.0
+_r2_status_lock = threading.Lock()
+_r2_status_state: dict[str, Any] = {"value": None, "at": 0.0, "running": None}
+
+
+def _r2_status_compute(config: RunConfig) -> dict[str, Any]:
+    from ogr.graph.schema import has_r2_answer_schema
+
+    try:
+        schema_ok, error = bool(has_r2_answer_schema(_get_client(config))), None
+    except Exception as e:  # noqa: BLE001
+        schema_ok, error = False, str(e)[:200]
+    try:
+        from ogr.r2.vector_status import availability
+
+        vector = availability(_get_client(config)).as_dict()
+    except Exception as e:  # noqa: BLE001
+        vector = {"available": False, "reason": f"could not check ({type(e).__name__})",
+                  "query_installed": False, "embedding_host": False}
+    return {"schema_installed": schema_ok, "error": error, "vector_search": vector}
+
+
+def _r2_status_refresh(config: RunConfig) -> threading.Event:
+    """Start a background refresh unless one is running; the returned event is set when it finishes."""
+    with _r2_status_lock:
+        running = _r2_status_state["running"]
+        if running is not None:
+            return running
+        done = threading.Event()
+        _r2_status_state["running"] = done
+
+    def work() -> None:
+        try:
+            value = _r2_status_compute(config)
+            with _r2_status_lock:
+                _r2_status_state["value"], _r2_status_state["at"] = value, time.monotonic()
+        finally:
+            with _r2_status_lock:
+                _r2_status_state["running"] = None
+            done.set()
+
+    threading.Thread(target=work, name="r2-status", daemon=True).start()
+    return done
+
+
+@router.get("/r2/status")
+async def r2_status(config: RunConfig = Depends(get_config)) -> dict[str, Any]:
+    with _r2_status_lock:
+        value, age = _r2_status_state["value"], time.monotonic() - _r2_status_state["at"]
+    if value is None or age > _R2_STATUS_TTL_S:
+        done = _r2_status_refresh(config)
+        if value is None:  # nothing to show yet: wait briefly, then answer with a placeholder
+            await asyncio.to_thread(done.wait, _R2_STATUS_WAIT_S)
+            with _r2_status_lock:
+                value = _r2_status_state["value"]
+    checking = value is None
+    if checking:
+        value = {"schema_installed": None, "error": None,
+                 "vector_search": {"available": False, "reason": "checking availability",
+                                   "query_installed": False, "embedding_host": False}}
+    vector_status = value["vector_search"]
+    return {"schema_installed": value["schema_installed"], "model": config.llm_model,
+            "llm_provider": config.llm_provider, "error": value["error"], "checking": checking,
+            "mechanism_defaults": dict(R2_MECHANISM_DEFAULTS),
+            "llm_providers": _llm_providers(config), "llm_provider_source": _llm_source(),
+            "mechanisms_available": {"probe_hygiene": True, "graph_off": True,
+                                     "vector_search": bool(vector_status["available"])},
+            "vector_search": vector_status}
+
+
+# Live progress for the Round-2 page: POST /r2/ask/start runs the same agent as POST /r2/ask in a
+# background thread and GET /r2/ask/{run_id} returns the steps recorded so far (the trace as it grows) and,
+# when finished, the same record /r2/ask would have returned or the same error. POST /r2/ask itself is
+# unchanged. Runs are kept in memory only (the newest _R2_RUNS_MAX, for one hour).
+_R2_RUNS_MAX = 64
+_R2_RUN_TTL_S = 3600.0
+_r2_runs: dict[str, dict[str, Any]] = {}
+_r2_runs_lock = threading.Lock()
+
+
+def _r2_run_view(run: dict[str, Any]) -> dict[str, Any]:
+    with _r2_runs_lock:
+        steps = list(run["steps"])
+        out = {"run_id": run["id"], "state": run["state"], "steps": steps,
+               "elapsed_s": round((run["ended"] or time.monotonic()) - run["started"], 1),
+               "result": run["result"], "error": run["error"]}
+    return out
+
+
+def _r2_run_worker(run: dict[str, Any], question: str, backend: str, config: RunConfig,
+                   switches: dict[str, bool]) -> None:
+    from ogr.r2.trace import STEP_SINK
+
+    def sink(step: dict[str, Any]) -> None:
+        with _r2_runs_lock:
+            run["steps"].append(step)
+
+    token = STEP_SINK.set(sink)
+    started = time.monotonic()
+    try:
+        result = _r2_run_sync(question, backend, config, switches)
+        outcome: tuple[str, Any, Any] = ("done", result, None)
+        _r2_record(question, backend, "done", started, config, result=result)
+    except HTTPException as e:
+        outcome = ("error", None, {"status": e.status_code, "detail": str(e.detail)})
+        _r2_record(question, backend, "error", started, config, error=str(e.detail))
+    except Exception as e:  # noqa: BLE001
+        logger.error("Round-2 ask failed: %s", e)
+        outcome = ("error", None, {"status": 500, "detail": f"Round-2 agent failed: {str(e)[:300]}"})
+        _r2_record(question, backend, "error", started, config, error=str(e))
+    finally:
+        STEP_SINK.reset(token)
+    with _r2_runs_lock:
+        run["state"], run["result"], run["error"] = outcome
+        run["ended"] = time.monotonic()
+
+
+@router.post("/r2/ask/start")
+async def r2_ask_start(body: R2AskRequest, config: RunConfig = Depends(get_config)) -> dict[str, Any]:
+    question = body.question.strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="question must not be empty")
+    run = {"id": uuid.uuid4().hex[:12], "state": "running", "steps": [], "result": None, "error": None,
+           "started": time.monotonic(), "ended": None}
+    with _r2_runs_lock:
+        now = time.monotonic()
+        for rid in [k for k, v in _r2_runs.items() if v["ended"] and now - v["ended"] > _R2_RUN_TTL_S]:
+            del _r2_runs[rid]
+        while len(_r2_runs) >= _R2_RUNS_MAX:
+            del _r2_runs[next(iter(_r2_runs))]
+        _r2_runs[run["id"]] = run
+    threading.Thread(target=_r2_run_worker, name=f"r2-run-{run['id']}", daemon=True,
+                     args=(run, question, body.backend, config, dict(body.mechanisms or {}))).start()
+    return {"run_id": run["id"]}
+
+
+@router.get("/r2/ask/{run_id}")
+async def r2_ask_progress(run_id: str) -> dict[str, Any]:
+    with _r2_runs_lock:
+        run = _r2_runs.get(run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="No such run (it may have expired)")
+    return _r2_run_view(run)
+
+
+# Provenance helpers for the Round-2 page. Both are read-only and make no LLM or TigerGraph call:
+# the corpus file is read for a citation's excerpt, and the committed public answers are served as
+# they were submitted, so a judge can browse real traces without running the agent.
+_R2_DOC_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_R2_EXCERPT_CHARS = 600
+R2_SUBMISSION_PUBLIC = _REPO_ROOT / "submission" / "round-2" / "answers_public.jsonl"
+_r2_docs_cache: dict[str, dict[str, Any]] | None = None
+
+
+def _r2_doc_index() -> dict[str, dict[str, Any]]:
+    global _r2_docs_cache
+    if _r2_docs_cache is None:
+        docs: dict[str, dict[str, Any]] = {}
+        with R2_LOCAL_CORPUS.open(encoding="utf-8") as fh:
+            for line in fh:
+                if line.strip():
+                    doc = json.loads(line)
+                    docs[str(doc.get("doc_id"))] = doc
+        _r2_docs_cache = docs
+    return _r2_docs_cache
+
+
+@router.get("/r2/doc/{doc_id}")
+async def r2_doc(doc_id: str) -> dict[str, Any]:
+    if not _R2_DOC_ID.match(doc_id):
+        raise HTTPException(status_code=404, detail="No corpus document has that id")
+    try:
+        docs = await asyncio.to_thread(_r2_doc_index)
+    except OSError as e:
+        raise HTTPException(status_code=503, detail="The corpus file is not available") from e
+    doc = docs.get(doc_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="No corpus document has that id")
+    text = str(doc.get("text") or "")
+    excerpt = text[:_R2_EXCERPT_CHARS].rstrip()
+    if len(text) > _R2_EXCERPT_CHARS:
+        excerpt += "…"
+    url = doc.get("url")
+    return {
+        "doc_id": doc_id,
+        "title": doc.get("title") or doc_id,
+        "url": url if isinstance(url, str) and url.startswith("https://") else None,
+        "excerpt": excerpt,
+    }
+
+
+R2_SUBMISSION_HIDDEN = _REPO_ROOT / "submission" / "round-2" / "answers_hidden.jsonl"
+
+
+async def _r2_submission(path: Path, label: str) -> list[dict[str, Any]]:
+    try:
+        text = await asyncio.to_thread(path.read_text, encoding="utf-8")
+    except OSError as e:
+        raise HTTPException(status_code=404, detail=f"The {label} answers are not in this checkout") from e
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+
+@router.get("/r2/submission/public")
+async def r2_submission_public() -> list[dict[str, Any]]:
+    """The committed public answers (one JSON record per question), read-only."""
+    return await _r2_submission(R2_SUBMISSION_PUBLIC, "public")
+
+
+@router.get("/r2/submission/hidden")
+async def r2_submission_hidden() -> list[dict[str, Any]]:
+    """The committed hidden-set answers as submitted (answers and traces only: the shipped file carries no
+    question text, and the hidden questions file is never read), read-only."""
+    return await _r2_submission(R2_SUBMISSION_HIDDEN, "hidden")
 
 
 app.include_router(router)

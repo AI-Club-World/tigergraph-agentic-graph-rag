@@ -13,15 +13,25 @@ export const PIPELINE_LABELS: Record<PipelineId, string> = {
   agentic_graphrag: 'Agentic GraphRAG',
 }
 
-export type QType = 'lookup' | 'multi_hop' | 'temporal' | 'aggregation' | 'superlative'
+export type Round1QType = 'lookup' | 'multi_hop' | 'temporal' | 'aggregation' | 'superlative'
+/** Round-2 harness subsets (docs/round-2/DESIGN.md §8). */
+export type Round2QType = 'evolving' | 'conflicting' | 'uncertain'
+export type QType = Round1QType | Round2QType
 
-export const QTYPES: readonly QType[] = [
+export const ROUND1_QTYPES: readonly QType[] = [
   'lookup',
   'multi_hop',
   'temporal',
   'aggregation',
   'superlative',
 ]
+
+export const QTYPES: readonly QType[] = [...ROUND1_QTYPES, 'evolving', 'conflicting', 'uncertain']
+
+/** The Round-1 types always, a Round-2 type only when some row has it. */
+export function qtypesShown(rows: readonly { qtype?: string | null }[]): QType[] {
+  return QTYPES.filter((q) => ROUND1_QTYPES.includes(q) || rows.some((r) => r.qtype === q))
+}
 
 export type PipelineStatus = 'running' | 'done' | 'error'
 
@@ -36,6 +46,7 @@ export type AgentType =
   | 'evidence_evaluation'
   | 'answer_generation'
   | 'answer_verification'
+  | 'conflict_resolution'
 
 export interface TokenUsage {
   input: number
@@ -63,6 +74,37 @@ export interface TraceStep {
   latency_ms: number
   strategy_change: boolean
   notes: string
+  /** Round 2: structured working of the step (a conflict resolution's candidates). */
+  details?: Record<string, unknown> | null
+}
+
+/** Round 2: the time scope a question puts on the fact it asks for. */
+export interface TemporalScope {
+  mode: 'none' | 'as_of' | 'before' | 'after' | 'between' | 'latest' | 'original'
+  t1: string | null
+  t2: string | null
+  cue: string
+  ambiguous: boolean
+}
+
+export interface ResolvedValue {
+  value: string
+  score: number
+  probability: number
+  support: number
+  sources: string[]
+  observed_at: string[]
+  doc_ids: string[]
+}
+
+/** Round 2: the values the agent weighed for one attribute; losers stay as cited evidence. */
+export interface ConflictResolution {
+  subject: string
+  predicate: string
+  chosen: ResolvedValue | null
+  alternatives: ResolvedValue[]
+  superseded: { value: string; source: string; observed_at: string | null; doc_id: string }[]
+  confidence: number
 }
 
 export interface PipelineRecord {
@@ -82,6 +124,12 @@ export interface PipelineRecord {
   stop_reason: string | null
   status: 'done' | 'error'
   error_detail: string | null
+  /** With stop_reason "disambiguation_required": the venues or events to choose between. */
+  candidates?: string[] | null
+  /** Round 2 (agentic only): calibrated confidence computed from the weighed claims. */
+  confidence?: number | null
+  temporal_scope?: TemporalScope | null
+  conflicts?: ConflictResolution[] | null
 }
 
 export interface Verdict {
@@ -184,4 +232,66 @@ export interface RunExport {
   run_id: string
   run_config: Record<string, RunConfigValue>
   records: BatchRecord[]
+}
+
+// ── Round-2 agent (POST /r2/ask) ─────────────────────────────────────────────
+
+export type R2Status = 'answered' | 'partial' | 'not_in_corpus'
+
+export interface R2TraceStep {
+  step: number
+  tool: string
+  tigergraph: boolean
+  query?: string | null
+  params?: Record<string, unknown> | null
+  rows?: number | null
+  input_tokens?: number
+  output_tokens?: number
+  ms: number
+  note?: string | null
+  /** Which provider profile and model served an LLM step (absent on older records), and the replay-cache state. */
+  provider?: string | null
+  model?: string | null
+  cache?: string | null
+}
+
+/** Per-request mechanism switches (POST /r2/ask). Names are a closed list; defaults are the submitted configuration. */
+export type R2MechanismName = 'probe_hygiene' | 'graph_off' | 'vector_search'
+export type R2Mechanisms = Record<R2MechanismName, boolean>
+
+/** GET /r2/status: whether the optional vector_search switch can run (query installed and embedding host up). */
+export interface R2VectorStatus {
+  available: boolean
+  reason: string | null
+}
+/** One LLM provider's connectivity (no URL or key): healthy is null until the first check. */
+export interface R2LlmProvider {
+  name: string
+  model: string
+  healthy: boolean | null
+  last_checked: string | null
+  reason: string | null
+}
+export interface R2ServiceStatus {
+  /** True while the backend's background check has not finished: the page must not wait for it. */
+  checking?: boolean
+  schema_installed: boolean | null
+  vector_search: R2VectorStatus
+  llm_providers?: R2LlmProvider[]
+}
+
+export interface R2Answer {
+  qid: string
+  status: R2Status
+  /** Text, a JSON value, or null (not_in_corpus). */
+  answer: unknown
+  explanation: string
+  citations: string[]
+  input_tokens: number
+  output_tokens: number
+  latency_ms: number
+  trace: R2TraceStep[]
+  graph_backend: 'tigergraph' | 'local'
+  /** The effective mechanism switches this answer was produced with (absent on older records). */
+  mechanisms?: R2Mechanisms
 }

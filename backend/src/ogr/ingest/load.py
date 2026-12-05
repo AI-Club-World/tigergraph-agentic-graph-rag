@@ -27,7 +27,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from ogr.common.embedding_models import resolve_model
-from ogr.graph.client import TigerGraphClient
+from ogr.graph.client import MISSING_INT, TigerGraphClient
 from ogr.ingest.chunk_embed import Chunk
 from ogr.ingest.infobox import ParsedDocument
 
@@ -99,7 +99,7 @@ def load_graph(
 
     A Chunk vertex carries no vector: each embedded chunk's vector goes to
     `embedding_model`'s own Embedding_* vertex (primary id = chunk_id), with
-    a HAS_EMBEDDING edge from the chunk (config-docs/EMBEDDING-SWITCHING.md).
+    a HAS_EMBEDDING edge from the chunk (archive-round-1/docs/round-1/EMBEDDING-SWITCHING.md).
 
     Upserts are accumulated by type and sent with `upsertVertices`/
     `upsertEdges` rather than one REST call per object. The corpus is ~2.9k
@@ -151,15 +151,15 @@ def load_graph(
         event_id = doc.event_id or doc.doc_id
         v_event.append((event_id, {
             "event_name": doc.event_name or "",
-            "competitors": doc.competitors if doc.competitors is not None else 0,
+            "competitors": doc.competitors if doc.competitors is not None else MISSING_INT,
             "competitors_text": doc.competitors_text or "",
-            "nations": doc.nations if doc.nations is not None else 0,
+            "nations": doc.nations if doc.nations is not None else MISSING_INT,
             "nations_text": doc.nations_text or "",
             "date_text": doc.date_text or "",
-            "date_month": doc.date_month if doc.date_month is not None else 0,
-            "date_day_start": doc.date_day_start if doc.date_day_start is not None else 0,
-            "date_day_end": doc.date_day_end if doc.date_day_end is not None else 0,
-            "date_year": doc.date_year if doc.date_year is not None else 0,
+            "date_month": doc.date_month if doc.date_month is not None else MISSING_INT,
+            "date_day_start": doc.date_day_start if doc.date_day_start is not None else MISSING_INT,
+            "date_day_end": doc.date_day_end if doc.date_day_end is not None else MISSING_INT,
+            "date_year": doc.date_year if doc.date_year is not None else MISSING_INT,
             "gold": doc.gold,
             "silver": doc.silver,
             "bronze": doc.bronze,
@@ -245,7 +245,7 @@ def load_graph(
         _flush(conn, "V", (vtype,), payload, size)
 
     for src, etype, tgt, payload in (
-        ("Document", "DESCRIBES", "OlympicEvent", e_describes),
+        ("Document", "OG_DESCRIBES", "OlympicEvent", e_describes),
         ("OlympicEvent", "AT_GAMES", "Games", e_at_games),
         ("OlympicEvent", "IN_SPORT", "Sport", e_in_sport),
         ("OlympicEvent", "HELD_AT", "Venue", e_held_at),

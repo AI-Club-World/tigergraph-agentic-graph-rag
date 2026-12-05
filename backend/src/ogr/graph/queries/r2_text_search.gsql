@@ -1,0 +1,71 @@
+USE GRAPH OlympicGraphRAG
+
+// r2_text_search(t1..t6, max_rows): chunks matching the search terms, best first
+// (SOLUTION-DESIGN §3). Each term arrives as a group of lower-case words
+// (graph_backend.search_groups: stop words dropped, at most six terms, unused
+// groups empty). A term matches a chunk when ALL its words occur in the
+// lower-cased chunk text, in any order; a chunk is returned when at least one
+// term matches. Rows are ranked by terms matched, then words matched, then
+// document id and chunk order; the tool's `limit` is passed as `max_rows`
+// (LIMIT is a GSQL keyword). Words are plain substrings; a literal % or _ in a
+// word acts as a wildcard (LIKE). The chunk text is returned whole;
+// TigerGraphR2 trims it.
+
+CREATE OR REPLACE QUERY r2_text_search(
+  LIST<STRING> t1,
+  LIST<STRING> t2,
+  LIST<STRING> t3,
+  LIST<STRING> t4,
+  LIST<STRING> t5,
+  LIST<STRING> t6,
+  INT max_rows = 10
+) FOR GRAPH OlympicGraphRAG SYNTAX V2 {
+
+  TYPEDEF TUPLE<INT terms_matched, INT words_matched, STRING doc_id, INT seq, STRING title, STRING chunk_id,
+                STRING text> HitRow;
+  HeapAccum<HitRow>(max_rows, terms_matched DESC, words_matched DESC, doc_id ASC, seq ASC) @@rows;
+  SumAccum<INT> @m1;
+  SumAccum<INT> @m2;
+  SumAccum<INT> @m3;
+  SumAccum<INT> @m4;
+  SumAccum<INT> @m5;
+  SumAccum<INT> @m6;
+  SumAccum<INT> @full;
+  INT n1 = 0;
+  FOREACH w IN t1 DO n1 = n1 + 1; END;
+  INT n2 = 0;
+  FOREACH w IN t2 DO n2 = n2 + 1; END;
+  INT n3 = 0;
+  FOREACH w IN t3 DO n3 = n3 + 1; END;
+  INT n4 = 0;
+  FOREACH w IN t4 DO n4 = n4 + 1; END;
+  INT n5 = 0;
+  FOREACH w IN t5 DO n5 = n5 + 1; END;
+  INT n6 = 0;
+  FOREACH w IN t6 DO n6 = n6 + 1; END;
+
+  Scored = SELECT c FROM Chunk:c
+    ACCUM
+      FOREACH w IN t1 DO IF lower(c.text) LIKE "%" + w + "%" THEN c.@m1 += 1 END END,
+      FOREACH w IN t2 DO IF lower(c.text) LIKE "%" + w + "%" THEN c.@m2 += 1 END END,
+      FOREACH w IN t3 DO IF lower(c.text) LIKE "%" + w + "%" THEN c.@m3 += 1 END END,
+      FOREACH w IN t4 DO IF lower(c.text) LIKE "%" + w + "%" THEN c.@m4 += 1 END END,
+      FOREACH w IN t5 DO IF lower(c.text) LIKE "%" + w + "%" THEN c.@m5 += 1 END END,
+      FOREACH w IN t6 DO IF lower(c.text) LIKE "%" + w + "%" THEN c.@m6 += 1 END END
+    POST-ACCUM
+      IF n1 > 0 AND c.@m1 == n1 THEN c.@full += 1 END,
+      IF n2 > 0 AND c.@m2 == n2 THEN c.@full += 1 END,
+      IF n3 > 0 AND c.@m3 == n3 THEN c.@full += 1 END,
+      IF n4 > 0 AND c.@m4 == n4 THEN c.@full += 1 END,
+      IF n5 > 0 AND c.@m5 == n5 THEN c.@full += 1 END,
+      IF n6 > 0 AND c.@m6 == n6 THEN c.@full += 1 END
+    HAVING c.@full > 0;
+
+  Docs = SELECT d FROM Document:d -(HAS_CHUNK>)- Chunk:c
+    WHERE c.@full > 0
+    ACCUM @@rows += HitRow(c.@full, c.@m1 + c.@m2 + c.@m3 + c.@m4 + c.@m5 + c.@m6, d.doc_id, c.seq, d.title, c.chunk_id, c.text);
+
+  PRINT @@rows AS results;
+}
+
+INSTALL QUERY r2_text_search

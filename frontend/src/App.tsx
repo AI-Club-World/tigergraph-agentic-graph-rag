@@ -4,8 +4,10 @@ import { SearchView } from './SearchView'
 import { BuildView } from './BuildView'
 import { DashboardPage } from './DashboardPage'
 import { HistoryView } from './HistoryView'
+import { Round2View } from './Round2View'
 import { config } from './config'
 import { useTheme } from './useTheme'
+import { useRound } from './useRound'
 import { ServiceStatusBar, ServiceStatusProvider } from './ServiceStatus'
 import { SettingsPanel } from './SettingsPanel'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -41,6 +43,8 @@ function MoonIcon() {
 
 export function App() {
   const { theme, toggle } = useTheme()
+  const [round] = useRound()
+  const r2 = round === 'round2'
 
   return (
     <ServiceStatusProvider>
@@ -48,15 +52,23 @@ export function App() {
         <header className="app-head">
           <div className="brand">
             <h1>Agentic GraphRAG</h1>
-            <span className="muted">Three-pipeline comparison</span>
+            <span className="muted">{r2 ? 'Round 2 · one cited, traceable agent' : 'Three-pipeline comparison'}</span>
           </div>
           <nav>
-            <NavLink to="/" end>
-              Search
-            </NavLink>
-            <NavLink to="/build">Build</NavLink>
-            <NavLink to="/dashboard">Dashboard</NavLink>
-            <NavLink to="/history">History</NavLink>
+            {r2 ? (
+              <NavLink to="/" end>
+                Ask the agent
+              </NavLink>
+            ) : (
+              <>
+                <NavLink to="/" end>
+                  Search
+                </NavLink>
+                <NavLink to="/build">Build</NavLink>
+                <NavLink to="/dashboard">Dashboard</NavLink>
+                <NavLink to="/history">History</NavLink>
+              </>
+            )}
           </nav>
           <div className="head-right">
             {config.useMockApi && (
@@ -64,7 +76,7 @@ export function App() {
                 mock data
               </span>
             )}
-            {!config.useMockApi && <ServiceStatusBar />}
+            {!config.useMockApi && <ServiceStatusBar showEmbedding={!r2} />}
             <SettingsPanel />
             <button
               type="button"
@@ -80,23 +92,42 @@ export function App() {
 
         <main>
           <RouteBoundary>
-          <Routes>
-            <Route path="/" element={<SearchView />} />
-            <Route path="/build" element={<BuildView />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/benchmarks" element={<TabRedirect tab="runs" />} />
-            <Route path="/eval" element={<TabRedirect tab="eval" />} />
-            <Route path="/history" element={<HistoryView />} />
-            <Route path="*" element={<p className="pad">Not found.</p>} />
-          </Routes>
+          {r2 ? (
+            <Routes>
+              <Route path="/" element={<Round2View />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          ) : (
+            <Routes>
+              <Route path="/" element={<SearchView />} />
+              <Route path="/round2" element={<Navigate to="/" replace />} />
+              <Route path="/build" element={<BuildView />} />
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/benchmarks" element={<TabRedirect tab="runs" />} />
+              <Route path="/eval" element={<TabRedirect tab="eval" />} />
+              <Route path="/history" element={<HistoryView />} />
+              <Route path="*" element={<p className="pad">Not found.</p>} />
+            </Routes>
+          )}
           </RouteBoundary>
         </main>
 
         <footer className="app-foot">
-          <span>
-            Telemetry framework<strong>Standard RAG · GraphRAG · Agentic GraphRAG</strong>
-          </span>
-          <span>Deterministic Benchmark Cockpit</span>
+          {r2 ? (
+            <>
+              <span>
+                Agentic GraphRAG<strong>TigerGraph · cited answers · full traces</strong>
+              </span>
+              <span>Unknown is not negative</span>
+            </>
+          ) : (
+            <>
+              <span>
+                Telemetry framework<strong>Standard RAG · GraphRAG · Agentic GraphRAG</strong>
+              </span>
+              <span>Deterministic Benchmark Cockpit</span>
+            </>
+          )}
         </footer>
       </div>
     </ServiceStatusProvider>

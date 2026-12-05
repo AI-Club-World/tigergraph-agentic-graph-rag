@@ -730,6 +730,21 @@ button.preset:not(:disabled):hover { color: var(--text); border-color: var(--bor
 button.preset.active { color: var(--accent); background: var(--accent-bg-strong); border-color: var(--accent-border); }
 button.preset.active::before { content: '● '; }
 
+/* Round 2: the values the agent weighed (chosen first, losers kept). */
+.conflicts { margin-top: 0.6rem; }
+.conflicts ul { margin: 0.3rem 0 0; padding-left: 1.1rem; font-family: var(--font-mono); font-size: 0.74rem; }
+.conflicts li.chosen { color: var(--accent); }
+.conflicts li.superseded { color: var(--text-muted); }
+
+/* A pipeline that asked back: the candidates, each one a re-ask. */
+.candidates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+
 /* ── Search: verdict ───────────────────────────────────────── */
 
 .verdict.placeholder .panel-x-head { margin-bottom: 0.4rem; }
@@ -1371,7 +1386,7 @@ table.matrix .section-row th { background: var(--bg-sunken); text-align: left; f
 }
 .dataset-name-form input { width: 100%; }
 
-/* Embedding switching (config-docs/EMBEDDING-SWITCHING.md) */
+/* Embedding switching (archive-round-1/docs/round-1/EMBEDDING-SWITCHING.md) */
 .embed-disabled {
   margin: 0;
   padding: 0.5rem 0.75rem;
@@ -1436,3 +1451,131 @@ table.matrix .section-row th { background: var(--bg-sunken); text-align: left; f
 .embed-pick { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .stop-waiting { margin-top: 0.5rem; }
 
+
+/* ── Round 2 agent view ───────────────────────────────────── */
+.r2-status {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  font-size: 0.95rem; font-weight: 700; padding: 0.25rem 0.7rem; border-radius: 4px; border: 1px solid;
+}
+.r2-status-answered { color: var(--gain); background: var(--gain-bg); border-color: var(--gain-border); }
+.r2-status-partial { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
+.r2-status-not_in_corpus { color: var(--text); background: var(--bg-overlay); border-color: var(--text-muted); border-style: dashed; }
+.r2-answer-text { font-size: 1.25rem; line-height: 1.5; margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+.r2-explanation { margin: 0.2rem 0 0.6rem; max-width: 80ch; line-height: 1.5; }
+.r2-pre {
+  background: var(--bg-sunken); border: 1px solid var(--border); border-radius: 4px;
+  padding: 0.7rem 0.9rem; overflow: auto; font-size: 0.9rem; margin: 0 0 0.5rem;
+}
+.r2-table-wrap { overflow-x: auto; margin-bottom: 0.5rem; }
+.r2-table { font-size: 1rem; }
+.r2-totals { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 1rem 0 0; padding-top: 0.8rem; border-top: 1px solid var(--border); }
+.r2-totals dt { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+.r2-totals dd { margin: 0; font-size: 1.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.r2-loading { display: flex; align-items: center; gap: 0.5rem; }
+.r2-switches { border: 0; margin: 0.6rem 0 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.2rem; }
+.r2-switches legend { float: left; width: 100%; padding: 0; margin-bottom: 0.3rem; }
+.r2-switch { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.9rem; cursor: pointer; }
+.r2-switch input:disabled { cursor: not-allowed; }
+.r2-switch-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0 0 0.6rem; }
+.r2-nondefault { width: 100%; margin: 0.2rem 0 0; }
+.r2-trace { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.r2-step { display: flex; gap: 0.7rem; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: 4px; }
+.r2-step-tg { border-left: 3px solid var(--gain); background: var(--gain-bg); }
+.r2-step-body { flex: 1; min-width: 0; }
+.r2-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.r2-query { color: var(--accent); }
+.r2-step-metrics { margin-left: auto; display: flex; gap: 0.9rem; font-size: 0.85rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.r2-params { display: block; margin-top: 0.3rem; font-size: 0.82rem; color: var(--text-muted); overflow-wrap: anywhere; }
+
+/* ── Round 2 page for judges ─────────────────────────────────────────────── */
+.r2-view { max-width: 1360px; margin: 0 auto; }
+.r2-legend { list-style: none; margin: 0.3rem 0 0.4rem; padding: 0; display: flex; flex-direction: column; gap: 0.7rem; }
+.r2-legend li { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; }
+.r2-status-meaning { margin: 0 0 0.6rem; }
+.r2-answer-tools { display: flex; justify-content: flex-end; margin: 0 0 0.2rem; }
+.r2-mode { margin: 0 0 0.9rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.settings-round .r2-mode { margin-bottom: 0.4rem; }
+.r2-examples { margin-top: 0.9rem; }
+.r2-examples > summary { cursor: pointer; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 600; margin-bottom: 0.5rem; }
+.r2-example-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 0.9rem 1.1rem; }
+.r2-example-group { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.r2-example-title { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 600; }
+.r2-example {
+  text-align: left; font-size: 0.82rem; line-height: 1.35; padding: 0.4rem 0.6rem;
+  background: var(--bg-sunken); border: 1px solid var(--border); border-radius: 6px; color: var(--text); cursor: pointer;
+  font-weight: 400;
+}
+.r2-example:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-bg); }
+.r2-example:disabled { opacity: 0.55; cursor: not-allowed; }
+.r2-switches { padding-top: 0.2rem; }
+.r2-loader { border-color: var(--accent); }
+.r2-loader-head { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.6rem; }
+.r2-loader .spinner {
+  width: 18px; height: 18px; border-radius: 50%; background: none;
+  border: 3px solid var(--border); border-top-color: var(--accent); animation: r2-spin 0.9s linear infinite;
+}
+@keyframes r2-spin { to { transform: rotate(360deg); } }
+.r2-elapsed { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 1.15rem; font-weight: 600; color: var(--accent); }
+.r2-progress { height: 6px; border-radius: 3px; background: var(--bg-sunken); overflow: hidden; margin-bottom: 0.6rem; }
+.r2-progress span { display: block; height: 100%; width: 35%; background: var(--accent); border-radius: 3px; animation: r2-slide 1.4s ease-in-out infinite; }
+@keyframes r2-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+.r2-stage { margin: 0 0 0.3rem; font-size: 0.92rem; color: var(--text); }
+.r2-trace-live { margin-top: 0.8rem; }
+.r2-step-new { animation: r2-in 0.4s ease-out; }
+@keyframes r2-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.r2-note-flag { border-left: 3px solid var(--warn); padding-left: 0.5rem; }
+.r2-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; padding: 0; margin: 0; }
+.r2-chips .cite { padding: 0.2rem 0.6rem; border-radius: 999px; border: 1px solid var(--border); font-size: 0.8rem; flex-direction: column; align-items: flex-start; }
+.r2-chips .cite:hover { border-color: var(--accent); }
+.r2-chips .cite:has(.r2-doc) { flex-basis: 100%; border-radius: 6px; padding: 0.4rem 0.7rem; }
+.r2-doc { padding: 0.4rem 0 0.2rem; font-family: var(--font-sans, inherit); max-width: 90ch; }
+.r2-doc-title { margin: 0 0 0.2rem; font-weight: 600; }
+.r2-doc-excerpt { margin: 0.2rem 0; font-size: 0.86rem; line-height: 1.5; }
+.r2-served dd { font-size: 0.9rem; font-weight: 500; overflow-wrap: anywhere; max-width: 46ch; }
+.r2-totals { background: var(--bg-sunken); border-radius: 6px; padding: 0.8rem 1rem; border-top: 0; }
+.r2-repro-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.2rem; margin-bottom: 0.6rem; }
+.r2-repro-controls .r2-mode, .r2-repro-controls .query-field { margin: 0; }
+.r2-qtext { margin: 0.4rem 0; max-width: 80ch; }
+.r2-cli { margin-top: 0.6rem; }
+.r2-cli summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+@media (min-width: 1700px) {
+  .r2-view { max-width: 1560px; }
+}
+
+button.r2-tab { background: transparent; color: var(--text); border: 1px solid var(--border); font-weight: 500; }
+button.r2-tab:hover:not(:disabled) { border-color: var(--accent); }
+button.r2-tab-active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Round 2 page layout. Narrow: the question box, then a one-line "Options (n on)" disclosure, then the result and
+   trace, then the legend, provider health and About. Wide (>= 1100px): the question and results in the main column,
+   and one side column with the info and the open switches. The side element is `display: contents` when narrow so
+   its two parts are placed by the grid, not duplicated. */
+.r2-tab-help { margin: -0.4rem 0 0.9rem; }
+.r2-layout { display: grid; gap: 0 1.2rem; grid-template-columns: minmax(0, 1fr); align-items: start;
+  grid-template-areas: "input" "options" "out" "info"; }
+.r2-layout-submission { grid-template-areas: "out" "info"; }
+.r2-input { grid-area: input; }
+.r2-side { display: contents; }
+.r2-options { grid-area: options; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 6px;
+  padding: 0.55rem 1.1rem; margin-bottom: 1rem; }
+.r2-options > summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+.r2-options .r2-switches { margin-top: 0.6rem; }
+.r2-options .r2-switches legend { margin-bottom: 0.2rem; }
+.r2-info { grid-area: info; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 6px;
+  padding: 0.9rem 1.1rem; margin-bottom: 1rem; }
+.r2-out { grid-area: out; min-width: 0; }
+.r2-info .section-label { margin: 0.9rem 0 0.2rem; }
+.r2-info .r2-providers { margin: 0.6rem 0 0; }
+.r2-about summary { cursor: pointer; font-weight: 600; font-size: 0.92rem; }
+.r2-about p { margin: 0.5rem 0 0; font-size: 0.88rem; line-height: 1.5; color: var(--text-muted); }
+@media (min-width: 1100px) {
+  .r2-layout { grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "input side" "out side"; }
+  .r2-layout-submission { grid-template-areas: "out side"; }
+  .r2-side { display: flex; flex-direction: column; grid-area: side; position: sticky; top: 0.75rem;
+    background: var(--bg-raised); border: 1px solid var(--border); border-radius: 6px; padding: 0.9rem 1.1rem;
+    margin-bottom: 1rem; }
+  .r2-info, .r2-options { grid-area: auto; background: none; border: 0; padding: 0; margin: 0; }
+  .r2-options { order: 2; margin-top: 0.9rem; }
+  .r2-options > summary { display: none; }
+  .r2-options .r2-switches { margin-top: 0; }
+}

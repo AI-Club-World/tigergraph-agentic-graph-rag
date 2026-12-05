@@ -1,0 +1,352 @@
+{
+ "finish": {
+  "description": "Give the final answer. Call exactly once when done.",
+  "name": "finish",
+  "parameters": {
+   "properties": {
+    "answer": {
+     "description": "Plain text, or JSON (object/array) for lists and records. Omit when not_in_corpus."
+    },
+    "citations": {
+     "description": "doc_ids supporting the answer",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "explanation": {
+     "description": "Short account of how the answer was reached",
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "answered",
+      "partial",
+      "not_in_corpus"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "status",
+    "explanation"
+   ],
+   "type": "object"
+  }
+ },
+ "specs": [
+  {
+   "function": {
+    "description": "List Olympic events (one row per event): medallists with NOCs, nations, competitors, venue, date. Use for the results or details of events or Games, filtered by sport, year, season or event-name text. Includes fictional events (synthetic=true).",
+    "name": "find_events",
+    "parameters": {
+     "properties": {
+      "event_contains": {
+       "type": "string"
+      },
+      "season": {
+       "description": "Summer, Winter or empty for both",
+       "enum": [
+        "Summer",
+        "Winter",
+        ""
+       ],
+       "type": "string"
+      },
+      "sport": {
+       "description": "sport name, case-insensitive; a partial name such as 'gymnast' also finds 'Gymnastics'; empty for any",
+       "type": "string"
+      },
+      "year": {
+       "description": "Games year, 0 for any",
+       "type": "integer"
+      }
+     },
+     "required": [],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Medal counts per nation (NOC), highest first, with the events behind each count. Use to compare nations or find who won most or fewest; name nations by their NOC code.",
+    "name": "medals_by_nation",
+    "parameters": {
+     "properties": {
+      "medal": {
+       "description": "gold, silver or bronze; empty counts ANY medal. 'Won' an event means gold: use gold unless the question asks about medals or the podium in general",
+       "enum": [
+        "gold",
+        "silver",
+        "bronze",
+        ""
+       ],
+       "type": "string"
+      },
+      "season": {
+       "description": "Summer, Winter or empty for both",
+       "enum": [
+        "Summer",
+        "Winter",
+        ""
+       ],
+       "type": "string"
+      },
+      "sport": {
+       "description": "sport name, case-insensitive; a partial name such as 'gymnast' also finds 'Gymnastics'; empty for any",
+       "type": "string"
+      },
+      "year": {
+       "description": "Games year, 0 for any",
+       "type": "integer"
+      }
+     },
+     "required": [],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "One row per edition of an event across Games (year, nations, competitors, gold medallists) plus max and min over editions. Use for how something changed over time.",
+    "name": "event_series",
+    "parameters": {
+     "properties": {
+      "event_contains": {
+       "type": "string"
+      },
+      "season": {
+       "description": "Summer, Winter or empty for both",
+       "enum": [
+        "Summer",
+        "Winter",
+        ""
+       ],
+       "type": "string"
+      },
+      "sport": {
+       "description": "sport name, case-insensitive; a partial name such as 'gymnast' also finds 'Gymnastics'; empty for any",
+       "type": "string"
+      }
+     },
+     "required": [
+      "event_contains"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Every medal of one athlete with event, year and doc_id. Use for an athlete's career.",
+    "name": "athlete_medals",
+    "parameters": {
+     "properties": {
+      "name": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "name"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Athletes who won the same event at two or more Games, with years and doc_ids.",
+    "name": "repeat_winners",
+    "parameters": {
+     "properties": {
+      "medal": {
+       "description": "gold, silver or bronze; empty counts ANY medal. 'Won' an event means gold: use gold unless the question asks about medals or the podium in general",
+       "enum": [
+        "gold",
+        "silver",
+        "bronze",
+        ""
+       ],
+       "type": "string"
+      },
+      "season": {
+       "description": "Summer, Winter or empty for both",
+       "enum": [
+        "Summer",
+        "Winter",
+        ""
+       ],
+       "type": "string"
+      },
+      "sport": {
+       "description": "sport name, case-insensitive; a partial name such as 'gymnast' also finds 'Gymnastics'; empty for any",
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Infobox facts of non-Olympic pages (films, office holders, people, ...) found by name: {field: value} per entity.",
+    "name": "entity_facts",
+    "parameters": {
+     "properties": {
+      "entity_type": {
+       "description": "e.g. film, officeholder",
+       "type": "string"
+      },
+      "name_contains": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "name_contains"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Find non-Olympic entities by an infobox field and a value substring; returns all their facts. Use to list or compare entities that meet a condition.",
+    "name": "find_entities",
+    "parameters": {
+     "properties": {
+      "entity_type": {
+       "type": "string"
+      },
+      "predicate": {
+       "description": "infobox field name",
+       "type": "string"
+      },
+      "value_contains": {
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Dated source records (scoreboards, notices, schedules, bulletins, news, emails, ...) about fictional events: source name, authority class, publication time, full text. Use when sources may disagree or change over time; compare authority and time.",
+    "name": "source_records",
+    "parameters": {
+     "properties": {
+      "event_contains": {
+       "type": "string"
+      },
+      "year": {
+       "description": "Games year, 0 for any",
+       "type": "integer"
+      }
+     },
+     "required": [],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Article text chunks, best match first. A term matches a chunk when ALL its words occur in it (any order, case-insensitive, small words ignored); a chunk is returned when at least one term matches and ranks higher the more terms and words match. Use 2 to 4 short terms of one or two distinctive words, not a long phrase. Use for reasons, background and facts stated only in prose.",
+    "name": "text_search",
+    "parameters": {
+     "properties": {
+      "limit": {
+       "type": "integer"
+      },
+      "terms": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     "required": [
+      "terms"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Read one document's text in order by doc_id, to check details a row does not show.",
+    "name": "read_document",
+    "parameters": {
+     "properties": {
+      "doc_id": {
+       "type": "string"
+      },
+      "max_chars": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "doc_id"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Sort ALL rows of an earlier tool result locally (even those not shown) by a field (dotted path; a list counts as its length) and keep the top n. Use for most/fewest or ordering instead of doing it by eye. Rows lacking the field are reported, not ranked: their value is unknown, not zero.",
+    "name": "rank_rows",
+    "parameters": {
+     "properties": {
+      "field": {
+       "type": "string"
+      },
+      "order": {
+       "enum": [
+        "asc",
+        "desc"
+       ],
+       "type": "string"
+      },
+      "result_id": {
+       "type": "string"
+      },
+      "top_n": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "result_id",
+      "field"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  }
+ ],
+ "tool_names": [
+  "find_events",
+  "medals_by_nation",
+  "event_series",
+  "athlete_medals",
+  "repeat_winners",
+  "entity_facts",
+  "find_entities",
+  "source_records",
+  "text_search",
+  "read_document",
+  "rank_rows"
+ ]
+}

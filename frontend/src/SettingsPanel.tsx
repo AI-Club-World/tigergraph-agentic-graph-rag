@@ -18,6 +18,7 @@ import {
 import { config } from './config'
 import { triggerRecheckOnFailure } from './useServiceStatus'
 import { useDialogFocus } from './components/useDialogFocus'
+import { useRound } from './useRound'
 
 /** Seconds the panel stays open after a successful Apply. */
 export const AUTO_CLOSE_S = 10
@@ -60,6 +61,7 @@ export function SettingsPanel() {
   // Seconds until the panel closes itself after a save; null: stays open.
   const [closeIn, setCloseIn] = useState<number | null>(null)
   const modalRef = useRef<HTMLDivElement>(null)
+  const [round, setRound] = useRound()
 
   // Load current settings whenever the panel opens
   useEffect(() => {
@@ -114,7 +116,7 @@ export function SettingsPanel() {
   // Focus in, Tab trapped, Escape closes (a nested dialog's Escape closes only it).
   useDialogFocus(modalRef, open, () => setOpen(false))
 
-  if (config.useMockApi) return null // settings require live backend
+  if (config.useMockApi) return null // settings require live backend (the round choice included)
 
   async function handleSave() {
     if (!draft) return
@@ -198,6 +200,24 @@ export function SettingsPanel() {
                 ✕
               </button>
             </div>
+
+            <fieldset className="settings-fieldset settings-round">
+              <legend className="label">Round</legend>
+              <div className="r2-mode" role="radiogroup" aria-label="Round">
+                <label className={`settings-model-card ${round === 'round2' ? 'selected' : ''}`}>
+                  <input type="radio" name="round" checked={round === 'round2'} onChange={() => setRound('round2')} />
+                  <span className="settings-model-name">Round 2</span>
+                </label>
+                <label className={`settings-model-card ${round === 'round1' ? 'selected' : ''}`}>
+                  <input type="radio" name="round" checked={round === 'round1'} onChange={() => setRound('round1')} />
+                  <span className="settings-model-name">Round 1</span>
+                </label>
+              </div>
+              <p className="muted small">
+                Round 2 is the single cited, traceable agent. Round 1 shows the earlier three-pipeline comparison,
+                Build, Dashboard and History. Kept in this browser.
+              </p>
+            </fieldset>
 
             {!settings && !feedback && (
               <p className="settings-loading muted">Loading current configuration…</p>
@@ -312,7 +332,7 @@ export function SettingsPanel() {
                 </fieldset>
 
                 {/* Embedding model: switched through its own decision dialog */}
-                <EmbeddingSettings />
+                {round === 'round1' && <EmbeddingSettings />}
 
                 {/* Actions */}
                 <div className="settings-actions">

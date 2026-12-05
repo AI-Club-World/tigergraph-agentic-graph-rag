@@ -85,14 +85,14 @@ function Pill({
 
 // ── Status bar (header) ───────────────────────────────────────────────────────
 
-export function ServiceStatusBar() {
+export function ServiceStatusBar({ showEmbedding = true }: { showEmbedding?: boolean }) {
   const { db, llm, emb, dbDetail, llmDetail, embDetail, checking, lastChecked, recheck } = useServiceContext()
 
   return (
     <div className="svc-bar" aria-label="Service availability">
       <Pill serviceKey="db" state={db} detail={dbDetail} />
       <Pill serviceKey="llm" state={llm} detail={llmDetail} />
-      <Pill serviceKey="emb" state={emb} detail={embDetail} />
+      {showEmbedding && <Pill serviceKey="emb" state={emb} detail={embDetail} />}
       <button
         type="button"
         className="svc-recheck"

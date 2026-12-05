@@ -11,8 +11,10 @@ from typing import Any
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
-# Load .env from workspace root or current directory
-load_dotenv()
+# Load .env from workspace root or current directory. OGR_SKIP_DOTENV=1 skips it (the test suite
+# sets it so a committed or local .env cannot change what the tests expect to be unset).
+if os.environ.get("OGR_SKIP_DOTENV", "").strip() != "1":
+    load_dotenv()
 
 # TECHNICAL-SPEC §14.1: committed, secret-free structure. Precedence per
 # setting: environment (.env) > config/server_config.json > code default.
@@ -109,6 +111,8 @@ class RunConfig(BaseModel):
 
     # LLM parameters
     llm_provider: str = Field(default_factory=lambda: _env("LLM_PROVIDER", "openai_compatible"))
+    # Round-1 local default (paired with the local Ollama base URL below); Round-2 runs set LLM_MODEL
+    # explicitly (see .env.example).
     llm_model: str = Field(default_factory=lambda: _env("LLM_MODEL", "qwen2.5:7b-instruct"))
     llm_base_url: str | None = Field(default_factory=lambda: _env("LLM_BASE_URL", "http://localhost:11434/v1"))
     llm_api_key: str | None = Field(default_factory=lambda: _env("LLM_API_KEY") or None)
@@ -136,6 +140,14 @@ class RunConfig(BaseModel):
     # exponentially from backoff_base_s on 429/5xx/connection errors.
     llm_requests_per_minute: float = Field(
         default_factory=lambda: float(_env("LLM_REQUESTS_PER_MINUTE", "0"))
+    )
+    # Provider fallback chain (common/llm_fallback.py): names of fallback profiles, in order, each read
+    # from LLM_<NAME>_BASE_URL / _API_KEY / _MODEL (+ optional overrides). Empty = no fallback.
+    llm_fallbacks: list[str] = Field(
+        default_factory=lambda: [n.strip() for n in (_env("LLM_FALLBACKS", "") or "").split(",") if n.strip()]
+    )
+    llm_fallback_cooldown_s: float = Field(
+        default_factory=lambda: float(_env("LLM_FALLBACK_COOLDOWN_S", "300"))
     )
     llm_backoff_base_s: float = Field(default_factory=lambda: float(_env("LLM_BACKOFF_BASE_S", "2")))
     llm_max_retries: int = Field(default_factory=lambda: int(_env("LLM_MAX_RETRIES", "5")))

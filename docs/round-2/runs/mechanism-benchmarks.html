@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Round 2 Mechanism Benchmarks</title>
+<style>
+/* Layout: single reading column (max 980px) with wide figures; lab-notebook feel, graph-node accents. */
+:root{
+  --bg:#f6f7f5; --panel:#ffffff; --fg:#1d2321; --muted:#5d6763; --line:#d5dbd8;
+  --accent:#0f7b6c; --pos:#0f7b6c; --neg:#b4472f; --nil:#7a8580; --hl:#e7f3f0;
+  --display:Georgia, "Times New Roman", serif; --body:system-ui, -apple-system, "Segoe UI", sans-serif; --mono:ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#121614; --panel:#1a201d; --fg:#e4ebe8; --muted:#9aa6a1; --line:#2e3834;
+  --accent:#4cc3ae; --pos:#4cc3ae; --neg:#ef8a70; --nil:#8b9893; --hl:#18302a; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#121614; --panel:#1a201d; --fg:#e4ebe8; --muted:#9aa6a1; --line:#2e3834;
+  --accent:#4cc3ae; --pos:#4cc3ae; --neg:#ef8a70; --nil:#8b9893; --hl:#18302a; color-scheme:dark }
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+main{max-width:980px;margin:0 auto;display:grid;gap:40px}
+h1,h2{font-family:var(--display);font-weight:600;text-wrap:balance;margin:0}
+h1{font-size:2.1rem;line-height:1.15} h2{font-size:1.45rem} h3{font-size:1rem;margin:0}
+p{margin:0;max-width:68ch} .muted{color:var(--muted)}
+section{display:grid;gap:14px;min-width:0}
+.eyebrow{font:500 .75rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.lede{font-size:1.05rem;max-width:72ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:grid;gap:2px}
+.kpi b{font:600 1.5rem var(--mono);font-variant-numeric:tabular-nums}
+.kpi span{color:var(--muted);font-size:.85rem}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;overflow-x:auto;min-width:0}
+.fig figcaption{color:var(--muted);font-size:.85rem;margin-top:8px;max-width:80ch}
+figure{margin:0}
+svg.chart,svg.diagram{width:100%;min-width:640px;height:auto;display:block}
+.chart text,.diagram text{font-family:var(--body);fill:var(--fg)}
+.chart .tick{font:11px var(--mono);fill:var(--muted)} .chart .rowlab{font-size:12.5px} .chart .val{font:11px var(--mono);fill:var(--muted)}
+.chart .grid{stroke:var(--line);stroke-width:1} .chart .zero{stroke:var(--fg);stroke-width:1.2;stroke-dasharray:3 3}
+.chart .ci{stroke-width:3;stroke-linecap:round} .ci.pos{stroke:var(--pos)} .ci.neg{stroke:var(--neg)} .ci.nil{stroke:var(--nil)}
+.pt.pos{fill:var(--pos)} .pt.neg{fill:var(--neg)} .pt.nil{fill:var(--nil)}
+.diagram .box{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.diagram .core{fill:var(--hl);stroke:var(--accent);stroke-width:1.5}
+.diagram .arrow{stroke:var(--muted);stroke-width:1.5;fill:none}
+.diagram .ah{fill:var(--muted)}
+.diagram .mk{font:600 11px var(--mono)} .diagram .small{font-size:11.5px;fill:var(--muted)}
+.diagram .tag-pos{fill:var(--pos)} .diagram .tag-neg{fill:var(--neg)} .diagram .tag-nil{fill:var(--nil)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:.88rem;min-width:720px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font:500 .75rem var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--bg)}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font:500 .72rem var(--mono);white-space:nowrap;border:1px solid}
+.pill.ad{color:var(--pos);border-color:var(--pos)} .pill.rj{color:var(--neg);border-color:var(--neg)} .pill.nt{color:var(--nil);border-color:var(--nil)}
+ol.rank{display:grid;gap:12px;padding-left:1.2em;margin:0} ol.rank li{max-width:75ch}
+.note{border-left:3px solid var(--accent);padding:8px 14px;background:var(--panel)}
+.chart .small2{font-size:12px;fill:var(--muted)} .chart .inb{font:600 11px var(--mono);fill:var(--bg)} .chart .inf{font:600 11px var(--mono);fill:var(--fg)}
+code{font:.85em var(--mono)}
+</style>
+</head>
+<body>
+<main>
+<header style="display:grid;gap:12px">
+  <div class="eyebrow">TigerGraph Agentic GraphRAG · Round 2 · benchmark record supporting the submission</div>
+  <p class="note">This page is the detailed record. The design-decision overview (the approach and why, the evidence, and every not-adopted trial) is <a href="../DESIGN-DECISIONS.md">DESIGN-DECISIONS.md</a>, which renders on GitHub, or <a href="../DESIGN-DECISIONS.html">DESIGN-DECISIONS.html</a>.</p>
+  <h1>Every mechanism we tried, and why we submitted what we did</h1>
+  <p class="lede">Over three days we built and measured 20 mechanisms on top of the agent: prompt changes, tool changes, graph additions, vector search, loop controls and answer checks. Each was switched on alone, then in combinations, and compared against a baseline run at the same time on the 50 public questions. This page records the numbers and the reasoning behind each decision. Section 6 compares Round 1 and Round 2 on accuracy and token cost.</p>
+  <div class="kpis">
+    <div class="kpi"><b>±2.4 pts</b><span>run-to-run spread of identical code: the noise every result had to beat</span></div>
+    <div class="kpi"><b>90.5 vs 64.0%</b><span>graph tools vs text-only on the same 41 questions, at 57% of the tokens</span></div>
+    <div class="kpi"><b>~75 runs</b><span>full public-set runs across all experiments, plus 3 hidden-set runs</span></div>
+    <div class="kpi"><b>50 / 50</b><span>hidden answers reproduced exactly by strict replay of the submitted run</span></div>
+  </div>
+</header>
+
+<section>
+  <div class="eyebrow">1 · Where each mechanism plugs in</div>
+  <h2>The agent and its switch points</h2>
+  <p>The agent is a tool-calling loop. The model plans, calls fixed installed GSQL queries on TigerGraph (plus text search), reads the rows, and finishes with a status, an answer and citations. Every mechanism attaches at one of four points, marked A to D. The default configuration is the submission: the empty-result probe and loop hygiene are on, everything else is off. Three live switches remain (probe and hygiene, graph traversal off, vector search); the mechanisms that were measured and rejected were pruned from the code after evaluation and remain in the branch history. A golden-file test asserts that the default prompt and tool specs equal those of the run that produced the answers.</p>
+  <figure class="fig">
+  <svg class="diagram" viewBox="0 0 900 420" role="img" aria-labelledby="archT"><title id="archT">Agent pipeline with mechanism attachment points</title>
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+    <rect x="20" y="40" width="130" height="56" rx="8" class="box"/><text x="85" y="66" text-anchor="middle">Question</text><text x="85" y="84" text-anchor="middle" class="small">natural language</text>
+    <rect x="200" y="30" width="190" height="76" rx="8" class="core"/><text x="295" y="58" text-anchor="middle">LLM planner loop</text><text x="295" y="78" text-anchor="middle" class="small">prompt v5 · max 8 steps</text><text x="295" y="94" text-anchor="middle" class="small">temperature 0</text>
+    <rect x="450" y="20" width="200" height="96" rx="8" class="box"/><text x="550" y="44" text-anchor="middle">Tools</text><text x="550" y="64" text-anchor="middle" class="small">10 installed GSQL queries</text><text x="550" y="80" text-anchor="middle" class="small">text_search · read_document</text><text x="550" y="96" text-anchor="middle" class="small">(+ semantic_search, + extras)</text>
+    <rect x="710" y="30" width="170" height="76" rx="8" class="core"/><text x="795" y="60" text-anchor="middle">TigerGraph</text><text x="795" y="80" text-anchor="middle" class="small">3,530 docs · 18,811 chunks</text>
+    <rect x="450" y="190" width="200" height="66" rx="8" class="box"/><text x="550" y="216" text-anchor="middle">Result shaping</text><text x="550" y="236" text-anchor="middle" class="small">rows → compact JSON for the model</text>
+    <rect x="200" y="190" width="190" height="66" rx="8" class="box"/><text x="295" y="216" text-anchor="middle">Finish</text><text x="295" y="236" text-anchor="middle" class="small">status · answer · citations</text>
+    <rect x="20" y="190" width="130" height="66" rx="8" class="box"/><text x="85" y="216" text-anchor="middle">Answer + trace</text><text x="85" y="236" text-anchor="middle" class="small">every step logged</text>
+    <path d="M150,68 L198,68" class="arrow" marker-end="url(#ar)"/>
+    <path d="M390,68 L448,68" class="arrow" marker-end="url(#ar)"/>
+    <path d="M650,68 L708,68" class="arrow" marker-end="url(#ar)"/>
+    <path d="M795,106 L795,223 L652,223" class="arrow" marker-end="url(#ar)"/>
+    <path d="M550,190 C550,150 330,150 310,108" class="arrow" marker-end="url(#ar)"/>
+    <path d="M260,106 L260,188" class="arrow" marker-end="url(#ar)"/>
+    <path d="M200,223 L152,223" class="arrow" marker-end="url(#ar)"/>
+    <circle cx="200" cy="30" r="13" class="core"/><text x="200" y="34" text-anchor="middle" class="mk">A</text>
+    <circle cx="650" cy="20" r="13" class="core"/><text x="650" y="24" text-anchor="middle" class="mk">B</text>
+    <circle cx="650" cy="190" r="13" class="core"/><text x="650" y="194" text-anchor="middle" class="mk">C</text>
+    <circle cx="200" cy="190" r="13" class="core"/><text x="200" y="194" text-anchor="middle" class="mk">D</text>
+    <text x="20" y="300" class="mk">A · Prompt and loop</text>
+    <text x="20" y="320" class="small">prompt v6 shape line, v6 wording, step cap,</text><text x="20" y="336" class="small">stop-when-nothing-new, loop hygiene, reasoning off</text>
+    <text x="250" y="300" class="mk">B · Tools and graph</text>
+    <text x="250" y="320" class="small">vector search, source resolution, counting tool,</text><text x="250" y="336" class="small">n-gram index, official-source ordering</text>
+    <text x="500" y="300" class="mk">C · Result shaping</text>
+    <text x="500" y="320" class="small">empty-result probe, fixed result order, compaction,</text><text x="500" y="336" class="small">dedup, observation masking, block-select</text>
+    <text x="740" y="300" class="mk">D · Finish</text>
+    <text x="740" y="320" class="small">status check, voting,</text><text x="740" y="336" class="small">citation filter, back-fill</text>
+    <text x="20" y="384" class="small">Green = adopted or candidate · grey = no measurable effect · red = measurably harmful (see sections 3–5).</text>
+  </svg>
+  <figcaption>The planner sees only compact tool results, so mechanisms at C change the model's prompt directly. Every TigerGraph call and every model call, including embedding calls, is a traced step with its own token count.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="eyebrow">2 · How we measured</div>
+  <h2>Method: same questions, same model, paired comparisons</h2>
+  <p>Accuracy is our deterministic fact-level scorer on the 50 public questions (partial credit; status must match). The hidden set was never opened by any tuning step; it was run only through the official <code>run.sh</code>.</p>
+  <div class="note"><p><b>The finding that shaped the method:</b> identical code scored between 87.8% and 95.6% across twelve runs (SD about 2.4 points). A single run cannot detect a 2-point effect. One baseline also drifted 2 points between sessions. From round 3 onwards every arm was compared per question against baseline runs made in the same time window, with a 95% bootstrap confidence interval over questions. A mechanism was adopted only if accuracy did not drop (CI at or above zero) and tokens did not rise.</p></div>
+  <figure class="fig">
+  <svg class="diagram" viewBox="0 0 900 190" role="img" aria-labelledby="tlT"><title id="tlT">Experiment rounds in order</title>
+    <line x1="40" y1="60" x2="860" y2="60" class="arrow"/>
+    <g>
+      <circle cx="60" cy="60" r="9" class="core"/><text x="60" y="36" text-anchor="middle" class="mk">R0</text>
+      <text x="60" y="90" text-anchor="middle" class="small">v5 submission</text><text x="60" y="106" text-anchor="middle" class="small">+ graph ablation</text>
+      <circle cx="190" cy="60" r="9" class="box"/><text x="190" y="36" text-anchor="middle" class="mk">R1</text>
+      <text x="190" y="90" text-anchor="middle" class="small">token savers</text><text x="190" y="106" text-anchor="middle" class="small">single runs</text>
+      <circle cx="320" cy="60" r="9" class="box"/><text x="320" y="36" text-anchor="middle" class="mk">R2</text>
+      <text x="320" y="90" text-anchor="middle" class="small">audit fixes A/B/C</text><text x="320" y="106" text-anchor="middle" class="small">1 run each</text>
+      <circle cx="450" cy="60" r="9" class="core"/><text x="450" y="36" text-anchor="middle" class="mk">R3</text>
+      <text x="450" y="90" text-anchor="middle" class="small">D vs BASE</text><text x="450" y="106" text-anchor="middle" class="small">3 v 3 pairs</text>
+      <circle cx="580" cy="60" r="9" class="box"/><text x="580" y="36" text-anchor="middle" class="mk">R4</text>
+      <text x="580" y="90" text-anchor="middle" class="small">research round 2</text><text x="580" y="106" text-anchor="middle" class="small">3 runs per arm</text>
+      <circle cx="710" cy="60" r="9" class="box"/><text x="710" y="36" text-anchor="middle" class="mk">R5</text>
+      <text x="710" y="90" text-anchor="middle" class="small">probe + hygiene</text><text x="710" y="106" text-anchor="middle" class="small">3 v 3</text>
+      <circle cx="840" cy="60" r="9" class="core"/><text x="840" y="36" text-anchor="middle" class="mk">R6</text>
+      <text x="840" y="90" text-anchor="middle" class="small">combination screen</text><text x="840" y="106" text-anchor="middle" class="small">7 v 7 confirm</text>
+    </g>
+    <text x="40" y="156" class="small">Rigour increased each round: single runs (R1–R2) → paired 3-run arms (R3–R5) → concurrent controls and forward selection (R6).</text>
+  </svg>
+  </figure>
+</section>
+
+<section>
+  <div class="eyebrow">3 · Results by round</div>
+  <h2>Round 0–3: the submission and the first fixes</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Round</th><th>Version</th><th>Accuracy (public)</th><th>Tokens / q</th><th>Latency p50 / p95</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td>R0</td><td>v5 submission (model later retired)</td><td class="n">92.2%</td><td class="n">14,340</td><td class="n">22.9 / 87.9 s</td><td><span class="pill nt">superseded</span> model now returns HTTP 410</td></tr>
+      <tr><td>R0</td><td>Graph tools vs text-only (41 q)</td><td class="n">90.5 vs 64.0%</td><td class="n">15,035 vs 26,307</td><td class="n">2.68 vs 5.41 TG calls</td><td><span class="pill ad">core design</span> the graph is why the system works</td></tr>
+      <tr><td>R1</td><td>Compact tool results</td><td class="n">92.9 → 77.6%</td><td class="n">saved</td><td class="n">—</td><td><span class="pill rj">rejected</span> lost rows the answer needed</td></tr>
+      <tr><td>R1</td><td>Dedup / observation masking</td><td class="n">−7 pts</td><td class="n">+8% / −4%</td><td class="n">—</td><td><span class="pill rj">rejected</span> no saving at 2–4 steps per question</td></tr>
+      <tr><td>R1</td><td>Reasoning off</td><td class="n">−4 pts</td><td class="n">−6%</td><td class="n">—</td><td><span class="pill rj">rejected</span></td></tr>
+      <tr><td>R1</td><td>Block-select</td><td class="n">−2 pts</td><td class="n">−17%</td><td class="n">—</td><td><span class="pill rj">rejected</span> cut lists, caused re-queries</td></tr>
+      <tr><td>R1</td><td>N-gram index, small self-hosted model (49 q)</td><td class="n">41.8 → 61.1%</td><td class="n">+21%</td><td class="n">—</td><td><span class="pill nt">model-specific</span> no gain on the submission model (R6)</td></tr>
+      <tr><td>R2</td><td>BASE (same code, current model)</td><td class="n">92.1%</td><td class="n">14,420</td><td class="n">12.1 / 32.6 s</td><td>reference</td></tr>
+      <tr><td>R2</td><td>A: bug fixes + prompt v6</td><td class="n">87.2%</td><td class="n">14,395</td><td class="n">9.3 / 28.9 s</td><td><span class="pill rj">rejected</span> v6 shape line changed answer format</td></tr>
+      <tr><td>R2</td><td>B: A + 4 features</td><td class="n">90.2%</td><td class="n">16,093</td><td class="n">12.0 / 27.7 s</td><td><span class="pill rj">rejected</span> +12% tokens</td></tr>
+      <tr><td>R2</td><td>C: B + status check</td><td class="n">86.2%</td><td class="n">14,160</td><td class="n">11.2 / 24.4 s</td><td><span class="pill rj">rejected</span> flipped right answers to "not in corpus"</td></tr>
+      <tr><td>R3</td><td>BASE, 3 runs (92.1 / 89.5 / 94.3)</td><td class="n">91.97%</td><td class="n">13,702</td><td class="n">—</td><td>reference</td></tr>
+      <tr><td>R3</td><td>D: bug fixes, v5 prompt, 3 runs (94.2 / 89.9 / 93.3)</td><td class="n">92.47%</td><td class="n">14,022</td><td class="n">—</td><td><span class="pill ad">adopted</span> no worse, plus correctness fixes</td></tr>
+      <tr><td>R4</td><td>E: D + fixed order + citation filter, 3 runs</td><td class="n">91.5%</td><td class="n">14,855</td><td class="n">—</td><td><span class="pill rj">rejected</span> pub-047 regressed 3/3; filter never fired</td></tr>
+      <tr><td>R4</td><td>E + source resolution, 3 runs</td><td class="n">91.5%</td><td class="n">14,337</td><td class="n">—</td><td><span class="pill rj">rejected</span> SD 3.9, more variance</td></tr>
+      <tr><td>Final</td><td>Earlier run, probe and hygiene off (code ec40c33)</td><td class="n">91.3%</td><td class="n">12,929</td><td class="n">9.9 / 18.9 s</td><td><span class="pill nt">superseded</span> hidden 39/4/7; its files were replaced</td></tr>
+      <tr><td>Final</td><td>Submitted run, probe and hygiene on (code 740860d), one run</td><td class="n">92.8%</td><td class="n">14,946</td><td class="n">10.8 / 24.1 s</td><td><span class="pill ad">submitted</span> hidden 42/2/6, 16,778 tokens, replay 50/50; a single run, not a second test of the 3 v 3 result</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Round 5–6: every mechanism on the same footing</h2>
+  <p>Round 5 tested two ideas from NVIDIA's auto-ontology project: an empty-result probe (a search that finds nothing returns the closest stored names instead) and loop hygiene (exact repeat calls are refused). Round 6 put all 15 switches on one branch and screened each against the probe-and-hygiene base, two runs per arm, then combined the survivors one at a time.</p>
+  <figure class="fig">
+    <h3>Screen: accuracy change of each mechanism added alone</h3>
+    <svg viewBox="0 0 760 402" role="img" aria-labelledby="f1" class="chart">
+<line x1="230.0" y1="26" x2="230.0" y2="372" class="grid"/>
+<text x="230.0" y="20" class="tick" text-anchor="middle">-7</text>
+<line x1="256.2" y1="26" x2="256.2" y2="372" class="grid"/>
+<text x="256.2" y="20" class="tick" text-anchor="middle">-6</text>
+<line x1="282.3" y1="26" x2="282.3" y2="372" class="grid"/>
+<text x="282.3" y="20" class="tick" text-anchor="middle">-5</text>
+<line x1="308.5" y1="26" x2="308.5" y2="372" class="grid"/>
+<text x="308.5" y="20" class="tick" text-anchor="middle">-4</text>
+<line x1="334.6" y1="26" x2="334.6" y2="372" class="grid"/>
+<text x="334.6" y="20" class="tick" text-anchor="middle">-3</text>
+<line x1="360.8" y1="26" x2="360.8" y2="372" class="grid"/>
+<text x="360.8" y="20" class="tick" text-anchor="middle">-2</text>
+<line x1="386.9" y1="26" x2="386.9" y2="372" class="grid"/>
+<text x="386.9" y="20" class="tick" text-anchor="middle">-1</text>
+<line x1="413.1" y1="26" x2="413.1" y2="372" class="zero"/>
+<text x="413.1" y="20" class="tick" text-anchor="middle">0</text>
+<line x1="439.2" y1="26" x2="439.2" y2="372" class="grid"/>
+<text x="439.2" y="20" class="tick" text-anchor="middle">+1</text>
+<line x1="465.4" y1="26" x2="465.4" y2="372" class="grid"/>
+<text x="465.4" y="20" class="tick" text-anchor="middle">+2</text>
+<line x1="491.5" y1="26" x2="491.5" y2="372" class="grid"/>
+<text x="491.5" y="20" class="tick" text-anchor="middle">+3</text>
+<line x1="517.7" y1="26" x2="517.7" y2="372" class="grid"/>
+<text x="517.7" y="20" class="tick" text-anchor="middle">+4</text>
+<line x1="543.8" y1="26" x2="543.8" y2="372" class="grid"/>
+<text x="543.8" y="20" class="tick" text-anchor="middle">+5</text>
+<line x1="570.0" y1="26" x2="570.0" y2="372" class="grid"/>
+<text x="570.0" y="20" class="tick" text-anchor="middle">+6</text>
+<text x="570.0" y="394" class="tick" text-anchor="end">accuracy change, points (2 runs each, paired by question)</text>
+<text x="220" y="51.0" class="rowlab" text-anchor="end">Vector search (tool)</text>
+<line x1="436.6" y1="47.0" x2="549.1" y2="47.0" class="ci pos"/>
+<circle cx="488.9" cy="47.0" r="5" class="pt pos"/>
+<text x="557.1" y="51.0" class="val">+2.9 [+0.9, +5.2]</text>
+<text x="220" y="77.0" class="rowlab" text-anchor="end">Source resolution</text>
+<line x1="420.9" y1="73.0" x2="546.5" y2="73.0" class="ci pos"/>
+<circle cx="481.1" cy="73.0" r="5" class="pt pos"/>
+<text x="554.5" y="77.0" class="val">+2.6 [+0.3, +5.1]</text>
+<text x="220" y="103.0" class="rowlab" text-anchor="end">Vector search (fallback)</text>
+<line x1="394.8" y1="99.0" x2="517.7" y2="99.0" class="ci nil"/>
+<circle cx="454.9" cy="99.0" r="5" class="pt nil"/>
+<text x="525.7" y="103.0" class="val">+1.6 [-0.7, +4.0]</text>
+<text x="220" y="129.0" class="rowlab" text-anchor="end">Fixed result order</text>
+<line x1="379.1" y1="125.0" x2="517.7" y2="125.0" class="ci nil"/>
+<circle cx="447.1" cy="125.0" r="5" class="pt nil"/>
+<text x="525.7" y="129.0" class="val">+1.3 [-1.3, +4.0]</text>
+<text x="220" y="155.0" class="rowlab" text-anchor="end">Prompt v6 wording</text>
+<line x1="358.2" y1="151.0" x2="517.7" y2="151.0" class="ci nil"/>
+<circle cx="436.6" cy="151.0" r="5" class="pt nil"/>
+<text x="525.7" y="155.0" class="val">+0.9 [-2.1, +4.0]</text>
+<text x="220" y="181.0" class="rowlab" text-anchor="end">Counting tool</text>
+<line x1="350.3" y1="177.0" x2="512.5" y2="177.0" class="ci nil"/>
+<circle cx="434.0" cy="177.0" r="5" class="pt nil"/>
+<text x="520.5" y="181.0" class="val">+0.8 [-2.4, +3.8]</text>
+<text x="220" y="207.0" class="rowlab" text-anchor="end">Response-length cap</text>
+<line x1="358.2" y1="203.0" x2="499.4" y2="203.0" class="ci nil"/>
+<circle cx="431.4" cy="203.0" r="5" class="pt nil"/>
+<text x="507.4" y="207.0" class="val">+0.7 [-2.1, +3.3]</text>
+<text x="220" y="233.0" class="rowlab" text-anchor="end">Answer-shape line</text>
+<line x1="298.0" y1="229.0" x2="499.4" y2="229.0" class="ci nil"/>
+<circle cx="402.6" cy="229.0" r="5" class="pt nil"/>
+<text x="507.4" y="233.0" class="val">-0.4 [-4.4, +3.3]</text>
+<text x="220" y="259.0" class="rowlab" text-anchor="end">Citation filter</text>
+<line x1="256.2" y1="255.0" x2="509.8" y2="255.0" class="ci nil"/>
+<circle cx="392.2" cy="255.0" r="5" class="pt nil"/>
+<text x="517.8" y="259.0" class="val">-0.8 [-6.0, +3.7]</text>
+<text x="220" y="285.0" class="rowlab" text-anchor="end">Status check</text>
+<line x1="284.9" y1="281.0" x2="470.6" y2="281.0" class="ci nil"/>
+<circle cx="386.9" cy="281.0" r="5" class="pt nil"/>
+<text x="478.6" y="285.0" class="val">-1.0 [-4.9, +2.2]</text>
+<text x="220" y="311.0" class="rowlab" text-anchor="end">Stop when nothing new</text>
+<line x1="274.5" y1="307.0" x2="449.7" y2="307.0" class="ci neg"/>
+<circle cx="371.2" cy="307.0" r="5" class="pt neg"/>
+<text x="457.7" y="311.0" class="val">-1.6 [-5.3, +1.4]</text>
+<text x="220" y="337.0" class="rowlab" text-anchor="end">Official-source ordering</text>
+<line x1="258.8" y1="333.0" x2="449.7" y2="333.0" class="ci neg"/>
+<circle cx="358.2" cy="333.0" r="5" class="pt neg"/>
+<text x="457.7" y="337.0" class="val">-2.1 [-5.9, +1.4]</text>
+<text x="220" y="363.0" class="rowlab" text-anchor="end">N-gram index</text>
+<line x1="240.5" y1="359.0" x2="449.7" y2="359.0" class="ci neg"/>
+<circle cx="352.9" cy="359.0" r="5" class="pt neg"/>
+<text x="457.7" y="363.0" class="val">-2.3 [-6.6, +1.4]</text>
+</svg>
+    <figcaption>Dot = mean change versus the pooled 6-run base (91.4%); line = 95% bootstrap CI over questions. Only lines entirely right of zero count as a gain. These screen arms ran in different time windows from the base, so the two green rows were re-tested against concurrent controls below.</figcaption>
+  </figure>
+  <figure class="fig">
+    <h3>Confirmation: against baselines run at the same time</h3>
+    <svg viewBox="0 0 760 168" role="img" aria-labelledby="f2" class="chart">
+<line x1="230.0" y1="26" x2="230.0" y2="138" class="grid"/>
+<text x="230.0" y="20" class="tick" text-anchor="middle">-7</text>
+<line x1="256.2" y1="26" x2="256.2" y2="138" class="grid"/>
+<text x="256.2" y="20" class="tick" text-anchor="middle">-6</text>
+<line x1="282.3" y1="26" x2="282.3" y2="138" class="grid"/>
+<text x="282.3" y="20" class="tick" text-anchor="middle">-5</text>
+<line x1="308.5" y1="26" x2="308.5" y2="138" class="grid"/>
+<text x="308.5" y="20" class="tick" text-anchor="middle">-4</text>
+<line x1="334.6" y1="26" x2="334.6" y2="138" class="grid"/>
+<text x="334.6" y="20" class="tick" text-anchor="middle">-3</text>
+<line x1="360.8" y1="26" x2="360.8" y2="138" class="grid"/>
+<text x="360.8" y="20" class="tick" text-anchor="middle">-2</text>
+<line x1="386.9" y1="26" x2="386.9" y2="138" class="grid"/>
+<text x="386.9" y="20" class="tick" text-anchor="middle">-1</text>
+<line x1="413.1" y1="26" x2="413.1" y2="138" class="zero"/>
+<text x="413.1" y="20" class="tick" text-anchor="middle">0</text>
+<line x1="439.2" y1="26" x2="439.2" y2="138" class="grid"/>
+<text x="439.2" y="20" class="tick" text-anchor="middle">+1</text>
+<line x1="465.4" y1="26" x2="465.4" y2="138" class="grid"/>
+<text x="465.4" y="20" class="tick" text-anchor="middle">+2</text>
+<line x1="491.5" y1="26" x2="491.5" y2="138" class="grid"/>
+<text x="491.5" y="20" class="tick" text-anchor="middle">+3</text>
+<line x1="517.7" y1="26" x2="517.7" y2="138" class="grid"/>
+<text x="517.7" y="20" class="tick" text-anchor="middle">+4</text>
+<line x1="543.8" y1="26" x2="543.8" y2="138" class="grid"/>
+<text x="543.8" y="20" class="tick" text-anchor="middle">+5</text>
+<line x1="570.0" y1="26" x2="570.0" y2="138" class="grid"/>
+<text x="570.0" y="20" class="tick" text-anchor="middle">+6</text>
+<text x="570.0" y="160" class="tick" text-anchor="end">accuracy change, points (paired by question)</text>
+<text x="220" y="51.0" class="rowlab" text-anchor="end">Vector search (tool), 7 v 7</text>
+<line x1="423.5" y1="47.0" x2="528.2" y2="47.0" class="ci pos"/>
+<circle cx="473.2" cy="47.0" r="5" class="pt pos"/>
+<text x="536.2" y="51.0" class="val">+2.3 [+0.4, +4.4]</text>
+<text x="220" y="77.0" class="rowlab" text-anchor="end">Source resolution, 4 runs</text>
+<line x1="397.4" y1="73.0" x2="525.5" y2="73.0" class="ci nil"/>
+<circle cx="457.5" cy="73.0" r="5" class="pt nil"/>
+<text x="533.5" y="77.0" class="val">+1.7 [-0.6, +4.3]</text>
+<text x="220" y="103.0" class="rowlab" text-anchor="end">Empty-result probe, 3 v 3</text>
+<line x1="376.5" y1="99.0" x2="483.7" y2="99.0" class="ci nil"/>
+<circle cx="428.8" cy="99.0" r="5" class="pt nil"/>
+<text x="491.7" y="103.0" class="val">+0.6 [-1.4, +2.7]</text>
+<text x="220" y="129.0" class="rowlab" text-anchor="end">Voting, 2 runs</text>
+<line x1="264.0" y1="125.0" x2="486.3" y2="125.0" class="ci neg"/>
+<circle cx="394.8" cy="125.0" r="5" class="pt neg"/>
+<text x="494.3" y="129.0" class="val">-0.7 [-5.7, +2.8]</text>
+</svg>
+    <figcaption>Vector search held up over 7 paired runs (every run scored above the control mean). Source resolution fell back inside noise once re-run; its tool was called only 3 times in 4 runs. Voting cost 3,227 extra tokens per question for no gain.</figcaption>
+  </figure>
+  <figure class="fig">
+    <h3>Token cost of the mechanisms that moved tokens</h3>
+    <svg viewBox="0 0 760 194" role="img" aria-labelledby="f3" class="chart">
+<line x1="230.0" y1="26" x2="230.0" y2="164" class="grid"/>
+<text x="230.0" y="20" class="tick" text-anchor="middle">-3000</text>
+<line x1="267.8" y1="26" x2="267.8" y2="164" class="grid"/>
+<text x="267.8" y="20" class="tick" text-anchor="middle">-2000</text>
+<line x1="305.6" y1="26" x2="305.6" y2="164" class="grid"/>
+<text x="305.6" y="20" class="tick" text-anchor="middle">-1000</text>
+<line x1="343.3" y1="26" x2="343.3" y2="164" class="zero"/>
+<text x="343.3" y="20" class="tick" text-anchor="middle">0</text>
+<line x1="381.1" y1="26" x2="381.1" y2="164" class="grid"/>
+<text x="381.1" y="20" class="tick" text-anchor="middle">+1000</text>
+<line x1="418.9" y1="26" x2="418.9" y2="164" class="grid"/>
+<text x="418.9" y="20" class="tick" text-anchor="middle">+2000</text>
+<line x1="456.7" y1="26" x2="456.7" y2="164" class="grid"/>
+<text x="456.7" y="20" class="tick" text-anchor="middle">+3000</text>
+<line x1="494.4" y1="26" x2="494.4" y2="164" class="grid"/>
+<text x="494.4" y="20" class="tick" text-anchor="middle">+4000</text>
+<line x1="532.2" y1="26" x2="532.2" y2="164" class="grid"/>
+<text x="532.2" y="20" class="tick" text-anchor="middle">+5000</text>
+<line x1="570.0" y1="26" x2="570.0" y2="164" class="grid"/>
+<text x="570.0" y="20" class="tick" text-anchor="middle">+6000</text>
+<text x="570.0" y="186" class="tick" text-anchor="end">tokens per question vs base</text>
+<text x="220" y="51.0" class="rowlab" text-anchor="end">Empty-result probe</text>
+<line x1="270.9" y1="47.0" x2="334.3" y2="47.0" class="ci pos"/>
+<circle cx="303.3" cy="47.0" r="5" class="pt pos"/>
+<text x="342.3" y="51.0" class="val">-1,060 [-1,917, -240]</text>
+<text x="220" y="77.0" class="rowlab" text-anchor="end">Vector search (tool), 7 v 7</text>
+<line x1="347.5" y1="73.0" x2="397.0" y2="73.0" class="ci neg"/>
+<circle cx="371.5" cy="73.0" r="5" class="pt neg"/>
+<text x="405.0" y="77.0" class="val">+745 [+110, +1,421]</text>
+<text x="220" y="103.0" class="rowlab" text-anchor="end">N-gram index</text>
+<line x1="233.6" y1="99.0" x2="376.4" y2="99.0" class="ci nil"/>
+<circle cx="312.2" cy="99.0" r="5" class="pt nil"/>
+<text x="384.4" y="103.0" class="val">-824 [-2,904, +875]</text>
+<text x="220" y="129.0" class="rowlab" text-anchor="end">Voting</text>
+<line x1="384.3" y1="125.0" x2="560.6" y2="125.0" class="ci neg"/>
+<circle cx="465.2" cy="125.0" r="5" class="pt neg"/>
+<text x="568.6" y="129.0" class="val">+3,227 [+1,085, +5,751]</text>
+<text x="220" y="155.0" class="rowlab" text-anchor="end">Counting tool</text>
+<line x1="409.6" y1="151.0" x2="565.2" y2="151.0" class="ci neg"/>
+<circle cx="479.2" cy="151.0" r="5" class="pt neg"/>
+<text x="573.2" y="155.0" class="val">+3,596 [+1,755, +5,873]</text>
+</svg>
+    <figcaption>The empty-result probe is the only mechanism with a confirmed token saving (−7.3%). Vector search costs +745 tokens per question (+5%) but lowers the slowest 5% of questions from 44.5k to 38.8k tokens.</figcaption>
+  </figure>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Combination (2 runs, vs concurrent controls)</th><th>Accuracy</th><th>Tokens / q</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td>Vector search + response-length cap</td><td class="n">+1.9 [−0.9, +4.9]</td><td class="n">+2,811</td><td><span class="pill rj">no better than vector search alone</span></td></tr>
+      <tr><td>Vector search + fixed result order</td><td class="n">+1.6 [−1.3, +4.5]</td><td class="n">+2,310</td><td><span class="pill rj">no better</span></td></tr>
+      <tr><td>Vector search + source resolution</td><td class="n">+1.4 [−1.0, +3.9]</td><td class="n">+3,626</td><td><span class="pill rj">no better</span></td></tr>
+      <tr><td>Vector search + prompt v6 wording</td><td class="n">0.0 [−2.9, +3.2]</td><td class="n">+2,323</td><td><span class="pill rj">no better</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <div class="eyebrow">4 · What we kept</div>
+  <h2>Why the submission looks the way it does</h2>
+  <ol class="rank">
+    <li><b>A model that is still served.</b> The original v5 model was retired by the provider (HTTP 410). The submission was regenerated on a currently served model, with the empty-result probe and loop hygiene on; it matched v5 accuracy within noise at roughly half the latency.</li>
+    <li><b>Correctness fixes over clever features.</b> The unknown-as-zero bug, failed calls counting as "found nothing", and silent empty results from a paused TigerGraph were fixed. Of the extra features, only the empty-result probe and loop hygiene passed (fewer tokens, accuracy within noise) and are in the submission; none of the others beat the baseline on accuracy without costing tokens.</li>
+    <li><b>Proof instead of claims.</b> Every model and TigerGraph step is traced; <code>validate_submission</code> recomputes every metric; a strict replay of the shipped recording reproduced all 50 hidden answers, citations and query sequences.</li>
+    <li><b>Honest negatives.</b> Twelve other mechanisms that looked good in papers or single runs were measured and dropped. This record is the evidence.</li>
+  </ol>
+</section>
+
+<section>
+  <div class="eyebrow">5 · Status of each result</div>
+  <h2>What is in the submission, and what was measured but not adopted</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Mechanism</th><th>Measured effect (public set)</th><th>Cost</th><th>Status</th><th>Reason</th></tr></thead>
+    <tbody>
+      <tr><td>Graph tools (installed GSQL queries) as the primary retrieval path</td><td class="n">90.5 vs 64.0% text-only</td><td>57% of text-only tokens</td><td><span class="pill ad">in submission</span></td><td>Core design; largest measured effect.</td></tr>
+      <tr><td>Correctness fixes (D) on the v5 prompt</td><td class="n">92.47 vs 91.97%, 3 v 3</td><td>no material change</td><td><span class="pill ad">in submission</span></td><td>No accuracy loss; removes known wrong-answer paths.</td></tr>
+      <tr><td>LLM record/replay of the submitted run</td><td class="n">hidden 50/50 reproduced</td><td>none at run time</td><td><span class="pill ad">in submission</span></td><td>Lets the submitted answers be reproduced exactly from the tagged code.</td></tr>
+      <tr><td>Vector search as an extra tool (TigerGraph vector index)</td><td class="n">+2.3 pts [+0.4, +4.4], 7 v 7</td><td>+745 tokens/q (+5%); needs an embedding endpoint</td><td><span class="pill nt">live switch, off by default</span></td><td>Available as a live switch (default off); not in the submitted answers. Gain measured on the public set only; it needs the optional vector layer and an embedding service.</td></tr>
+      <tr><td>Empty-result probe + loop hygiene</td><td class="n">+0.6 pts [−1.4, +2.7]</td><td>−7.3% tokens [−1,917, −240 per q]</td><td><span class="pill ad">in submission (default on)</span></td><td>−7.3% tokens [−1,917, −240], accuracy within noise (3 v 3); regenerated run 740860d.</td></tr>
+      <tr><td>Twelve other mechanisms (voting, status check, citation filter, n-gram index, etc.)</td><td class="n">CI includes or is below zero</td><td>most add tokens</td><td><span class="pill rj">rejected</span></td><td>No accuracy gain beyond run-to-run noise; see sections 3 and 4.</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>Known limitation.</b> Questions where sources disagree are the largest remaining loss (for example pub-048 scores zero in nearly every run). No mechanism we tested fixed it.</p>
+  <p class="muted">All numbers are on the 50 public questions with the hosted model recorded in each run's trace. The hidden set was run only through <code>run.sh</code> and was never used for tuning. Detailed records: <code>evaluated-not-adopted.md</code>, <code>ablation.md</code> and <code>improvement-batch.md</code> in this folder.</p>
+</section>
+
+<section id="r1-vs-r2">
+  <div class="eyebrow">6 · Round 1 vs Round 2</div>
+  <h2>Round 1 vs Round 2: accuracy and token cost</h2>
+  <p class="lede">Round 1 answered most questions on a short, fixed route and scored higher on its own question set, at a median of 2.6k tokens per question. Round 2 sends every question through the full agent loop, with a median of 11.7k. This section shows where the accuracy goes, where the tokens go, and which levers we pulled.</p>
+  <div class="note"><p><b>Not a like-for-like comparison.</b> Round 1's 0.98 is exact match on its 100-question development set, tuned over five runs (0.74 to 0.98) with no held-out score. Round 2's 92.8% is fact-level partial credit, with the status also required to match, on 50 public questions that include conflicting-source questions Round 1 never had. Token counts are provider-reported in both rounds.</p></div>
+  <div class="kpis">
+    <div class="kpi"><b>0.98</b><span>Round 1 exact match, 100-question development set (lookup 1.00, aggregation 1.00, temporal 1.00, multi-hop 0.96, superlative 0.90)</span></div>
+    <div class="kpi"><b>92.8%</b><span>Round 2, public set, fact-level partial credit (self-scored); 7.2 points lost</span></div>
+    <div class="kpi"><b>2.6k</b><span>Round 1 median tokens per question (62 of 100 questions on the direct route: 1.9k)</span></div>
+    <div class="kpi"><b>11.7k</b><span>Round 2 median tokens per question; mean 14.9k (13.8k in, 1.2k out)</span></div>
+  </div>
+
+  <h3 style="margin-top:12px">Accuracy: where Round 2 loses its 7.2 points</h3>
+  <p>Six of the ten new LA 2028 questions account for 6.0 of the 7.2 points. In them the sources disagree, a later-published page repeats an older fact, or a cutoff date decides the answer. The other four LA 2028 questions score full marks. The remaining 1.2 points are near-misses on multi-part list and series questions (scores 0.80 to 0.99).</p>
+  <figure class="fig">
+<svg class="chart" viewBox="0 0 760 440" role="img" aria-labelledby="f1t"><title id="f1t">Points lost by Round 2 on the public set, by question category</title>
+<text x="20" y="22" class="rowlab">Total lost: 7.2 points of 100 (score 92.8%)</text>
+<rect x="310" y="34" width="347.6" height="30" fill="var(--neg)"/><rect x="657.6" y="34" width="72.4" height="30" fill="var(--nil)"/>
+<text x="483.8" y="54" text-anchor="middle" class="inb">6.0 pts · LA 2028 conflict, temporal</text>
+<text x="693.8" y="54" text-anchor="middle" class="inb">1.2</text>
+<text x="693.8" y="82" text-anchor="middle" class="small2">list questions: 1.2 pts</text>
+<line x1="310" y1="100" x2="310" y2="452" class="grid"/>
+<text x="300" y="126" text-anchor="end" class="rowlab">pub-041 · blog (July 24) vs the jury result</text>
+<rect x="310" y="112" width="242.9" height="20" rx="2" fill="var(--neg)"/>
+<text x="560.9" y="126" class="val">1.43 pts (score 0.29)</text>
+<text x="300" y="154" text-anchor="end" class="rowlab">pub-044 · venue assignment as of July 2</text>
+<rect x="310" y="140" width="226.7" height="20" rx="2" fill="var(--neg)"/>
+<text x="544.7" y="154" class="val">1.33 pts (score 0.33)</text>
+<text x="300" y="182" text-anchor="end" class="rowlab">pub-048 · rival accounts of a stoppage</text>
+<rect x="310" y="168" width="204.0" height="20" rx="2" fill="var(--neg)"/>
+<text x="522.0" y="182" class="val">1.20 pts (score 0.40)</text>
+<text x="300" y="210" text-anchor="end" class="rowlab">pub-047 · newsletter vs event article</text>
+<rect x="310" y="196" width="170.0" height="20" rx="2" fill="var(--neg)"/>
+<text x="488.0" y="210" class="val">1.00 pts (score 0.50)</text>
+<text x="300" y="238" text-anchor="end" class="rowlab">pub-045 · entries registered vs competing</text>
+<rect x="310" y="224" width="113.3" height="20" rx="2" fill="var(--neg)"/>
+<text x="431.3" y="238" class="val">0.67 pts (score 0.67)</text>
+<text x="300" y="266" text-anchor="end" class="rowlab">pub-043 · directory entry vs signed record</text>
+<rect x="310" y="252" width="56.7" height="20" rx="2" fill="var(--neg)"/>
+<text x="374.7" y="266" class="val">0.33 pts (score 0.83)</text>
+<line x1="20" y1="274" x2="740" y2="274" class="grid"/>
+<text x="300" y="294" text-anchor="end" class="rowlab">pub-004 · air-rifle winners, four Games</text>
+<rect x="310" y="280" width="68.0" height="20" rx="2" fill="var(--nil)"/>
+<text x="386.0" y="294" class="val">0.40 pts (score 0.80)</text>
+<text x="300" y="322" text-anchor="end" class="rowlab">pub-029 · +100 kg judo winners, four Games</text>
+<rect x="310" y="308" width="68.0" height="20" rx="2" fill="var(--nil)"/>
+<text x="386.0" y="322" class="val">0.40 pts (score 0.80)</text>
+<text x="300" y="350" text-anchor="end" class="rowlab">pub-016 · Bolt's individual titles</text>
+<rect x="310" y="336" width="30.9" height="20" rx="2" fill="var(--nil)"/>
+<text x="348.9" y="350" class="val">0.18 pts (score 0.91)</text>
+<text x="300" y="378" text-anchor="end" class="rowlab">pub-014 · Icho's titles</text>
+<rect x="310" y="364" width="26.1" height="20" rx="2" fill="var(--nil)"/>
+<text x="344.1" y="378" class="val">0.15 pts (score 0.92)</text>
+<text x="300" y="406" text-anchor="end" class="rowlab">pub-010 · taekwondo nations per edition</text>
+<rect x="310" y="392" width="14.8" height="20" rx="2" fill="var(--nil)"/>
+<text x="332.8" y="406" class="val">0.09 pts (score 0.96)</text>
+<text x="300" y="434" text-anchor="end" class="rowlab">pub-013 · Biles's medals</text>
+<rect x="310" y="420" width="3.4" height="20" rx="2" fill="var(--nil)"/>
+<text x="321.4" y="434" class="val">0.02 pts (score 0.99)</text>
+</svg>
+    <figcaption>Points lost per question = (1 − question score) ÷ 50 × 100, for the 12 questions that did not score 1.0. Source: <code>submission/round-2/score_public.json</code>. Round 2's lost points are concentrated in six conflict and temporal questions; the six list questions together lose 1.2.</figcaption>
+  </figure>
+
+  <h3 style="margin-top:12px">Tokens: Round 1 routed first, Round 2 runs the loop every time</h3>
+  <p>Round 1 chose a route from the parsed operation. A fully specified lookup took the direct route: one intent-parsing call, one query and one answer call. Only underspecified or multi-hop questions entered the loop. Round 2 has no router. The brief asks the system to plan its own steps, and rule 4 forbids question-specific rules, so every question runs the same loop, and the model decides how many steps it needs.</p>
+  <figure class="fig">
+  <svg class="diagram" viewBox="0 0 900 400" role="img" aria-labelledby="f2t"><title id="f2t">Round 1 routes by parsed operation; Round 2 runs the same loop for every question</title>
+    <defs><marker id="ar6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+    <text x="20" y="26" class="mk">ROUND 1 · route first (100-question set)</text>
+    <rect x="20" y="46" width="100" height="48" rx="8" class="box"/><text x="70" y="75" text-anchor="middle">Question</text>
+    <rect x="160" y="46" width="130" height="48" rx="8" class="core"/><text x="225" y="68" text-anchor="middle">Intent parse</text><text x="225" y="84" text-anchor="middle" class="small">LLM call 1</text>
+    <rect x="330" y="46" width="110" height="48" rx="8" class="box"/><text x="385" y="68" text-anchor="middle">Router</text><text x="385" y="84" text-anchor="middle" class="small">by operation</text>
+    <path d="M120,70 L158,70" class="arrow" marker-end="url(#ar6)"/><path d="M290,70 L328,70" class="arrow" marker-end="url(#ar6)"/>
+    <rect x="200" y="150" width="240" height="78" rx="8" class="core"/><text x="320" y="174" text-anchor="middle">Direct route</text><text x="320" y="192" text-anchor="middle" class="small">one query + one answer call (LLM call 2)</text><text x="320" y="209" text-anchor="middle" class="small">62 of 100 questions · median 1.9k tokens</text>
+    <rect x="200" y="256" width="240" height="78" rx="8" class="box"/><text x="320" y="280" text-anchor="middle">Agent loop</text><text x="320" y="298" text-anchor="middle" class="small">underspecified or multi-hop questions</text><text x="320" y="315" text-anchor="middle" class="small">38 of 100 questions · median 7.4k tokens</text>
+    <path d="M385,94 L385,120 L320,120 L320,148" class="arrow" marker-end="url(#ar6)"/>
+    <path d="M410,94 L410,120 L470,120 L470,240 L320,240 L320,254" class="arrow" marker-end="url(#ar6)" stroke-dasharray="4 3"/>
+    <text x="20" y="372" class="small">All 100 questions: median 2.55k tokens.</text>
+    <line x1="450" y1="20" x2="450" y2="385" stroke="var(--line)" stroke-width="1"/>
+    <text x="480" y="26" class="mk">ROUND 2 · the same loop for every question (50 public)</text>
+    <rect x="500" y="46" width="380" height="62" rx="8" class="core"/><text x="690" y="70" text-anchor="middle">LLM call 1 · about 3.0k tokens in</text><text x="690" y="88" text-anchor="middle" class="small">system prompt ~0.7k + tool specs ~1.6k + the question</text>
+    <rect x="500" y="140" width="380" height="54" rx="8" class="box"/><text x="690" y="164" text-anchor="middle">Tool call on TigerGraph</text><text x="690" y="182" text-anchor="middle" class="small">rows return as compact JSON, about +1.2k tokens per step on average</text>
+    <rect x="500" y="226" width="380" height="62" rx="8" class="core"/><text x="690" y="250" text-anchor="middle">LLM call 2 · resends call 1 and the results</text><text x="690" y="268" text-anchor="middle" class="small">mean 4.6k in; every later call is larger</text>
+    <rect x="500" y="320" width="380" height="54" rx="8" class="box"/><text x="690" y="344" text-anchor="middle">… repeats until finish, at most 8 steps</text><text x="690" y="362" text-anchor="middle" class="small">mean 2.94 calls · 13.8k in + 1.2k out = 14.9k per question</text>
+    <path d="M690,108 L690,138" class="arrow" marker-end="url(#ar6)"/><path d="M690,194 L690,224" class="arrow" marker-end="url(#ar6)"/><path d="M690,288 L690,318" class="arrow" marker-end="url(#ar6)"/>
+  </svg>
+    <figcaption>Round 1 figures: final public run, 100 questions (<code>archive-round-1/docs/round-1/WRITEUP.md</code>). Round 2 figures: <code>submission/round-2/answers_public.jsonl</code> and <code>metrics.json</code>.</figcaption>
+  </figure>
+  <p>The cost follows from the loop. Call 1 is about 3k tokens before the model has done anything, and every later call resends all of it plus the history and the tool results. A question that finishes in two calls (23 of 50) costs 7.5k input tokens. Each further call costs more than the one before, because the context it resends keeps growing, and the one question that used six calls cost 59k.</p>
+  <figure class="fig">
+<svg class="chart" viewBox="0 0 760 400" role="img" aria-labelledby="f3t"><title id="f3t">Input tokens per question by number of LLM calls, split by call</title>
+<line x1="90.0" y1="330.0" x2="740" y2="330.0" class="grid"/><text x="82.0" y="334.0" text-anchor="end" class="tick">0k</text>
+<line x1="90.0" y1="230.0" x2="740" y2="230.0" class="grid"/><text x="82.0" y="234.0" text-anchor="end" class="tick">20k</text>
+<line x1="90.0" y1="130.0" x2="740" y2="130.0" class="grid"/><text x="82.0" y="134.0" text-anchor="end" class="tick">40k</text>
+<line x1="90.0" y1="30.0" x2="740" y2="30.0" class="grid"/><text x="82.0" y="34.0" text-anchor="end" class="tick">60k</text>
+<rect x="118.0" y="315.1" width="78" height="14.9" fill="var(--nil)" stroke="var(--panel)" stroke-width="1"/>
+<rect x="118.0" y="292.3" width="78" height="22.8" fill="var(--accent)" stroke="var(--panel)" stroke-width="1"/>
+<text x="157.0" y="307.7" text-anchor="middle" class="inb">4.6k</text>
+<text x="157.0" y="284.3" text-anchor="middle" class="val">7.5k</text>
+<text x="157.0" y="348.0" text-anchor="middle" class="rowlab">2 calls</text><text x="157.0" y="364.0" text-anchor="middle" class="val">23 questions</text>
+<rect x="250.0" y="315.1" width="78" height="14.9" fill="var(--nil)" stroke="var(--panel)" stroke-width="1"/>
+<rect x="250.0" y="290.4" width="78" height="24.7" fill="var(--accent)" stroke="var(--panel)" stroke-width="1"/>
+<text x="289.0" y="306.7" text-anchor="middle" class="inb">4.9k</text>
+<rect x="250.0" y="266.0" width="78" height="24.3" fill="var(--hl)" stroke="var(--accent)" stroke-width="1"/>
+<text x="289.0" y="282.2" text-anchor="middle" class="inf">4.9k</text>
+<text x="289.0" y="258.0" text-anchor="middle" class="val">12.8k</text>
+<text x="289.0" y="348.0" text-anchor="middle" class="rowlab">3 calls</text><text x="289.0" y="364.0" text-anchor="middle" class="val">13 questions</text>
+<rect x="382.0" y="315.1" width="78" height="14.9" fill="var(--nil)" stroke="var(--panel)" stroke-width="1"/>
+<rect x="382.0" y="291.9" width="78" height="23.1" fill="var(--accent)" stroke="var(--panel)" stroke-width="1"/>
+<text x="421.0" y="307.5" text-anchor="middle" class="inb">4.6k</text>
+<rect x="382.0" y="263.7" width="78" height="28.2" fill="var(--hl)" stroke="var(--accent)" stroke-width="1"/>
+<text x="421.0" y="281.8" text-anchor="middle" class="inf">5.6k</text>
+<rect x="382.0" y="237.7" width="78" height="26.0" fill="var(--accent)" stroke="var(--panel)" stroke-width="1"/>
+<text x="421.0" y="254.7" text-anchor="middle" class="inb">5.2k</text>
+<text x="421.0" y="229.7" text-anchor="middle" class="val">18.5k</text>
+<text x="421.0" y="348.0" text-anchor="middle" class="rowlab">4 calls</text><text x="421.0" y="364.0" text-anchor="middle" class="val">9 questions</text>
+<rect x="514.0" y="315.1" width="78" height="14.9" fill="var(--nil)" stroke="var(--panel)" stroke-width="1"/>
+<rect x="514.0" y="292.8" width="78" height="22.3" fill="var(--accent)" stroke="var(--panel)" stroke-width="1"/>
+<text x="553.0" y="307.9" text-anchor="middle" class="inb">4.5k</text>
+<rect x="514.0" y="263.1" width="78" height="29.7" fill="var(--hl)" stroke="var(--accent)" stroke-width="1"/>
+<text x="553.0" y="282.0" text-anchor="middle" class="inf">5.9k</text>
+<rect x="514.0" y="222.2" width="78" height="41.0" fill="var(--accent)" stroke="var(--panel)" stroke-width="1"/>
+<text x="553.0" y="246.7" text-anchor="middle" class="inb">8.2k</text>
+<rect x="514.0" y="176.9" width="78" height="45.2" fill="var(--hl)" stroke="var(--accent)" stroke-width="1"/>
+<text x="553.0" y="203.5" text-anchor="middle" class="inf">9.0k</text>
+<text x="553.0" y="168.9" text-anchor="middle" class="val">30.6k</text>
+<text x="553.0" y="348.0" text-anchor="middle" class="rowlab">5 calls</text><text x="553.0" y="364.0" text-anchor="middle" class="val">4 questions</text>
+<rect x="646.0" y="315.1" width="78" height="14.9" fill="var(--nil)" stroke="var(--panel)" stroke-width="1"/>
+<rect x="646.0" y="298.5" width="78" height="16.6" fill="var(--accent)" stroke="var(--panel)" stroke-width="1"/>
+<rect x="646.0" y="253.0" width="78" height="45.5" fill="var(--hl)" stroke="var(--accent)" stroke-width="1"/>
+<text x="685.0" y="279.7" text-anchor="middle" class="inf">9.1k</text>
+<rect x="646.0" y="178.5" width="78" height="74.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="1"/>
+<text x="685.0" y="219.8" text-anchor="middle" class="inb">14.9k</text>
+<rect x="646.0" y="101.5" width="78" height="77.0" fill="var(--hl)" stroke="var(--accent)" stroke-width="1"/>
+<text x="685.0" y="144.0" text-anchor="middle" class="inf">15.4k</text>
+<rect x="646.0" y="34.0" width="78" height="67.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="1"/>
+<text x="685.0" y="71.8" text-anchor="middle" class="inb">13.5k</text>
+<text x="685.0" y="26.0" text-anchor="middle" class="val">59.2k</text>
+<text x="685.0" y="348.0" text-anchor="middle" class="rowlab">6 calls</text><text x="685.0" y="364.0" text-anchor="middle" class="val">1 question</text>
+<line x1="90.0" y1="330.0" x2="740" y2="330.0" class="zero"/>
+<text x="20" y="20" class="small2">Mean input tokens per question, split by LLM call (bottom segment = call 1)</text>
+<rect x="90" y="368" width="12" height="12" fill="var(--nil)"/><text x="108" y="379" class="small2">call 1 (fixed prompt + tool specs + question)</text>
+<rect x="420" y="368" width="12" height="12" fill="var(--accent)"/><text x="438" y="379" class="small2">later calls: history and tool results resent</text>
+</svg>
+    <figcaption>Input tokens per question, by number of LLM calls, from <code>answers_public.jsonl</code> (50 questions). Output tokens add 0.9k to 1.9k per question on top. The 6-call bar is a single question.</figcaption>
+  </figure>
+
+  <h3 style="margin-top:12px">The expensive questions are the ones with nothing to find, or with conflicting sources</h3>
+  <p>Ambiguous and not-in-corpus questions search widely, up to the 8-step limit, and there is no per-question token budget. The four <code>not_in_corpus</code> answers average 36.1k tokens, three times the 12.2k of the answered ones, and the two partial answers average 33.8k. The most expensive question, pub-028, is a not-in-corpus answer at 60.7k. Pub-047 (conflicting sources) took 46.2k and pub-031 (a box-office figure the corpus never gives) 38.2k. Answering "not in the corpus" honestly costs the most because the agent has to show that it looked: every one of those searches is a traced step.</p>
+  <figure class="fig">
+<svg class="chart" viewBox="0 0 760 420" role="img" aria-labelledby="f4t"><title id="f4t">Tokens per question: typical vs the most expensive questions</title>
+<text x="20" y="20" class="small2">By answer status (public set)</text>
+<text x="280" y="48" text-anchor="end" class="rowlab">All 50 questions, median</text><rect x="290" y="34" width="75.3" height="20" rx="2" fill="var(--nil)"/><text x="373.3" y="48" class="val">11.7k</text>
+<text x="280" y="76" text-anchor="end" class="rowlab">answered, mean (n=44)</text><rect x="290" y="62" width="78.5" height="20" rx="2" fill="var(--accent)"/><text x="376.5" y="76" class="val">12.2k</text>
+<text x="280" y="104" text-anchor="end" class="rowlab">partial, mean (n=2)</text><rect x="290" y="90" width="218.2" height="20" rx="2" fill="var(--neg)"/><text x="516.2" y="104" class="val">33.8k</text>
+<text x="280" y="132" text-anchor="end" class="rowlab">not_in_corpus, mean (n=4)</text><rect x="290" y="118" width="232.9" height="20" rx="2" fill="var(--neg)"/><text x="530.9" y="132" class="val">36.1k</text>
+<text x="20" y="160" class="small2">The six most expensive questions</text>
+<text x="280" y="188" text-anchor="end" class="rowlab">pub-028 · not_in_corpus · 6 calls</text><rect x="290" y="174" width="391.5" height="20" rx="2" fill="var(--neg)"/><text x="689.5" y="188" class="val">60.7k</text>
+<text x="280" y="216" text-anchor="end" class="rowlab">pub-047 · partial · 5 calls</text><rect x="290" y="202" width="298.2" height="20" rx="2" fill="var(--neg)"/><text x="596.2" y="216" class="val">46.2k</text>
+<text x="280" y="244" text-anchor="end" class="rowlab">pub-031 · not_in_corpus · 5 calls</text><rect x="290" y="230" width="246.5" height="20" rx="2" fill="var(--neg)"/><text x="544.5" y="244" class="val">38.2k</text>
+<text x="280" y="272" text-anchor="end" class="rowlab">pub-021 · answered · 4 calls</text><rect x="290" y="258" width="200.5" height="20" rx="2" fill="var(--accent)"/><text x="498.5" y="272" class="val">31.1k</text>
+<text x="280" y="300" text-anchor="end" class="rowlab">pub-041 · answered · 3 calls</text><rect x="290" y="286" width="177.9" height="20" rx="2" fill="var(--accent)"/><text x="475.9" y="300" class="val">27.6k</text>
+<text x="280" y="328" text-anchor="end" class="rowlab">pub-050 · answered · 4 calls</text><rect x="290" y="314" width="169.4" height="20" rx="2" fill="var(--accent)"/><text x="467.4" y="328" class="val">26.3k</text>
+<line x1="290" y1="30" x2="290" y2="342" class="grid"/>
+</svg>
+    <figcaption>Total tokens (input plus output) per question from <code>answers_public.jsonl</code>. Red bars are partial or not_in_corpus answers.</figcaption>
+  </figure>
+
+  <h3 style="margin-top:12px">Levers we pulled, and what they cost in accuracy</h3>
+  <p>About 3k tokens of every question is the fixed first call, and most of the rest is tool rows the answer needs. The levers that trimmed rows lost accuracy faster than they saved tokens. The numbers are from sections 3 to 5 of this page.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Lever</th><th>Accuracy (public set)</th><th>Tokens</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td>Compact tool results</td><td class="n">92.9 → 77.6% (−15.3 pts)</td><td class="n">saved</td><td><span class="pill rj">rejected</span> lost rows the answer needed</td></tr>
+      <tr><td>Dedup / observation masking</td><td class="n">−7 pts</td><td class="n">+8% / −4%</td><td><span class="pill rj">rejected</span> no saving at 2–4 steps per question</td></tr>
+      <tr><td>Reasoning off</td><td class="n">−4 pts</td><td class="n">−6%</td><td><span class="pill rj">rejected</span></td></tr>
+      <tr><td>Block-select</td><td class="n">−2 pts</td><td class="n">−17%</td><td><span class="pill rj">rejected</span> cut lists, caused re-queries</td></tr>
+      <tr><td>Per-question token budget</td><td class="n">not measured</td><td class="n">—</td><td><span class="pill nt">decided against</span> it would cap exactly the hard questions that need the search</td></tr>
+      <tr><td>Empty-result probe + loop hygiene</td><td class="n">+0.6 pts [−1.4, +2.7]</td><td class="n">−7.3% [−1,917, −240 per q]</td><td><span class="pill ad">adopted</span> default on, in the submission</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 style="margin-top:12px">Token trials (Option C and compression)</h3>
+  <p>Both trials are finished and neither was adopted. Each ran three runs with the flag on against three controls on the public set, with all six runs started together. The two flags are off by default, and the submission path is unchanged.</p>
+  <div class="note"><p><b>Confound, for both trials.</b> Six runs at once exceeded the NVIDIA rate limit, so calls failed over to Gemini, which used more tokens and scored lower in our earlier sample. The arms therefore did not run on the same model: Gemini served 37% of the control calls and 68% of the direct-route calls in the first trial, and 36% and 48% in the second. A pinned, one-run-at-a-time rerun of the first trial was stopped when NVIDIA returned 429 on a large share of questions. The overall figures below mix providers. The NVIDIA-only strata are the nearest thing to a same-model comparison, but they are small and selected, so they are indicative only.</p></div>
+  <figure class="fig">
+<svg class="chart" viewBox="0 0 760 270" role="img" aria-labelledby="f5t"><title id="f5t">Accuracy and tokens per question for each arm of the two trials</title>
+<text x="280" y="18" class="small2">Accuracy, own scorer (%)</text><text x="560" y="18" class="small2">Tokens per question (mean)</text>
+<text x="20" y="46" class="rowlab" font-weight="600">Direct route (R2_DIRECT_ROUTE), 3 runs against 3</text>
+<text x="270" y="70" text-anchor="end" class="rowlab">control <tspan class="val">· Gemini 37% of calls</tspan></text>
+<rect x="280" y="56" width="185.4" height="20" rx="2" fill="var(--nil)"/><text x="473.4" y="70" class="val">92.7</text>
+<rect x="560" y="56" width="109.9" height="20" rx="2" fill="var(--nil)"/><text x="677.9" y="70" class="val">20,354</text>
+<text x="270" y="98" text-anchor="end" class="rowlab">flag on <tspan class="val">· Gemini 68% of calls</tspan></text>
+<rect x="280" y="84" width="175.2" height="20" rx="2" fill="var(--accent)"/><text x="463.2" y="98" class="val">87.6</text>
+<rect x="560" y="84" width="116.9" height="20" rx="2" fill="var(--accent)"/><text x="684.9" y="98" class="val">21,650</text>
+<text x="20" y="140" class="rowlab" font-weight="600">Compression (R2_COMPRESS), 3 runs against 3</text>
+<text x="270" y="164" text-anchor="end" class="rowlab">control <tspan class="val">· Gemini 36% of calls</tspan></text>
+<rect x="280" y="150" width="187.8" height="20" rx="2" fill="var(--nil)"/><text x="475.8" y="164" class="val">93.9</text>
+<rect x="560" y="150" width="103.0" height="20" rx="2" fill="var(--nil)"/><text x="671.0" y="164" class="val">19,076</text>
+<text x="270" y="192" text-anchor="end" class="rowlab">compress on <tspan class="val">· Gemini 48% of calls</tspan></text>
+<rect x="280" y="178" width="186.6" height="20" rx="2" fill="var(--accent)"/><text x="474.6" y="192" class="val">93.3</text>
+<rect x="560" y="178" width="106.5" height="20" rx="2" fill="var(--accent)"/><text x="674.5" y="192" class="val">19,718</text>
+<line x1="280" y1="54" x2="280" y2="110" class="grid"/><line x1="560" y1="54" x2="560" y2="110" class="grid"/>
+<line x1="280" y1="148" x2="280" y2="204" class="grid"/><line x1="560" y1="148" x2="560" y2="204" class="grid"/>
+<text x="20" y="228" class="small2">Mixed providers: calls that hit the NVIDIA rate limit failed over to Gemini, more in the flag-on arms.</text>
+</svg>
+    <figcaption>Mean accuracy (own scorer) and mean tokens per question, public set, 3 runs per arm. Reports: <a href="token-trial-direct-route.md"><code>token-trial-direct-route.md</code></a> and <a href="token-trial-compress.md"><code>token-trial-compress.md</code></a> in this folder (code on the unmerged branches <code>r2-eval-direct-route</code> and <code>r2-eval-compress</code>).</figcaption>
+  </figure>
+
+  <p><b>Direct route inside the agent (<code>R2_DIRECT_ROUTE</code>).</b> A model-chosen router sends a fully specified question to one lookup plus a compact answer call, or sends it to the full loop. Overall, accuracy fell from 92.7% to 87.6% (paired difference −5.2 points, 95% CI −10.0 to −1.2) and tokens per question did not fall (20,354 to 21,650; median 16.6k to 18.2k; 95th percentile 48.8k to 50.7k). Median latency rose from 13.4 s to 17.6 s.</p>
+  <p>The route itself works where it applies. 29% of question runs went direct and cost 4,082 tokens against 9,468 for the same questions in the control (−57%), at a score of 0.916 against 0.967. Another 11% tried the direct path and escalated. For the other 61% the router chose the agent, so its call, about 0.8k tokens, was pure overhead. The conflict and temporal questions (pub-040 to 050) all went to the agent and scored 0.801 against 0.802, so nothing was lost there. The losses are on single lookups, where the compact answer call gave less complete lists, and one escalation came from an answer call that used its whole output budget without an answer.</p>
+  <figure class="fig">
+<svg class="chart" viewBox="0 0 760 290" role="img" aria-labelledby="f6t"><title id="f6t">Direct-route trial: tokens per question by route taken, flag on against control on the same questions</title>
+<text x="220" y="44" text-anchor="end" class="rowlab">direct</text><text x="220" y="60" text-anchor="end" class="val">43 of 150 question runs</text>
+<rect x="230" y="30" width="85.2" height="18" rx="2" fill="var(--nil)"/><text x="323.2" y="43" class="val">control 9,468 · score 0.967</text>
+<rect x="230" y="52" width="36.7" height="18" rx="2" fill="var(--accent)"/><text x="274.7" y="65" class="val">flag on 4,082 · score 0.916</text>
+<text x="220" y="110" text-anchor="end" class="rowlab">direct, then escalated</text><text x="220" y="126" text-anchor="end" class="val">16 of 150 question runs</text>
+<rect x="230" y="96" width="112.3" height="18" rx="2" fill="var(--nil)"/><text x="350.3" y="109" class="val">control 12,478 · score 0.946</text>
+<rect x="230" y="118" width="136.4" height="18" rx="2" fill="var(--accent)"/><text x="374.4" y="131" class="val">flag on 15,160 · score 0.958</text>
+<text x="220" y="176" text-anchor="end" class="rowlab">router chose the agent</text><text x="220" y="192" text-anchor="end" class="val">91 of 150 question runs</text>
+<rect x="230" y="162" width="241.9" height="18" rx="2" fill="var(--nil)"/><text x="479.9" y="175" class="val">control 26,883 · score 0.905</text>
+<rect x="230" y="184" width="279.8" height="18" rx="2" fill="var(--accent)"/><text x="517.8" y="197" class="val">flag on 31,092 · score 0.843</text>
+<line x1="230" y1="22" x2="230" y2="214" class="grid"/>
+<text x="20" y="234" class="small2">Tokens per question on the same questions. The router call adds about 0.8k tokens to every question it sends to the agent.</text>
+</svg>
+    <figcaption>Direct-route trial, 150 flag-on question runs, paired with the control on the same questions. Source: <a href="token-trial-direct-route.md"><code>token-trial-direct-route.md</code></a>. Provider mix differs between the arms.</figcaption>
+  </figure>
+
+  <p><b>Compression (<code>R2_COMPRESS</code>).</b> A terse system prompt and terse tool descriptions, with terse intermediate notes. The final answer stays in normal prose. Offline, with a proxy tokenizer rather than the model's own, the fixed input of every call fell from 2,227 to 2,038 tokens (−8.5%), and tool results were unchanged (−0.1%; they are already compact). Live, accuracy was 93.9% for the control and 93.3% with compression (−0.6 points, 95% CI −4.0 to +3.7), and tokens per question went from 19,076 to 19,718 (+3.4%). Output tokens fell by only 1.2%: the terse instruction barely changed what the model wrote, and output is the small share of the bill (1.2k of 14.9k tokens per question in the submitted run), while the fixed input of every call dominates.</p>
+  <p>The NVIDIA-only questions, unpaired and per run, look better: about 97.9% and 14.5k tokens per question for the control against about 95.9% and 11.8k with compression, roughly 2 points of accuracy for 19% fewer tokens. The subsets differ by run (26 to 36 of the 50 questions), so this is not a paired result. pub-048 rose from 0.08 to about 0.93; it is a single question and the other conflict questions did not move, so we do not read anything into it. Four questions swung between runs in each arm, so the per-question picture is noisy.</p>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>Trial</th><th>Overall (mixed providers)</th><th>NVIDIA-only questions (indicative)</th><th>Branch</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Direct route inside the agent (option C)</td><td>accuracy −5.2 pts [−10.0, −1.2]; tokens +6% (20,354 to 21,650)</td><td>22 questions, paired: −3.4 pts [−7.1, −0.2]; −3,027 tokens per question [−5.0k, −1.0k]</td><td><code>r2-eval-direct-route</code></td><td><span class="pill nt">not adopted</span></td></tr>
+      <tr><td>Prompt, result and output compression</td><td>accuracy −0.6 pts [−4.0, +3.7]; tokens +3.4% (19,076 to 19,718)</td><td>unpaired, per run: about −2 pts; about −19% tokens (14.5k to 11.8k)</td><td><code>r2-eval-compress</code></td><td><span class="pill nt">not adopted</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 style="margin-top:12px">Live check: vague questions in the running UI</h3>
+  <p>The same token pattern shows up live. Seven questions were asked one at a time in the Round-2 page (default switches, TigerGraph live, every LLM step served by the NVIDIA provider): the cheapest, median and most expensive public questions of the submitted run, and four deliberately vague questions with no sport, Games or year. Vague questions make the agent run unfiltered queries (for example 108 rows from <code>medals_by_nation</code> and 281 from <code>repeat_winners</code> for “who won highest gold?”), and every row is resent on each later step.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Question</th><th>Status</th><th>Tokens in / out</th><th>Latency</th><th>LLM calls</th><th>TigerGraph queries</th></tr></thead>
+    <tbody>
+      <tr><td>best case, pub-014 (Kaori Icho’s titles)</td><td>answered</td><td class="n">6,253 / 506</td><td class="n">6.2 s</td><td class="n">2</td><td class="n">1</td></tr>
+      <tr><td>average case, pub-008 (canoeing gold countries)</td><td>answered</td><td class="n">8,896 / 1,231</td><td class="n">8.8 s</td><td class="n">2</td><td class="n">1</td></tr>
+      <tr><td>worst case, pub-028 (2028 relay, not in corpus)</td><td>not_in_corpus</td><td class="n">73,405 / 2,168</td><td class="n">21.4 s</td><td class="n">7</td><td class="n">7</td></tr>
+      <tr><td>“who won highest gold?”</td><td>answered</td><td class="n">81,926 / 2,714</td><td class="n">30.9 s</td><td class="n">4</td><td class="n">5</td></tr>
+      <tr><td>“who won second highest silver?”</td><td>partial</td><td class="n">227,359 / 7,474</td><td class="n">77.9 s</td><td class="n">7</td><td class="n">2</td></tr>
+      <tr><td>“who is topper in swimming?”</td><td>partial</td><td class="n">66,156 / 5,868</td><td class="n">49.7 s</td><td class="n">5</td><td class="n">7</td></tr>
+      <tr><td>“who is second topper in running?”</td><td>answered</td><td class="n">39,013 / 6,239</td><td class="n">78.5 s</td><td class="n">4</td><td class="n">6</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Single live runs, so the figures vary run to run. Screenshots (mid-search and final result for each) and the full table: <a href="../ui/live/results.md"><code>docs/round-2/ui/live/</code></a>. A possible lever, not yet tested: return the top rows plus a total count for very large results instead of all rows.</p>
+  <div class="note"><p><b>Conclusion.</b> On the NVIDIA-only questions both trade about 2 to 3 accuracy points for fewer tokens; across the mixed runs neither saved tokens. Accuracy weighs 40% in judging and efficiency 10%, so the submission keeps the full agent loop. A clean answer needs one run at a time in a quiet NVIDIA window.</p></div>
+</section>
+</main>
+</body>
+</html>

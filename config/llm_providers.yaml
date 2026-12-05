@@ -1,0 +1,86 @@
+# LLM providers for the Round-2 agent and the live page (read by ogr.common.llm_providers).
+#
+# One committed file, NO secrets. Keys stay in environment variables: `api_key_env` is only the NAME of the
+# variable that holds the key. A provider whose URL changes (a Kaggle quick tunnel) uses `base_url_env`, the
+# NAME of the variable holding the URL; never commit a tunnel URL.
+#
+# `order` is the call-preference sequence. Providers are probed for connectivity (at startup and every 30
+# minutes); the agent uses `order` filtered to the healthy ones, and tries an unhealthy one only after every
+# healthy one has failed. A provider that is disabled, or whose key or URL variable is not set, is skipped
+# with a message at startup. LLM_PROVIDER_ORDER=a,b overrides `order` without editing this file.
+#
+# If this file is missing or none of its providers is usable, the LLM_* / LLM_FALLBACKS environment profiles
+# (.env.example) are used as before. To add a provider: add an entry under `providers` and its name to
+# `order`, and put its key in the variable named by `api_key_env`.
+#
+# Fields: enabled, provider (openai_compatible | google | anthropic), base_url | base_url_env (not needed for
+# google or anthropic), model,
+# api_key_env, supports_tool_calling (false: skipped for the tool-calling agent), reports_token_usage
+# (informational: the agent counts tokens from the provider's usage fields and marks an estimate when a
+# provider reports none), max_tokens, temperature, thinking (an empty string sends no reasoning-effort setting; leave it out to
+# inherit LLM_THINKING).
+
+# Live calls prefer Gemini (the native google client), then NVIDIA, then the self-hosted Kaggle server.
+# The submitted answers were produced by NVIDIA, so a replay of the recorded cache pins to `replay_provider`
+# (override with LLM_PROVIDER_ORDER) and reproduces them.
+order:
+  - nvidia         # default live provider; it also produced the submitted answers
+  - gemini         # gemini-4-hydrogen
+  - gemini_flash   # gemini-3.8-flash
+  - kaggle
+
+replay_provider: nvidia
+
+providers:
+  # NVIDIA produced the submitted answers. Its model and generation settings are part of the replay cache key
+  # (r2/llm_cache.py), so they must not change: they match the recorded run, and a replay pins to this provider.
+  nvidia:
+    enabled: true
+    provider: openai_compatible
+    base_url: https://integrate.api.nvidia.com/v1
+    api_key_env: LLM_NVIDIA_API_KEY
+    model: nvidia/nemotron-3.5-super-vl-120b-a12b
+    supports_tool_calling: true
+    reports_token_usage: true
+    max_tokens: 4096
+    temperature: 0
+    thinking: ""   # no reasoning-effort setting, as in the recorded run (part of the cache key)
+
+  # The self-hosted Kaggle chat server (tools/kaggle/README.md) behind a quick tunnel: its URL changes on
+  # every run, so it comes from the environment (the usual LLM_BASE_URL / LLM_API_KEY of that server).
+  kaggle:
+    enabled: true
+    provider: openai_compatible
+    base_url_env: LLM_BASE_URL
+    api_key_env: LLM_API_KEY
+    model: r2-chat
+    supports_tool_calling: true
+    reports_token_usage: true
+    max_tokens: 4096
+    temperature: 0
+    thinking: ""   # no reasoning-effort setting, as in the recorded run (part of the cache key)
+
+  # Gemini through the native google client (provider: google). Needs LLM_GEMINI_API_KEY; without it the
+  # provider is skipped at startup. The tool schemas are sanitized for Gemini on this path only (it rejects an
+  # empty string in an enum), so the NVIDIA / OpenAI-compatible specs, and their replay cache keys, are unchanged.
+  gemini:
+    enabled: true
+    provider: google
+    api_key_env: LLM_GEMINI_API_KEY
+    model: gemini-4-hydrogen
+    supports_tool_calling: true
+    reports_token_usage: true
+    max_tokens: 4096
+    temperature: 0
+    thinking: ""   # no reasoning-effort setting: the model's default
+
+  gemini_flash:
+    enabled: true
+    provider: google
+    api_key_env: LLM_GEMINI_API_KEY
+    model: gemini-3.8-flash
+    supports_tool_calling: true
+    reports_token_usage: true
+    max_tokens: 4096
+    temperature: 0
+    thinking: ""

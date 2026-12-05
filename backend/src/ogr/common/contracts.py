@@ -44,6 +44,9 @@ class TraceStep(BaseModel):
     latency_ms: float = 0.0
     strategy_change: bool = False
     notes: str = ""
+    # Round 2 (optional): the step's structured working, e.g. a conflict
+    # resolution's candidate values and score terms. None in Round-1 steps.
+    details: dict | None = None
 
 
 class PipelineRecord(BaseModel):
@@ -65,6 +68,16 @@ class PipelineRecord(BaseModel):
     stop_reason: str | None = None
     status: Literal["done", "error"] = "done"
     error_detail: str | None = None
+    # With stop_reason "disambiguation_required": what the user can choose
+    # between (venues or events), so the UI can offer them. None otherwise.
+    candidates: list[str] | None = None
+    # Round 2 (optional, additive; None in Round-1 runs and for P1/P2):
+    # the agent's calibrated confidence in its answer (gate G2: computed
+    # from the claims, not stated by the model), the time scope it answered
+    # for, and the conflicting values it weighed (losers kept as evidence).
+    confidence: float | None = None
+    temporal_scope: dict | None = None
+    conflicts: list[dict] | None = None
 
 
 class Verdict(BaseModel):
@@ -128,7 +141,11 @@ class Question(BaseModel):
     """
     qid: str
     question: str
-    qtype: Literal["lookup", "multi_hop", "temporal", "aggregation", "superlative"] | None = None
+    # The five Round-1 types, plus the Round-2 harness subsets (docs/round-2/DESIGN.md §8).
+    qtype: Literal[
+        "lookup", "multi_hop", "temporal", "aggregation", "superlative",
+        "evolving", "conflicting", "uncertain",
+    ] | None = None
     answer: list[str] = Field(default_factory=list)
     gold_doc_ids: list[str] = Field(default_factory=list)
 

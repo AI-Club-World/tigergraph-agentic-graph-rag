@@ -24,6 +24,8 @@ corpus rather than assumed:
   values are not integers (`23 teams`, `32 (16 pairs)`), so the leading
   integer is taken and `parse_confidence` drops below 1.0. The row still
   loads — a partial parse is visible to the agent rather than silently wrong.
+  A missing value stays None here; the graph stores it as 0, which Q1-Q3
+  read as "not recorded" (load.MISSING_INT), never as a count.
 - **`bronze` is a set.** Third-place ties appear as `bronze2`/`bronzeNOC2`.
 - **Medallist names arrive concatenated** — `Rudolf DombiRoland Kokeny` is two
   people. They are split with the shared guarded splitter, so `MacLennan` is
@@ -51,9 +53,12 @@ __all__ = [
     "CoverageReport",
     "parse_infobox_header",
     "parse_infobox_fields",
+    "parse_infobox_facts",
     "derive_sport",
     "normalise_games_id",
+    "medallist_slots",
     "parse_document",
+    "event_id_for_title",
     "parse_corpus",
 ]
 
@@ -108,6 +113,12 @@ class ParsedDocument:
     silver: list[str] = field(default_factory=list)
     bronze: list[str] = field(default_factory=list)
     gold_noc: str | None = None
+    # Round 2: one NOC per medallist name, aligned with gold/silver/bronze
+    # ("" when the infobox gives none for that place). A team's single NOC is
+    # repeated for every member. `gold_noc` above stays the first goldNOC.
+    gold_nocs: list[str] = field(default_factory=list)
+    silver_noc: list[str] = field(default_factory=list)
+    bronze_noc: list[str] = field(default_factory=list)
     win_value: str | None = None
     win_label: str | None = None
     prev_year: int | None = None
@@ -225,6 +236,36 @@ def parse_infobox_fields(text: str) -> dict[str, str]:
     return fields
 
 
+# Round 2 facts: any key text up to the first colon ("jr/sr", "fourth-flagvar",
+# "image caption"). `_FIELD` stops the block at such a key, which silently
+# dropped every later field of Angus King's page (his governorship terms).
+_FACT_FIELD = re.compile(r"^[ \t]+([^\s:][^:]*?)\s*:\s*(.*)$")
+
+
+def parse_infobox_facts(text: str) -> dict[str, str]:
+    """Every `key: value` pair of the infobox block, keys as written.
+
+    Like `parse_infobox_fields` (first value wins for a repeated key, a blank
+    line is tolerated, the block ends where the prose begins) but without its
+    restriction of keys to letters, digits and underscores. Round 1 keeps using
+    `parse_infobox_fields`; only the Round-2 fact layer reads this.
+    """
+    match = _find_header_match(text)
+    if not match:
+        return {}
+    facts: dict[str, str] = {}
+    for line in text[match.end():].splitlines():
+        if not line.strip():
+            continue
+        field_match = _FACT_FIELD.match(line)
+        if not field_match:
+            break
+        key, value = field_match.group(1), field_match.group(2).strip()
+        if key not in facts and value:
+            facts[key] = value
+    return facts
+
+
 def derive_sport(title: str) -> str | None:
     """Sport from the title prefix — no infobox carries a `sport` field."""
     match = _TITLE_SPORT.match(title or "")
@@ -246,6 +287,18 @@ def event_id_from_parts(sport: str, games_id: str, event: str) -> str:
     `event` may also be the whole page title; its event part is used."""
     match = _TITLE_EVENT.search(event)
     return f"{_slug(sport)}-{games_id}-{_slug(match.group(1) if match else event)}"
+
+
+def event_id_for_title(title: str | None) -> str | None:
+    """The event_id ingest gives the event page with this title (sport, Games
+    and event all from the title), or None when the title is not an event
+    page title. Round-2 adapters use it to link a claim to its event."""
+    sport = derive_sport(title or "")
+    title_games = normalise_games_id(title)
+    title_event = _TITLE_EVENT.search(title or "")
+    if sport and title_games and title_event:
+        return event_id_from_parts(sport, title_games, title_event.group(1))
+    return None
 
 
 def games_year(games_id: str | None) -> int | None:
@@ -281,6 +334,11 @@ def _coerce_int(raw: str | None) -> tuple[int | None, bool]:
     if not match:
         return None, False
     value = int(match.group(1).replace(",", ""))
+    if value == 0:
+        # No event has 0 competitors or 0 nations: a 0 in an infobox means
+        # the figure was not recorded, and the graph stores "not recorded"
+        # as 0 (load.MISSING_INT), so it must not read as a count.
+        return None, False
     return value, match.group(0).strip() == stripped
 
 
@@ -292,6 +350,31 @@ def _medallists(fields: dict[str, str], prefix: str) -> list[str]:
         if raw:
             names.extend(split_multi_person(raw))
     return names
+
+
+def medallist_slots(fields: dict[str, str], prefix: str) -> list[tuple[int, str, str]]:
+    """(place index, name, NOC) for every medallist of one medal.
+
+    Each numbered place (`bronze`, `bronze2`, `bronze3`) pairs with its own NOC
+    key, written `bronzeNOC2` in most pages and `bronze2NOC` in a few, so a
+    tie keeps each medallist's country. The place index (1, 2, 3) tells two
+    medals of the same kind apart, which a medal count needs when both go to
+    one nation. A place whose name string is several concatenated people (a
+    team) gives each of them that NOC. Names are split exactly as `_medallists`
+    splits them, so the names agree with `ParsedDocument.gold/silver/bronze`.
+    """
+    slots: list[tuple[int, str, str]] = []
+    for index, suffix in enumerate(("", "2", "3"), start=1):
+        raw = fields.get(f"{prefix}{suffix}")
+        if not raw:
+            continue
+        noc = (fields.get(f"{prefix}NOC{suffix}") or fields.get(f"{prefix}{suffix}NOC") or "").strip()
+        slots.extend((index, name, noc) for name in split_multi_person(raw))
+    return slots
+
+
+def _nocs(fields: dict[str, str], prefix: str) -> list[str]:
+    return [noc for _, _, noc in medallist_slots(fields, prefix)]
 
 
 def _year(raw: str | None) -> int | None:
@@ -362,6 +445,9 @@ def parse_document(record: dict[str, Any]) -> ParsedDocument:
     doc.silver = _medallists(fields, "silver")
     doc.bronze = _medallists(fields, "bronze")
     doc.gold_noc = fields.get("goldNOC")
+    doc.gold_nocs = _nocs(fields, "gold")
+    doc.silver_noc = _nocs(fields, "silver")
+    doc.bronze_noc = _nocs(fields, "bronze")
     doc.win_value = fields.get("win_value")
     doc.win_label = fields.get("win_label")
     doc.prev_year = _year(fields.get("prev"))
@@ -378,12 +464,7 @@ def parse_document(record: dict[str, Any]) -> ParsedDocument:
     #   - some infoboxes omit the `+` in `event` even though the title has it.
     # The infobox values still populate event_name/games_id as attributes —
     # only the identity is taken from the title.
-    title_games = normalise_games_id(doc.title)
-    title_event = _TITLE_EVENT.search(doc.title or "")
-    if doc.sport_name and title_games and title_event:
-        doc.event_id = event_id_from_parts(doc.sport_name, title_games, title_event.group(1))
-    else:
-        doc.event_id = doc.doc_id
+    doc.event_id = event_id_for_title(doc.title) or doc.doc_id
 
     doc.parse_confidence = round(max(0.0, 1.0 - penalties), 2)
     return doc

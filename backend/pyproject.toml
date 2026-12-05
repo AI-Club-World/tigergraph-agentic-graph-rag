@@ -28,6 +28,8 @@ dependencies = [
     "fastapi>=0.110",
     "sse-starlette>=2.0",
     "uvicorn>=0.29",
+    # The LLM provider list (config/llm_providers.yaml); already in requirements.lock.
+    "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]

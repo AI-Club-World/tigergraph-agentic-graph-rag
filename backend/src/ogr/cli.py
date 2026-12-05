@@ -10,6 +10,7 @@ from pathlib import Path
 from ogr.common.config import get_default_config
 from ogr.graph.client import TigerGraphClient
 from ogr.pipelines.p1_rag import run_p1_rag
+from ogr.r2 import cmds as r2_cmds
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -88,6 +89,40 @@ def build_parser() -> argparse.ArgumentParser:
         "--vector-timeout", type=float, default=600.0, help="Seconds to wait for Ready_for_query"
     )
 
+    harness_parser = subparsers.add_parser(
+        "harness",
+        help="Round 2: generate the injection harness (evolving/conflicting/uncertain facts) "
+        "and optionally evaluate the reasoning layer offline (no LLM, no TigerGraph)",
+    )
+    harness_parser.add_argument("--corpus", type=str, default="data/corpus/corpus.jsonl")
+    harness_parser.add_argument("--out-dir", type=str, default="out/harness")
+    harness_parser.add_argument("--name", type=str, default=None, help="File stem (default: r2-injected)")
+    harness_parser.add_argument("--seed", type=int, default=2026)
+    harness_parser.add_argument("--n", type=int, default=40, help="Questions per subset")
+    harness_parser.add_argument("--difficulty", type=int, choices=[1, 2, 3], default=2)
+    harness_parser.add_argument("--conflict-rate", type=float, default=0.7)
+    harness_parser.add_argument("--reliable-share", type=float, default=0.3)
+    harness_parser.add_argument("--hedge-rate", type=float, default=0.5)
+    harness_parser.add_argument("--noise", type=float, default=0.5)
+    harness_parser.add_argument("--reliability-info", choices=["exact", "class", "none"], default="exact")
+    harness_parser.add_argument(
+        "--offline", action="store_true",
+        help="Also fit weights on dev and report the reasoning layer's test accuracy and calibration "
+        "(oracle subject/predicate; not a pipeline result)",
+    )
+
+    round2_parser = subparsers.add_parser(
+        "round2",
+        help="Round 2 (gate G1): add the fact layer to the existing graph (no drop, no re-ingest), "
+        "install Q5S/Q6 and load claims for every dataset already built",
+    )
+    round2_parser.add_argument("--corpus-dir", type=str, default="data/corpus")
+    round2_parser.add_argument(
+        "--skip-install", action="store_true", help="Only (re)load claims; the types and queries exist"
+    )
+
+    r2_cmds.add_parsers(subparsers)
+
     return parser
 
 
@@ -110,7 +145,7 @@ def _print_trace(record) -> None:
 
 
 def _build(corpus: str, vector_timeout_s: float) -> int:
-    """The same stages as the API's POST /build, headless, for `make reproduce`.
+    """The same stages as the API's POST /build, headless, for `make -f archive-round-1/Makefile reproduce`.
     Ends with the vector readiness gate (TECHNICAL-SPEC §11): a benchmark must
     not start before the index reports Ready_for_query."""
     from ogr.common.embedding_models import resolve_model
@@ -171,6 +206,7 @@ def _build(corpus: str, vector_timeout_s: float) -> int:
     if not store.active():
         store.set_active(model.key)
     print("Build complete; vector index Ready_for_query.")
+    print("Round 2: the reset removed the fact layer; add it back with `python -m ogr.cli round2`.")
     return 0
 
 
@@ -214,6 +250,17 @@ def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    if args.command == "r2-build":
+        return r2_cmds.run_build(args)
+    if args.command == "r2-embed":
+        return r2_cmds.run_embed(args)
+    if args.command == "r2-run":
+        return r2_cmds.run_run(args)
+    if args.command == "r2-score":
+        return r2_cmds.run_score(args)
+    if args.command == "r2-metrics":
+        return r2_cmds.run_metrics(args)
+
     if args.command == "report":
         from ogr.eval.report import build_report
 
@@ -230,6 +277,57 @@ def main(argv=None) -> int:
 
         count = write_export(Path(args.run), Path(args.out))
         print(f"Exported {count} question(s) to {args.out}")
+        return 0
+
+    if args.command == "round2":
+        from ogr.datasets import detect_adapter
+        from ogr.graph.schema import install_round2
+        from ogr.ingest.load_claims import backfill
+        from ogr.ingest.registry import DatasetRegistry
+
+        client = TigerGraphClient(get_default_config())
+        if not args.skip_install:
+            install_round2(client)
+            print("Round-2 types and queries installed")
+        registry = DatasetRegistry(OUT_DIR / "datasets.json")
+        corpora = {
+            name: Path(args.corpus_dir) / f"{name}.jsonl"
+            for name in registry.read()["datasets"]
+            if (Path(args.corpus_dir) / f"{name}.jsonl").exists()
+        }
+        adapters = {name: detect_adapter(path) for name, path in corpora.items()}
+        for report in backfill(client, registry, corpora, adapters):
+            print(f"  {report.dataset_id}: {report.claims} claims, {report.sources} sources, "
+                  f"{report.chunks} chunks scoped, {report.supersedes} SUPERSEDES, "
+                  f"{report.contradicts} CONTRADICTS")
+        return 0
+
+    if args.command == "harness":
+        from ogr.harness.generate import HarnessConfig, generate, write_output
+
+        cfg = HarnessConfig(
+            seed=args.seed, n_per_subset=args.n, difficulty=args.difficulty,
+            conflict_rate=args.conflict_rate, reliable_share=args.reliable_share,
+            hedge_rate=args.hedge_rate, noise=args.noise, reliability_info=args.reliability_info,
+        )
+        out = generate(args.corpus, cfg)
+        paths = write_output(out, args.out_dir, args.name)
+        n_questions = sum(out.manifest["questions"].values())
+        print(f"Wrote {paths['corpus']} ({out.manifest['records']} records), "
+              f"{paths['questions']} ({n_questions} questions), {paths['manifest']}")
+        if args.offline:
+            from dataclasses import asdict
+
+            from ogr.harness.offline import run_offline
+
+            report, weights = run_offline(args.corpus, paths, out)
+            stem = paths["manifest"].name.removesuffix(".manifest.json")
+            report_path = paths["manifest"].with_name(f"{stem}-offline.md")
+            report_path.write_text(report, encoding="utf-8")
+            weights_path = paths["manifest"].with_name(f"{stem}-weights.json")
+            weights_path.write_text(json.dumps(asdict(weights), indent=2), encoding="utf-8")
+            print(f"Offline report: {report_path}; fitted weights: {weights_path} "
+                  f"(set OGR_ROUND2_WEIGHTS to use them)")
         return 0
 
     if args.command == "verify":
