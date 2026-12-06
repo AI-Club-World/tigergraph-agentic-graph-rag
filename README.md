@@ -11,37 +11,23 @@ call and each TigerGraph query, and the submitted hidden answers reproduce exact
 
 ```mermaid
 flowchart LR
-  subgraph ING["Ingest (once, no LLM)"]
-    CORPUS["corpus.jsonl"] --> BUILD["build.sh: deterministic parser<br/>authority lexicon for source records"]
-  end
-  subgraph TG["TigerGraph graph OlympicGraphRAG"]
-    direction TB
-    G1["Games, OlympicEvent, Sport, Venue"]
-    G2["Athlete with WON medal edges"]
-    G3["Entity and Claim facts"]
-    G4["SourceRecord with authority class"]
-    G5["Document and Chunk"]
-  end
-  BUILD -->|"reset, install schema and r2_* queries, load"| TG
-  subgraph QRY["Query path"]
-    Q["question"] --> ENTRY["FastAPI /r2/ask or CLI r2-run"]
-    ENTRY --> AGENT["Agent loop<br/>LLM with native tool calling, temperature 0<br/>step budget R2_MAX_STEPS"]
-    AGENT <-->|"tool call / compact rows"| TOOLS["Tool layer: 10 tools<br/>each one installed GSQL query r2_*"]
-  end
-  TOOLS <-->|"GSQL"| TG
-  subgraph FIN["Guards and finish"]
-    FINISH["finish: status, answer, explanation, citations"] --> GUARDS["Citation filter (only doc_ids a tool returned)<br/>status rules, not_in_corpus is null"]
-    GUARDS --> OUT["answer JSON + full trace"]
-  end
-  AGENT --> FINISH
-  subgraph SIDE["Side outputs and services"]
-    LOG["tg_query_log.jsonl"]
-    CACHE["LLM record / replay cache"]
-    ROUTER["Provider router<br/>config/llm_providers.yaml<br/>health checks, failover"]
-  end
-  TOOLS -.-> LOG
-  AGENT -.-> CACHE
-  AGENT -.-> ROUTER
+  CORPUS["corpus.jsonl<br/>3,530 documents"] -->|"① ingest, once, no LLM"| BUILD["build.sh<br/>deterministic parser +<br/>source-authority lexicon"]
+  BUILD -->|"install schema,<br/>r2_* GSQL queries, load"| TG[("TigerGraph · OlympicGraphRAG<br/>Games · OlympicEvent · Sport · Venue<br/>Athlete + WON medal edges<br/>Entity + Claim facts<br/>SourceRecord + authority class<br/>Document + Chunk")]
+  Q["Question"] -->|"② ask"| ENTRY["FastAPI /r2/ask<br/>or CLI r2-run"]
+  ENTRY --> AGENT["Agent loop<br/>LLM · native tool calling<br/>temperature 0 · step budget"]
+  AGENT <-->|"③ tool call ⇄ rows"| TOOLS["Tool layer<br/>10 tools → installed<br/>GSQL queries r2_*"]
+  TOOLS <-->|"GSQL over REST"| TG
+  AGENT -->|"④ finish"| GUARDS["Guards<br/>citation filter (only doc_ids a tool returned)<br/>+ status rules"]
+  GUARDS --> OUT["Answer JSON<br/>status · answer · citations<br/>+ full trace"]
+  TOOLS -.-> LOG["tg_query_log.jsonl"]
+  AGENT -.-> CACHE["LLM record / replay cache"]
+  AGENT -.-> ROUTER["Provider router<br/>config/llm_providers.yaml<br/>health checks · failover"]
+  classDef store fill:#fff4e5,stroke:#d97706;
+  classDef core fill:#e8f1ff,stroke:#2563eb;
+  classDef side fill:#f3f4f6,stroke:#9ca3af,color:#374151;
+  class TG store;
+  class AGENT,TOOLS,GUARDS core;
+  class LOG,CACHE,ROUTER side;
 ```
 
 **Ingest.** `./build.sh` reads the corpus in one deterministic pass (no model, no embeddings), resets the graph,
@@ -135,14 +121,14 @@ not counted. The full record is [`DESIGN-DECISIONS.md`](docs/round-2/DESIGN-DECI
 
 ## Evidence for the jury
 
-GitHub shows `.html` files as source, so each page has a rendered link next to its repository link.
+GitHub shows `.html` files as source, so each page has an "open as web page" link next to its repository link.
 
 - **Design decisions, with every figure sourced:** [`DESIGN-DECISIONS.md`](docs/round-2/DESIGN-DECISIONS.md) and its HTML page
   ([`DESIGN-DECISIONS.html`](docs/round-2/DESIGN-DECISIONS.html),
-  [rendered](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/DESIGN-DECISIONS.html)).
+  [open as web page](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/DESIGN-DECISIONS.html)).
   Proves: what was built, how it was measured, and why each idea was adopted or dropped.
 - **Benchmark record of every mechanism, with charts:** [`runs/mechanism-benchmarks.html`](docs/round-2/runs/mechanism-benchmarks.html)
-  ([rendered](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/runs/mechanism-benchmarks.html)).
+  ([open as web page](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/runs/mechanism-benchmarks.html)).
   Proves: the paired comparisons and confidence intervals behind the table above.
 - **Three pipelines on the same model and graph:** [`BENCHMARK.md`](submission/round-2/BENCHMARK.md) (the form values) and
   [`COMPARISON.md`](submission/round-2/baselines/COMPARISON.md) (basic RAG and GraphRAG against the agent, with all their files).
