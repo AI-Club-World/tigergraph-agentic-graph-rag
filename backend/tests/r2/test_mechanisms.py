@@ -154,7 +154,7 @@ def test_worker_threads_carry_the_requests_switches(tmp_path, mini, mini_model):
     assert all(r["mechanisms"] == {"probe_hygiene": True, "graph_off": True, "vector_search": False} for r in rows)
 
 
-def test_worker_copy_context_is_per_submission(monkeypatch):
+def test_worker_copy_context_is_per_task(monkeypatch):
     monkeypatch.delenv("R2_TOOLSET", raising=False)
     with mechanisms({"graph_off": True}), ThreadPoolExecutor(max_workers=2) as pool:
         futures = [pool.submit(contextvars.copy_context().run, active_tool_names) for _ in range(4)]
@@ -181,7 +181,7 @@ def test_trace_step_only_when_the_effective_switches_leave_the_defaults(mini_mod
             return answer_question("q", "?", LocalR2Graph(mini_model), FakeModel([msg(finish(answer="x"))]),
                                    RunConfig(llm_max_retries=0, llm_backoff_base_s=0.0))
 
-    # naming the defaults (what the page sends with no change) adds no step: the trace equals the submitted one
+    # naming the defaults (what the page sends with no change) adds no step: the trace equals the recorded one
     named = run({"probe_hygiene": True, "graph_off": False, "vector_search": False})
     assert all(s["tool"] != "mechanisms" for s in named.trace)
     assert named.mechanisms == MECHANISM_DEFAULTS

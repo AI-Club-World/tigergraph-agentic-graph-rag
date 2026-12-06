@@ -6,7 +6,7 @@
 # "hidden" -> hidden, "public" -> public; otherwise public if the first line has gold answers, else
 # hidden. Each run replaces its own block of metrics.json and keeps the other. Run from any directory.
 # MECHANISMS=probe_hygiene=on,graph_off=off forwards live switches (see docs/round-2/RUNBOOK.md "Live mechanism switches");
-# unset, the environment decides, which is the submitted configuration.
+# unset, the environment decides, which is the reference configuration.
 set -euo pipefail
 
 if [ $# -ne 2 ]; then
@@ -35,7 +35,7 @@ cd "$ROOT/backend"
 export PYTHONPATH="$ROOT/backend/src${PYTHONPATH:+:$PYTHONPATH}"
 # An existing answers file is resumed (questions already in it are skipped),
 # which is how a run that stopped on a failed question is completed. For a
-# submission run start clean: FRESH=1 removes the answers file first.
+# reference run start clean: FRESH=1 removes the answers file first.
 if [ -f "$ANSWERS" ]; then
   if [ "${FRESH:-0}" = 1 ]; then
     rm -f "$ANSWERS" "$ANSWERS.runtime"

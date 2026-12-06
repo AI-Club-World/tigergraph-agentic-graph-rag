@@ -173,7 +173,7 @@ def test_the_committed_default_order_is_nvidia_first_and_replays_as_nvidia(monke
         assert p[name]["temperature"] == p["nvidia"]["temperature"] == 0
         assert p[name]["max_tokens"] == p["nvidia"]["max_tokens"] == 4096
     text = path.read_text()
-    assert "produced the submitted answers" in text and "AIza" not in text
+    assert "produced the recorded answers" in text and "AIza" not in text
 
 
 def test_a_provider_rejection_marks_it_unhealthy_with_the_status(monkeypatch):

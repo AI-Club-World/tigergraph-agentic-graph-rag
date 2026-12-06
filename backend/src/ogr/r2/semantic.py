@@ -1,5 +1,5 @@
 """The `semantic_search(query, k<=8)` tool, behind the live switch `vector_search` (R2_SEMANTIC_SEARCH=tool;
-off by default, the submitted configuration does not use it).
+off by default, the reference configuration does not use it).
 
 A call is two traced steps: an `llm`-type step for embedding the query (the embedding host reports no
 usage, so its input tokens are counted with the bge tokenizer when available, else estimated as chars / 4,

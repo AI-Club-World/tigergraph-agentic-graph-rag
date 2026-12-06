@@ -6,7 +6,7 @@ Requirement: FR-13, FR-15, NFR-4 · Gate: G5, G6
 
 This is the piece that turns EVAL-02/EVAL-03's unit-tested-in-isolation
 scorer/dispatcher/aggregator into the actual per-pipeline accuracy and token
-numbers the submission is scored on — nothing else in the repo loops over an
+numbers the reported metrics rest on — nothing else in the repo loops over an
 eval file end to end.
 
 Resume: `question_id`s already present in the output file are skipped, so a

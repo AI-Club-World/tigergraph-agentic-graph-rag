@@ -1,12 +1,12 @@
 # Ablation: graph tools vs text-only (public set, 2026-11-29)
 
-**Public questions only. Not a submission. Run against the earlier submission (code `a9b91f2`, model since retired); its numbers do not describe the current files in `submission/round-2/`.** Backend `tigergraph`; same model, prompt and scorer as the submission run. The text-only run is `R2_TOOLSET=text_only`, which exposes only `text_search` and `read_document`. The graph baseline is `submission/round-2/` (`metrics.json` public block and `score_public.json`), unchanged.
+**Public questions only. Not the reference run. Run against the earlier reference run (code `a9b91f2`, model since retired); its numbers do not describe the current files in `submission/round-2/`.** Backend `tigergraph`; same model, prompt and scorer as the reference run. The text-only run is `R2_TOOLSET=text_only`, which exposes only `text_search` and `read_document`. The graph baseline is `submission/round-2/` (`metrics.json` public block and `score_public.json`), unchanged.
 
 **The text-only run is incomplete: 41 of 50 questions answered.** Nine questions (r2-pub-002, 012, 013, 021, 023, 033, 034, 039, 046) failed on LLM rate limits (HTTP 429). The run was resumed twice, the maximum allowed; the nine still failed. They are not scored as wrong here, they are excluded from the comparison, and the same nine are excluded from the graph column for the like-for-like comparison.
 
 ## Graph vs text-only
 
-Same 41 questions for both columns. Accuracy uses the submission scorer (`ogr.r2.score`).
+Same 41 questions for both columns. Accuracy uses the same scorer (`ogr.r2.score`).
 
 | Metric | Graph tools (same 41) | Text-only (41) | Graph tools (all 50, baseline) |
 |---|---:|---:|---:|
@@ -43,9 +43,9 @@ The script has three layers. (a) Graph determinism decides the exit code: each T
 
 **Status of the final run: not completed.** The LLM provider returned HTTP 429 on every attempt of the final run (four attempts, with waits of two and five minutes). The last complete run (the three-layer logic before the change to multiset comparison) is below; it was produced by the earlier version of the script. The six direct-call differences it reported were checked separately and are order-only: for three of them, two executions returned the same rows in a different order (`out/ablation/diag_order.py`, untracked). The final run needs to be repeated once the provider's rate limit clears.
 
-**Graph determinism: `--graph-only --qids all` (run once, 2026-11-29, against the earlier submission `a9b91f2`; the current run's result is in `submission/round-2/RUN-INFO.md`).** The mode skips the agent and the LLM and re-executes every stored TigerGraph call of the 50 public answers (132 calls, 125 distinct) twice through the client, with rows compared as multisets. Lines of newline-separated string fields are compared as sets, since the installed queries return them in varying order.
+**Graph determinism: `--graph-only --qids all` (run once, 2026-11-29, against the earlier reference run `a9b91f2`; the current run's result is in `submission/round-2/RUN-INFO.md`).** The mode skips the agent and the LLM and re-executes every stored TigerGraph call of the 50 public answers (132 calls, 125 distinct) twice through the client, with rows compared as multisets. Lines of newline-separated string fields are compared as sets, since the installed queries return them in varying order.
 
-**Result (earlier submission): PASS. All 125 distinct stored calls (132 in total) returned identical rows in both executions.** Exit code 0. Order-only differences (30 calls, rows or event lines in a different order) are reported as notes and do not fail the check.
+**Result (earlier reference run): PASS. All 125 distinct stored calls (132 in total) returned identical rows in both executions.** Exit code 0. Order-only differences (30 calls, rows or event lines in a different order) are reported as notes and do not fail the check.
 
 Two earlier runs of this mode reported differences that were artifacts of the comparison, not of the graph. The first run compared raw row counts with the stored trace counts; those are taken after the tool's post-processing (grouping, one row per edition, chunking), so eight calls showed false mismatches. The second run compared line order within a field and flagged one `medals_by_nation` call; after sorting those lines both executions were equal. The stored counts are therefore not used for the exit code. The check's first wording also said "stored row counts"; the saved output of the run above (`out/ablation/graph_only_all_v2.txt`, untracked) was printed before that wording was corrected, and the logic is unchanged by the correction.
 
@@ -71,7 +71,7 @@ OVERALL graph determinism: DIFF (6 difference(s))
 
 ## Commands to reproduce
 
-Run from the repository root after `python3 -m pip install -q -e "backend[dev]"`. Credentials come from the environment (`TG_*`, `LLM_*`, `EMBEDDING_HOST_URL`); `LLM_MODEL` must be the model used for the submission run (see `submission/round-2/RUN-INFO.md`). Nothing here prints or stores secrets.
+Run from the repository root after `python3 -m pip install -q -e "backend[dev]"`. Credentials come from the environment (`TG_*`, `LLM_*`, `EMBEDDING_HOST_URL`); `LLM_MODEL` must be the model used for the reference run (see `submission/round-2/RUN-INFO.md`). Nothing here prints or stores secrets.
 
 ```
 R=$(pwd)
@@ -85,7 +85,7 @@ R2_TOOLSET=text_only R2_QUERY_LOG=$R/out/ablation/tg_query_log.jsonl \
   python3 -m ogr.cli r2-run --backend tigergraph --questions $Q \
   --out $R/out/ablation/answers_public.jsonl --workers 3
 
-# score and metrics, same scorer as the submission
+# score and metrics, same scorer as the reference run
 python3 -m ogr.cli r2-score --questions $Q --answers $R/out/ablation/answers_public.jsonl \
   --split-file $S --out $R/out/ablation/score_public_textonly.json
 python3 -m ogr.cli r2-metrics --set public --answers $R/out/ablation/answers_public.jsonl \
@@ -109,4 +109,4 @@ python3 scripts/instability.py \
   --pair BASE D --out out/eval/report.md
 ```
 
-The report gives, per arm: mean accuracy, its sample standard deviation and mean tokens per question; the per-qid mean score; the instability index (qids whose status differs across that arm's runs, or whose score range exceeds 0.2, with `--threshold` to change it); the paired per-qid difference B minus A with a bootstrap 95% CI over qids (`--seed` and `--resamples`, fixed by default); and the flipping qids per arm. A qid is judged only in the runs where it appears in every run of its arm, so a missing run never creates a flip.
+The report gives, per arm: mean accuracy, its sample standard deviation and mean tokens per question; the per-qid mean score; the instability index (qids whose status differs across that arm's runs, or whose score range exceeds 0.2, with `--threshold` to change it); the paired per-qid difference B minus A with a bootstrap 95% CI over qids (`--seed` and `--resamples`, fixed by default); and the flipping qids per arm. A qid is compared only in the runs where it appears in every run of its arm, so a missing run never creates a flip.

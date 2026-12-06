@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "submission" / "round-2"
 GOLD = ROOT.parent.parent / "docs" / "round-2" / "data" / "questions_public.jsonl"
-ARMS = [("Agent (submitted)", ROOT), ("GraphRAG", ROOT / "baselines" / "graphrag"),
+ARMS = [("Agent (reference)", ROOT), ("GraphRAG", ROOT / "baselines" / "graphrag"),
         ("Basic RAG", ROOT / "baselines" / "rag")]
 
 

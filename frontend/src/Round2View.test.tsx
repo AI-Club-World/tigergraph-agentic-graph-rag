@@ -153,7 +153,7 @@ describe('Round2View', () => {
     expect(await screen.findByText('No corpus document has that id')).toBeInTheDocument()
   })
 
-  it('serves the submitted public answers without asking the agent', async () => {
+  it('serves the reference public answers without asking the agent', async () => {
     mocked.loadRound2Submission.mockResolvedValue([
       record({ qid: 'r2-pub-001' }),
       record({ qid: 'r2-pub-002', status: 'partial', answer: 'Part only' }),
@@ -163,8 +163,8 @@ describe('Round2View', () => {
         <Round2View />
       </MemoryRouter>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Submitted answers' }))
-    const select = await screen.findByRole('combobox', { name: 'Submitted question' })
+    fireEvent.click(screen.getByRole('button', { name: 'Recorded answers' }))
+    const select = await screen.findByRole('combobox', { name: 'Recorded question' })
     expect(within(select).getAllByRole('option')).toHaveLength(2)
     expect(await screen.findByText('Ann Alpha')).toBeInTheDocument()
     fireEvent.change(select, { target: { value: 'r2-pub-002' } })
@@ -173,14 +173,14 @@ describe('Round2View', () => {
     expect(mocked.askRound2).not.toHaveBeenCalled()
   })
 
-  it('shows an error when the submitted answers cannot be loaded', async () => {
+  it('shows an error when the recorded answers cannot be loaded', async () => {
     mocked.loadRound2Submission.mockRejectedValue(new ApiError('The public answers are not in this checkout', 404))
     render(
       <MemoryRouter>
         <Round2View />
       </MemoryRouter>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Submitted answers' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Recorded answers' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('The public answers are not in this checkout')
   })
 })
@@ -195,7 +195,7 @@ describe('Round2View mechanism switches', () => {
     fireEvent.change(screen.getByLabelText('Question'), { target: { value: 'q' } })
   }
 
-  it('starts with the submitted defaults: probe and hygiene on, graph off', () => {
+  it('starts with the reference defaults: probe and hygiene on, graph off', () => {
     mount()
     expect(screen.getByRole('checkbox', { name: 'Empty-result probe + loop hygiene' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Graph traversal off (text search only, ablation)' })).not.toBeChecked()
@@ -215,7 +215,7 @@ describe('Round2View mechanism switches', () => {
     mount()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Graph traversal off (text search only, ablation)' }))
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
-    expect(await screen.findByText(/Non-default settings, live model call, not the submitted configuration/))
+    expect(await screen.findByText(/Non-default settings, live model call, not the reference configuration/))
       .toBeInTheDocument()
     expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: true, vector_search: false }, expect.any(Function))
     expect(screen.getByText('Graph traversal off (text search only, ablation): on')).toBeInTheDocument()
@@ -261,7 +261,7 @@ describe('Round2View mechanism switches', () => {
     await waitFor(() => expect(box).toBeEnabled())
     fireEvent.click(box)
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
-    expect(await screen.findByText(/Non-default settings, live model call, not the submitted configuration/))
+    expect(await screen.findByText(/Non-default settings, live model call, not the reference configuration/))
       .toBeInTheDocument()
     expect(mocked.askRound2).toHaveBeenCalledWith('q', { probe_hygiene: true, graph_off: false, vector_search: true }, expect.any(Function))
     expect(screen.getByText('Vector search (TigerGraph vector index; needs embedding service): on')).toBeInTheDocument()
@@ -317,7 +317,7 @@ describe('Round2View reported switches', () => {
   })
 })
 
-describe('Round2View for judges', () => {
+describe('Round2View layout details', () => {
   function mountView() {
     return render(
       <MemoryRouter>
@@ -440,7 +440,7 @@ describe('Round2View for judges', () => {
     mocked.loadRound2Submission.mockResolvedValue([record({ qid: 'r2-pub-028' })])
     mocked.loadRound2HiddenSubmission.mockResolvedValue([record({ qid: 'r2-007', status: 'not_in_corpus', answer: null })])
     mountView()
-    fireEvent.click(screen.getByRole('button', { name: 'Submitted answers' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Recorded answers' }))
     expect(await screen.findByText(/Who won the women's 4 × 100 metres relay/)).toBeInTheDocument() // a public question
     fireEvent.click(screen.getByRole('button', { name: 'Hidden set' }))
     expect(await screen.findByRole('option', { name: /r2-007/ })).toBeInTheDocument()
@@ -468,10 +468,10 @@ describe('Round2View layout and tabs', () => {
     mountView()
     expect(screen.getByRole('button', { name: 'Ask a question' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('Runs the agent now against TigerGraph with a live model call.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Submitted answers' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Recorded answers' }))
     expect(screen.getByText(/Recorded results: nothing is run/)).toBeInTheDocument()
     expect(
-      screen.getByText(/Browse the answers and traces we submitted for the public and hidden sets, and copy the command/),
+      screen.getByText(/Browse the answers and traces recorded for the public and hidden sets, and copy the command/),
     ).toBeInTheDocument()
     expect(screen.queryByText('Ask live')).toBeNull()
   })

@@ -4,7 +4,7 @@ Moved from `docs/round-2/ARCHITECTURE-SPEC.md`. Describes a claim-resolution rou
 
 ## Earlier work, not on the answering path
 
-Round-2 architecture from before the real brief (claim resolver, temporal
+Round-2 architecture from before the real dataset was available (claim resolver, temporal
 scope, harness). It is still in the repository and tested, but `ogr.r2` does
 not call it: `ogr.r2` imports no module of `ogr.reasoning`, `ogr.harness` or
 `ogr.pipelines`. The one trace of it: `ogr.r2.build` imports helpers from
@@ -21,7 +21,7 @@ still apply.
 
 ### E1. Overview
 
-Full design in [DESIGN.md](../../round-2/DESIGN.md); results in [RESULTS.md](RESULTS.md).
+Full design in [DESIGN.md](../../round-2/DESIGN.md).
 
 ```
 question ─► intent parse (LLM) ─► entity linking ─► temporal scope (rules) ─► claim probe (Q6, 0 tokens)
@@ -44,18 +44,18 @@ question ─► intent parse (LLM) ─► entity linking ─► temporal scope (
 - **Where the LLM is used in Round 2:** nowhere new. Temporal scope,
   relations, reliability, resolution and confidence are deterministic; the
   existing intent parse and answer generation are unchanged.
-- **Known limitations:** see [RESULTS.md](RESULTS.md) §4 (synthetic harness, the
+- **Known limitations:** see the offline results log in the git history (synthetic harness, the
   evolving subset is easy once parsed, a coordinated false majority without
   reliability information, per-subset calibration, block-only claim
   extraction, GSQL not yet installed on Savanna).
 
 ### E2. Decision log (Round 2)
 
-Gate decisions with their full context: [INTERVIEW-LOG.md](INTERVIEW-LOG.md).
+Gate decisions with their full context are in the git history.
 
 | Id | Decision | Status |
 |---|---|---|
-| R2-G1 | Round-2 fact layer in the same graph, scoped by dataset (Option A), additive types, Q1–Q5 untouched | Decided by the user 2026-10-24 ([INTERVIEW-LOG.md](INTERVIEW-LOG.md)) |
+| R2-G1 | Round-2 fact layer in the same graph, scoped by dataset (Option A), additive types, Q1–Q5 untouched | Decided by the user 2026-10-24 (earlier working notes, git history) |
 | R2-G2 | Answer confidence computed by the agent from the claims (P3 only); shared answer prompt unchanged | Decided 2026-10-24 |
 | R2-G3 | Optional LLM temporal field in the intent parse, only if the dev split shows the deterministic detector falls short | Allowed 2026-10-24; not built |
 | R2-G4 | LLM claim extraction at ingest, Round-2 datasets only, only if needed | Allowed 2026-10-24; not built |

@@ -187,7 +187,7 @@ def list_runs(out_dir: Path, statuses: dict[str, str] | None = None) -> list[dic
 
 
 def _records_from_submission(questions: list[Any], run_config: dict[str, Any]) -> list[dict[str, Any]]:
-    """Run records from the `ogr.cli export` submission shape (one entry per
+    """Run records from the `ogr.cli export` export shape (one entry per
     question with its pipelines). That shape carries no gold answers, so the
     imported run is unscored; the verdict is rebuilt by the one aggregator."""
     records = []
@@ -220,7 +220,7 @@ def _records_from_submission(questions: list[Any], run_config: dict[str, Any]) -
 def import_run(out_dir: Path, payload: Any) -> str:
     """Store a previously executed run. Accepts the export shape
     `{run_id?, run_config?, records: [...]}`, a bare list of records, or the
-    `ogr.cli export` submission shape `{run_id, run_config, questions: [...]}`.
+    `ogr.cli export` export shape `{run_id, run_config, questions: [...]}`.
 
     Raises ValueError on a malformed payload or unsafe run id, FileExistsError
     if the run id is taken — history is append-only, never overwritten.

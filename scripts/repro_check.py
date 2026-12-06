@@ -4,7 +4,7 @@
 Three layers. Only the first two decide the exit code.
 
 (a) Graph determinism (decides the exit code).
-    a1. Re-run the questions through `ogr.cli r2-run` (same path as the submission). For every
+    a1. Re-run the questions through `ogr.cli r2-run` (same path as the reference run). For every
         TigerGraph call in the re-run whose (query name, params) also appears in the stored trace
         (submission/round-2/answers_public.jsonl), the row count must equal the stored one.
         The trace records row counts, not row contents, so this is a count check.
@@ -210,7 +210,7 @@ def run_questions(
     answers_path = workdir / "rerun_answers.jsonl"
     log_path = workdir / "rerun_query_log.jsonl"
     env = dict(os.environ)
-    env.pop("R2_TOOLSET", None)  # the reproduction uses the default toolset, like the submission run
+    env.pop("R2_TOOLSET", None)  # the reproduction uses the default toolset, like the reference run
     env["R2_QUERY_LOG"] = str(log_path)
     env["PYTHONPATH"] = str(ROOT / "backend" / "src") + os.pathsep + env.get("PYTHONPATH", "")
     cmd = [
@@ -311,7 +311,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--backend", choices=["tigergraph"], default="tigergraph")
     parser.add_argument("--questions", type=Path, default=DEFAULT_QUESTIONS)
-    parser.add_argument("--answers", type=Path, default=DEFAULT_ANSWERS, help="stored submission answers")
+    parser.add_argument("--answers", type=Path, default=DEFAULT_ANSWERS, help="stored reference answers")
     parser.add_argument("--workdir", type=Path, default=None, help="scratch directory (default: a temp dir)")
     args = parser.parse_args(argv)
 

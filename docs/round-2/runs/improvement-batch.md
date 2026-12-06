@@ -1,6 +1,6 @@
 # Improvement batch (public set, TigerGraph) — kept at prompt v5
 
-Baseline: the submitted public run (`submission/round-2/answers_public.jsonl`, 88.8 % self-scored,
+Baseline: the reference public run (`submission/round-2/answers_public.jsonl`, 88.8 % self-scored,
 mean 13,153 tokens/question). Gate: accuracy >= 88.8 and mean tokens < 13.2k. Each variant was run
 once over all 50 public questions on TigerGraph (same model, same graph); runs are single samples,
 so differences of a few points or a few hundred tokens are within run-to-run noise.
@@ -26,7 +26,7 @@ Tool parity after 1-2 (before the revert): 34 of 34 parameter sets identical (`b
 
 | Run | Prompt | Accuracy | Mean tokens | Mean latency | text_search calls / empty | not_in_corpus (n, mean tokens) | Questions better / worse than baseline |
 |---|---|---|---|---|---|---|---|
-| Baseline (submitted) | v2 | 88.8 | 13,153 | 12.1 s | 55 / 39 | 5, 23.2k | – |
+| Baseline (reference) | v2 | 88.8 | 13,153 | 12.1 s | 55 / 39 | 5, 23.2k | – |
 | Batch, run 1 | v3 | 92.6 | 15,199 | 38.5 s | 44 / 19 | 3, 33.8k | 10 / 4 |
 | Batch, run 2 (lower caps, narrow-query rule) | v4 | 90.0 | 14,477 | 31.2 s | 36 / 16 | 5, 21.7k | 9 / 5 |
 | Batch, run 3 (condensed prompt) | v5 | 90.8 | 15,099 | 37.1 s | 33 / 8 | 3, 22.7k | 9 / 7 |
@@ -51,7 +51,7 @@ runs); the accuracy condition was met in all three (90.0-92.6 against 88.8). The
 were first reverted on `round-2`, then re-applied by reverting the reverts, on the owner's decision:
 the accuracy gain outweighs the extra tokens (accuracy weighs 40, efficiency 10 in the scoring). The
 batch is kept at its latest version, prompt v5 (the code equals `1ffb80f`: `7b5ef97`, `32f0561`,
-`06f670b`, `1ffb80f`), and the final submission run uses it. `submission/round-2/` is untouched
+`06f670b`, `1ffb80f`), and the final reference run uses it. `submission/round-2/` is untouched
 until that run replaces it.
 
 Accuracy was at or above the baseline in all three runs and the empty-search defect is fixed; the

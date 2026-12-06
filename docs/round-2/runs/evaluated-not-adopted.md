@@ -1,12 +1,12 @@
 # Evaluated, not adopted (2026-11-29)
 
-After the first submission run the NVIDIA model used for it was retired, so the answers could no longer be
+After the first reference run run the NVIDIA model used for it was retired, so the answers could no longer be
 reproduced. Prompt revision `r2-agent-v6`, the experimental feature options and a set of fixes were therefore
 compared on the public set with one currently available model for every arm (TigerGraph, two workers, public
 questions only, one run per cell, self-scored with `ogr.cli r2-score`). Single runs differ by about +-3 points
 from run to run, so only larger or repeated differences count. No question-specific rules were added.
 
-Arms: **BASE** = code of the submission tag (`d9c1b99`); **A** = the improvement branch with prompt v6 and all
+Arms: **BASE** = code of the reference tag (`d9c1b99`); **A** = the improvement branch with prompt v6 and all
 feature flags off; **B** = A with `R2_COUNT_ROWS`, `R2_NO_NEW_EVIDENCE_STOP`, `R2_AUTHORITY_ORDER`,
 `R2_NGRAM_INDEX`; **C** = B with `R2_STATUS_VERIFY`; **D** = A with prompt v5 restored and the step token cap off
 (the code now on the branch, flags off).
@@ -39,7 +39,7 @@ feature flags off; **B** = A with `R2_COUNT_ROWS`, `R2_NO_NEW_EVIDENCE_STOP`, `R
 
 BASE mean 91.97 (sd 2.4, range 89.5-94.3, 13,702 tokens/q); D mean 92.47 (sd 2.27, range 89.9-94.2, 14,022
 tokens/q): +0.5 points and +2.3% tokens, which is not distinguishable from noise. Decision: D is "no worse, plus
-the fixes". It is adopted for repeatability, because the model behind the first submission is retired, not
+the fixes". It is adopted for repeatability, because the model behind the first reference run is retired, not
 because it is more accurate. v6, the feature options (flags stay off) and the step token cap (off by default)
 are kept as experiments only.
 
@@ -69,7 +69,7 @@ Per-run public accuracy (%): E 92.0, 90.4, 92.2; E+SR 91.2, 95.6, 87.8 (BASE and
 - The citation filter never fired on these runs, so it had no effect to measure.
 - Source resolution gave no gain and more variance (sd 3.91 against 0.99 for E).
 
-Decision: none of the behaviour-changing additions is adopted. The submitted agent keeps the behaviour of D
+Decision: none of the behaviour-changing additions is adopted. The reference agent keeps the behaviour of D
 (code `39a5c6c`). Source resolution is evaluated, not adopted; its graph data and code remain on the branch
 `r2-graph-sources`. Only changes with no effect on the agent's behaviour were kept: the LLM record/replay cache
 (off by default), the evidence-chain and multi-run analysis scripts, the configuration fixes and the documentation.

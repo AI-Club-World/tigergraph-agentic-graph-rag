@@ -17,8 +17,7 @@ Order, each step idempotent except the first (which resets the graph):
 5. Athlete, WON, SourceRecord, REPORTS_ON, and an Entity plus one Claim per
    infobox key for every non-Olympic infobox page (ASSERTS, ABOUT).
 
-Returns what was loaded and the graph's own counts by type, which the brief
-asks to be submitted (`graph_counts.json`).
+Returns what was loaded and the graph's own counts by type, which is written to (`graph_counts.json`).
 """
 
 from __future__ import annotations

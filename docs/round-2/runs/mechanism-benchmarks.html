@@ -62,22 +62,23 @@ code{font:.85em var(--mono)}
 <body>
 <main>
 <header style="display:grid;gap:12px">
-  <div class="eyebrow">TigerGraph Agentic GraphRAG · Round 2 · benchmark record supporting the submission</div>
+  <div class="eyebrow">TigerGraph Agentic GraphRAG · Round 2 · benchmark record for the reference run</div>
+  <p class="muted">Also available as Markdown: <a href="https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/runs/mechanism-benchmarks.md">mechanism-benchmarks.md</a> (renders on GitHub, each diagram a standalone SVG) · <a href="https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/README.md">back to the README</a></p>
   <p class="note">This page is the detailed record. The design-decision overview (the approach and why, the evidence, and every not-adopted trial) is <a href="../DESIGN-DECISIONS.md">DESIGN-DECISIONS.md</a>, which renders on GitHub, or <a href="../DESIGN-DECISIONS.html">DESIGN-DECISIONS.html</a>.</p>
-  <h1>Every mechanism we tried, and why we submitted what we did</h1>
+  <h1>Mechanisms evaluated and the resulting design</h1>
   <p class="lede">Over three days we built and measured 20 mechanisms on top of the agent: prompt changes, tool changes, graph additions, vector search, loop controls and answer checks. Each was switched on alone, then in combinations, and compared against a baseline run at the same time on the 50 public questions. This page records the numbers and the reasoning behind each decision. Section 6 compares Round 1 and Round 2 on accuracy and token cost.</p>
   <div class="kpis">
     <div class="kpi"><b>±2.4 pts</b><span>run-to-run spread of identical code: the noise every result had to beat</span></div>
     <div class="kpi"><b>90.5 vs 64.0%</b><span>graph tools vs text-only on the same 41 questions, at 57% of the tokens</span></div>
     <div class="kpi"><b>~75 runs</b><span>full public-set runs across all experiments, plus 3 hidden-set runs</span></div>
-    <div class="kpi"><b>50 / 50</b><span>hidden answers reproduced exactly by strict replay of the submitted run</span></div>
+    <div class="kpi"><b>50 / 50</b><span>hidden answers reproduced exactly by strict replay of the reference run</span></div>
   </div>
 </header>
 
 <section>
   <div class="eyebrow">1 · Where each mechanism plugs in</div>
   <h2>The agent and its switch points</h2>
-  <p>The agent is a tool-calling loop. The model plans, calls fixed installed GSQL queries on TigerGraph (plus text search), reads the rows, and finishes with a status, an answer and citations. Every mechanism attaches at one of four points, marked A to D. The default configuration is the submission: the empty-result probe and loop hygiene are on, everything else is off. Three live switches remain (probe and hygiene, graph traversal off, vector search); the mechanisms that were measured and rejected were pruned from the code after evaluation and remain in the branch history. A golden-file test asserts that the default prompt and tool specs equal those of the run that produced the answers.</p>
+  <p>The agent is a tool-calling loop. The model plans, calls fixed installed GSQL queries on TigerGraph (plus text search), reads the rows, and finishes with a status, an answer and citations. Every mechanism attaches at one of four points, marked A to D. The default configuration is the reference run: the empty-result probe and loop hygiene are on, everything else is off. Three live switches remain (probe and hygiene, graph traversal off, vector search); the mechanisms that were measured and rejected were pruned from the code after evaluation and remain in the branch history. A golden-file test asserts that the default prompt and tool specs equal those of the run that produced the answers.</p>
   <figure class="fig">
   <svg class="diagram" viewBox="0 0 900 420" role="img" aria-labelledby="archT"><title id="archT">Agent pipeline with mechanism attachment points</title>
     <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
@@ -85,7 +86,7 @@ code{font:.85em var(--mono)}
     <rect x="200" y="30" width="190" height="76" rx="8" class="core"/><text x="295" y="58" text-anchor="middle">LLM planner loop</text><text x="295" y="78" text-anchor="middle" class="small">prompt v5 · max 8 steps</text><text x="295" y="94" text-anchor="middle" class="small">temperature 0</text>
     <rect x="450" y="20" width="200" height="96" rx="8" class="box"/><text x="550" y="44" text-anchor="middle">Tools</text><text x="550" y="64" text-anchor="middle" class="small">10 installed GSQL queries</text><text x="550" y="80" text-anchor="middle" class="small">text_search · read_document</text><text x="550" y="96" text-anchor="middle" class="small">(+ semantic_search, + extras)</text>
     <rect x="710" y="30" width="170" height="76" rx="8" class="core"/><text x="795" y="60" text-anchor="middle">TigerGraph</text><text x="795" y="80" text-anchor="middle" class="small">3,530 docs · 18,811 chunks</text>
-    <rect x="450" y="190" width="200" height="66" rx="8" class="box"/><text x="550" y="216" text-anchor="middle">Result shaping</text><text x="550" y="236" text-anchor="middle" class="small">rows → compact JSON for the model</text>
+    <rect x="450" y="190" width="200" height="66" rx="8" class="box"/><text x="550" y="216" text-anchor="middle">Result shaping</text><text x="550" y="236" text-anchor="middle" class="small">rows → compact JSON</text>
     <rect x="200" y="190" width="190" height="66" rx="8" class="box"/><text x="295" y="216" text-anchor="middle">Finish</text><text x="295" y="236" text-anchor="middle" class="small">status · answer · citations</text>
     <rect x="20" y="190" width="130" height="66" rx="8" class="box"/><text x="85" y="216" text-anchor="middle">Answer + trace</text><text x="85" y="236" text-anchor="middle" class="small">every step logged</text>
     <path d="M150,68 L198,68" class="arrow" marker-end="url(#ar)"/>
@@ -123,7 +124,7 @@ code{font:.85em var(--mono)}
     <line x1="40" y1="60" x2="860" y2="60" class="arrow"/>
     <g>
       <circle cx="60" cy="60" r="9" class="core"/><text x="60" y="36" text-anchor="middle" class="mk">R0</text>
-      <text x="60" y="90" text-anchor="middle" class="small">v5 submission</text><text x="60" y="106" text-anchor="middle" class="small">+ graph ablation</text>
+      <text x="60" y="90" text-anchor="middle" class="small">v5 reference run</text><text x="60" y="106" text-anchor="middle" class="small">+ graph ablation</text>
       <circle cx="190" cy="60" r="9" class="box"/><text x="190" y="36" text-anchor="middle" class="mk">R1</text>
       <text x="190" y="90" text-anchor="middle" class="small">token savers</text><text x="190" y="106" text-anchor="middle" class="small">single runs</text>
       <circle cx="320" cy="60" r="9" class="box"/><text x="320" y="36" text-anchor="middle" class="mk">R2</text>
@@ -144,17 +145,17 @@ code{font:.85em var(--mono)}
 
 <section>
   <div class="eyebrow">3 · Results by round</div>
-  <h2>Round 0–3: the submission and the first fixes</h2>
+  <h2>Round 0–3: the reference run and the first fixes</h2>
   <div class="tablewrap"><table>
     <thead><tr><th>Round</th><th>Version</th><th>Accuracy (public)</th><th>Tokens / q</th><th>Latency p50 / p95</th><th>Verdict</th></tr></thead>
     <tbody>
-      <tr><td>R0</td><td>v5 submission (model later retired)</td><td class="n">92.2%</td><td class="n">14,340</td><td class="n">22.9 / 87.9 s</td><td><span class="pill nt">superseded</span> model now returns HTTP 410</td></tr>
+      <tr><td>R0</td><td>v5 reference run (model later retired)</td><td class="n">92.2%</td><td class="n">14,340</td><td class="n">22.9 / 87.9 s</td><td><span class="pill nt">superseded</span> model now returns HTTP 410</td></tr>
       <tr><td>R0</td><td>Graph tools vs text-only (41 q)</td><td class="n">90.5 vs 64.0%</td><td class="n">15,035 vs 26,307</td><td class="n">2.68 vs 5.41 TG calls</td><td><span class="pill ad">core design</span> the graph is why the system works</td></tr>
       <tr><td>R1</td><td>Compact tool results</td><td class="n">92.9 → 77.6%</td><td class="n">saved</td><td class="n">—</td><td><span class="pill rj">rejected</span> lost rows the answer needed</td></tr>
       <tr><td>R1</td><td>Dedup / observation masking</td><td class="n">−7 pts</td><td class="n">+8% / −4%</td><td class="n">—</td><td><span class="pill rj">rejected</span> no saving at 2–4 steps per question</td></tr>
       <tr><td>R1</td><td>Reasoning off</td><td class="n">−4 pts</td><td class="n">−6%</td><td class="n">—</td><td><span class="pill rj">rejected</span></td></tr>
       <tr><td>R1</td><td>Block-select</td><td class="n">−2 pts</td><td class="n">−17%</td><td class="n">—</td><td><span class="pill rj">rejected</span> cut lists, caused re-queries</td></tr>
-      <tr><td>R1</td><td>N-gram index, small self-hosted model (49 q)</td><td class="n">41.8 → 61.1%</td><td class="n">+21%</td><td class="n">—</td><td><span class="pill nt">model-specific</span> no gain on the submission model (R6)</td></tr>
+      <tr><td>R1</td><td>N-gram index, small self-hosted model (49 q)</td><td class="n">41.8 → 61.1%</td><td class="n">+21%</td><td class="n">—</td><td><span class="pill nt">model-specific</span> no gain on the reference model (R6)</td></tr>
       <tr><td>R2</td><td>BASE (same code, current model)</td><td class="n">92.1%</td><td class="n">14,420</td><td class="n">12.1 / 32.6 s</td><td>reference</td></tr>
       <tr><td>R2</td><td>A: bug fixes + prompt v6</td><td class="n">87.2%</td><td class="n">14,395</td><td class="n">9.3 / 28.9 s</td><td><span class="pill rj">rejected</span> v6 shape line changed answer format</td></tr>
       <tr><td>R2</td><td>B: A + 4 features</td><td class="n">90.2%</td><td class="n">16,093</td><td class="n">12.0 / 27.7 s</td><td><span class="pill rj">rejected</span> +12% tokens</td></tr>
@@ -164,7 +165,7 @@ code{font:.85em var(--mono)}
       <tr><td>R4</td><td>E: D + fixed order + citation filter, 3 runs</td><td class="n">91.5%</td><td class="n">14,855</td><td class="n">—</td><td><span class="pill rj">rejected</span> pub-047 regressed 3/3; filter never fired</td></tr>
       <tr><td>R4</td><td>E + source resolution, 3 runs</td><td class="n">91.5%</td><td class="n">14,337</td><td class="n">—</td><td><span class="pill rj">rejected</span> SD 3.9, more variance</td></tr>
       <tr><td>Final</td><td>Earlier run, probe and hygiene off (code ec40c33)</td><td class="n">91.3%</td><td class="n">12,929</td><td class="n">9.9 / 18.9 s</td><td><span class="pill nt">superseded</span> hidden 39/4/7; its files were replaced</td></tr>
-      <tr><td>Final</td><td>Submitted run, probe and hygiene on (code 740860d), one run</td><td class="n">92.8%</td><td class="n">14,946</td><td class="n">10.8 / 24.1 s</td><td><span class="pill ad">submitted</span> hidden 42/2/6, 16,778 tokens, replay 50/50; a single run, not a second test of the 3 v 3 result</td></tr>
+      <tr><td>Final</td><td>Reference run, probe and hygiene on (code 740860d), one run</td><td class="n">92.8%</td><td class="n">14,946</td><td class="n">10.8 / 24.1 s</td><td><span class="pill ad">reference</span> hidden 42/2/6, 16,778 tokens, replay 50/50; a single run, not a second test of the 3 v 3 result</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -370,10 +371,10 @@ code{font:.85em var(--mono)}
 
 <section>
   <div class="eyebrow">4 · What we kept</div>
-  <h2>Why the submission looks the way it does</h2>
+  <h2>Why the design looks the way it does</h2>
   <ol class="rank">
-    <li><b>A model that is still served.</b> The original v5 model was retired by the provider (HTTP 410). The submission was regenerated on a currently served model, with the empty-result probe and loop hygiene on; it matched v5 accuracy within noise at roughly half the latency.</li>
-    <li><b>Correctness fixes over clever features.</b> The unknown-as-zero bug, failed calls counting as "found nothing", and silent empty results from a paused TigerGraph were fixed. Of the extra features, only the empty-result probe and loop hygiene passed (fewer tokens, accuracy within noise) and are in the submission; none of the others beat the baseline on accuracy without costing tokens.</li>
+    <li><b>A model that is still served.</b> The original v5 model was retired by the provider (HTTP 410). The reference run was regenerated on a currently served model, with the empty-result probe and loop hygiene on; it matched v5 accuracy within noise at roughly half the latency.</li>
+    <li><b>Correctness fixes over clever features.</b> The unknown-as-zero bug, failed calls counting as "found nothing", and silent empty results from a paused TigerGraph were fixed. Of the extra features, only the empty-result probe and loop hygiene passed (fewer tokens, accuracy within noise) and are in the reference run; none of the others beat the baseline on accuracy without costing tokens.</li>
     <li><b>Proof instead of claims.</b> Every model and TigerGraph step is traced; <code>validate_submission</code> recomputes every metric; a strict replay of the shipped recording reproduced all 50 hidden answers, citations and query sequences.</li>
     <li><b>Honest negatives.</b> Twelve other mechanisms that looked good in papers or single runs were measured and dropped. This record is the evidence.</li>
   </ol>
@@ -381,15 +382,15 @@ code{font:.85em var(--mono)}
 
 <section>
   <div class="eyebrow">5 · Status of each result</div>
-  <h2>What is in the submission, and what was measured but not adopted</h2>
+  <h2>What is in the reference run, and what was measured but not adopted</h2>
   <div class="tablewrap"><table>
     <thead><tr><th>Mechanism</th><th>Measured effect (public set)</th><th>Cost</th><th>Status</th><th>Reason</th></tr></thead>
     <tbody>
-      <tr><td>Graph tools (installed GSQL queries) as the primary retrieval path</td><td class="n">90.5 vs 64.0% text-only</td><td>57% of text-only tokens</td><td><span class="pill ad">in submission</span></td><td>Core design; largest measured effect.</td></tr>
-      <tr><td>Correctness fixes (D) on the v5 prompt</td><td class="n">92.47 vs 91.97%, 3 v 3</td><td>no material change</td><td><span class="pill ad">in submission</span></td><td>No accuracy loss; removes known wrong-answer paths.</td></tr>
-      <tr><td>LLM record/replay of the submitted run</td><td class="n">hidden 50/50 reproduced</td><td>none at run time</td><td><span class="pill ad">in submission</span></td><td>Lets the submitted answers be reproduced exactly from the tagged code.</td></tr>
-      <tr><td>Vector search as an extra tool (TigerGraph vector index)</td><td class="n">+2.3 pts [+0.4, +4.4], 7 v 7</td><td>+745 tokens/q (+5%); needs an embedding endpoint</td><td><span class="pill nt">live switch, off by default</span></td><td>Available as a live switch (default off); not in the submitted answers. Gain measured on the public set only; it needs the optional vector layer and an embedding service.</td></tr>
-      <tr><td>Empty-result probe + loop hygiene</td><td class="n">+0.6 pts [−1.4, +2.7]</td><td>−7.3% tokens [−1,917, −240 per q]</td><td><span class="pill ad">in submission (default on)</span></td><td>−7.3% tokens [−1,917, −240], accuracy within noise (3 v 3); regenerated run 740860d.</td></tr>
+      <tr><td>Graph tools (installed GSQL queries) as the primary retrieval path</td><td class="n">90.5 vs 64.0% text-only</td><td>57% of text-only tokens</td><td><span class="pill ad">in reference run</span></td><td>Core design; largest measured effect.</td></tr>
+      <tr><td>Correctness fixes (D) on the v5 prompt</td><td class="n">92.47 vs 91.97%, 3 v 3</td><td>no material change</td><td><span class="pill ad">in reference run</span></td><td>No accuracy loss; removes known wrong-answer paths.</td></tr>
+      <tr><td>LLM record/replay of the reference run</td><td class="n">hidden 50/50 reproduced</td><td>none at run time</td><td><span class="pill ad">in reference run</span></td><td>Lets the recorded answers be reproduced exactly from the tagged code.</td></tr>
+      <tr><td>Vector search as an extra tool (TigerGraph vector index)</td><td class="n">+2.3 pts [+0.4, +4.4], 7 v 7</td><td>+745 tokens/q (+5%); needs an embedding endpoint</td><td><span class="pill nt">live switch, off by default</span></td><td>Available as a live switch (default off); not in the recorded answers. Gain measured on the public set only; it needs the optional vector layer and an embedding service.</td></tr>
+      <tr><td>Empty-result probe + loop hygiene</td><td class="n">+0.6 pts [−1.4, +2.7]</td><td>−7.3% tokens [−1,917, −240 per q]</td><td><span class="pill ad">in reference run (default on)</span></td><td>−7.3% tokens [−1,917, −240], accuracy within noise (3 v 3); regenerated run 740860d.</td></tr>
       <tr><td>Twelve other mechanisms (voting, status check, citation filter, n-gram index, etc.)</td><td class="n">CI includes or is below zero</td><td>most add tokens</td><td><span class="pill rj">rejected</span></td><td>No accuracy gain beyond run-to-run noise; see sections 3 and 4.</td></tr>
     </tbody>
   </table></div>
@@ -461,7 +462,7 @@ code{font:.85em var(--mono)}
   </figure>
 
   <h3 style="margin-top:12px">Tokens: Round 1 routed first, Round 2 runs the loop every time</h3>
-  <p>Round 1 chose a route from the parsed operation. A fully specified lookup took the direct route: one intent-parsing call, one query and one answer call. Only underspecified or multi-hop questions entered the loop. Round 2 has no router. The brief asks the system to plan its own steps, and rule 4 forbids question-specific rules, so every question runs the same loop, and the model decides how many steps it needs.</p>
+  <p>Round 1 chose a route from the parsed operation. A fully specified lookup took the direct route: one intent-parsing call, one query and one answer call. Only underspecified or multi-hop questions entered the loop. Round 2 has no router. The system is meant to plan its own steps, and we hold to no question-specific rules, so every question runs the same loop, and the model decides how many steps it needs.</p>
   <figure class="fig">
   <svg class="diagram" viewBox="0 0 900 400" role="img" aria-labelledby="f2t"><title id="f2t">Round 1 routes by parsed operation; Round 2 runs the same loop for every question</title>
     <defs><marker id="ar6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
@@ -575,12 +576,12 @@ code{font:.85em var(--mono)}
       <tr><td>Reasoning off</td><td class="n">−4 pts</td><td class="n">−6%</td><td><span class="pill rj">rejected</span></td></tr>
       <tr><td>Block-select</td><td class="n">−2 pts</td><td class="n">−17%</td><td><span class="pill rj">rejected</span> cut lists, caused re-queries</td></tr>
       <tr><td>Per-question token budget</td><td class="n">not measured</td><td class="n">—</td><td><span class="pill nt">decided against</span> it would cap exactly the hard questions that need the search</td></tr>
-      <tr><td>Empty-result probe + loop hygiene</td><td class="n">+0.6 pts [−1.4, +2.7]</td><td class="n">−7.3% [−1,917, −240 per q]</td><td><span class="pill ad">adopted</span> default on, in the submission</td></tr>
+      <tr><td>Empty-result probe + loop hygiene</td><td class="n">+0.6 pts [−1.4, +2.7]</td><td class="n">−7.3% [−1,917, −240 per q]</td><td><span class="pill ad">adopted</span> default on, in the reference run</td></tr>
     </tbody>
   </table></div>
 
   <h3 style="margin-top:12px">Token trials (Option C and compression)</h3>
-  <p>Both trials are finished and neither was adopted. Each ran three runs with the flag on against three controls on the public set, with all six runs started together. The two flags are off by default, and the submission path is unchanged.</p>
+  <p>Both trials are finished and neither was adopted. Each ran three runs with the flag on against three controls on the public set, with all six runs started together. The two flags are off by default, and the default path is unchanged.</p>
   <div class="note"><p><b>Confound, for both trials.</b> Six runs at once exceeded the NVIDIA rate limit, so calls failed over to Gemini, which used more tokens and scored lower in our earlier sample. The arms therefore did not run on the same model: Gemini served 37% of the control calls and 68% of the direct-route calls in the first trial, and 36% and 48% in the second. A pinned, one-run-at-a-time rerun of the first trial was stopped when NVIDIA returned 429 on a large share of questions. The overall figures below mix providers. The NVIDIA-only strata are the nearest thing to a same-model comparison, but they are small and selected, so they are indicative only.</p></div>
   <figure class="fig">
 <svg class="chart" viewBox="0 0 760 270" role="img" aria-labelledby="f5t"><title id="f5t">Accuracy and tokens per question for each arm of the two trials</title>
@@ -625,7 +626,7 @@ code{font:.85em var(--mono)}
     <figcaption>Direct-route trial, 150 flag-on question runs, paired with the control on the same questions. Source: <a href="token-trial-direct-route.md"><code>token-trial-direct-route.md</code></a>. Provider mix differs between the arms.</figcaption>
   </figure>
 
-  <p><b>Compression (<code>R2_COMPRESS</code>).</b> A terse system prompt and terse tool descriptions, with terse intermediate notes. The final answer stays in normal prose. Offline, with a proxy tokenizer rather than the model's own, the fixed input of every call fell from 2,227 to 2,038 tokens (−8.5%), and tool results were unchanged (−0.1%; they are already compact). Live, accuracy was 93.9% for the control and 93.3% with compression (−0.6 points, 95% CI −4.0 to +3.7), and tokens per question went from 19,076 to 19,718 (+3.4%). Output tokens fell by only 1.2%: the terse instruction barely changed what the model wrote, and output is the small share of the bill (1.2k of 14.9k tokens per question in the submitted run), while the fixed input of every call dominates.</p>
+  <p><b>Compression (<code>R2_COMPRESS</code>).</b> A terse system prompt and terse tool descriptions, with terse intermediate notes. The final answer stays in normal prose. Offline, with a proxy tokenizer rather than the model's own, the fixed input of every call fell from 2,227 to 2,038 tokens (−8.5%), and tool results were unchanged (−0.1%; they are already compact). Live, accuracy was 93.9% for the control and 93.3% with compression (−0.6 points, 95% CI −4.0 to +3.7), and tokens per question went from 19,076 to 19,718 (+3.4%). Output tokens fell by only 1.2%: the terse instruction barely changed what the model wrote, and output is the small share of the bill (1.2k of 14.9k tokens per question in the reference run), while the fixed input of every call dominates.</p>
   <p>The NVIDIA-only questions, unpaired and per run, look better: about 97.9% and 14.5k tokens per question for the control against about 95.9% and 11.8k with compression, roughly 2 points of accuracy for 19% fewer tokens. The subsets differ by run (26 to 36 of the 50 questions), so this is not a paired result. pub-048 rose from 0.08 to about 0.93; it is a single question and the other conflict questions did not move, so we do not read anything into it. Four questions swung between runs in each arm, so the per-question picture is noisy.</p>
 
   <div class="tablewrap"><table>
@@ -637,7 +638,7 @@ code{font:.85em var(--mono)}
   </table></div>
 
   <h3 style="margin-top:12px">Live check: vague questions in the running UI</h3>
-  <p>The same token pattern shows up live. Seven questions were asked one at a time in the Round-2 page (default switches, TigerGraph live, every LLM step served by the NVIDIA provider): the cheapest, median and most expensive public questions of the submitted run, and four deliberately vague questions with no sport, Games or year. Vague questions make the agent run unfiltered queries (for example 108 rows from <code>medals_by_nation</code> and 281 from <code>repeat_winners</code> for “who won highest gold?”), and every row is resent on each later step.</p>
+  <p>The same token pattern shows up live. Seven questions were asked one at a time in the Round-2 page (default switches, TigerGraph live, every LLM step served by the NVIDIA provider): the cheapest, median and most expensive public questions of the reference run, and four deliberately vague questions with no sport, Games or year. Vague questions make the agent run unfiltered queries (for example 108 rows from <code>medals_by_nation</code> and 281 from <code>repeat_winners</code> for “who won highest gold?”), and every row is resent on each later step.</p>
   <div class="tablewrap"><table>
     <thead><tr><th>Question</th><th>Status</th><th>Tokens in / out</th><th>Latency</th><th>LLM calls</th><th>TigerGraph queries</th></tr></thead>
     <tbody>
@@ -651,7 +652,7 @@ code{font:.85em var(--mono)}
     </tbody>
   </table></div>
   <p class="muted">Single live runs, so the figures vary run to run. Screenshots (mid-search and final result for each) and the full table: <a href="../ui/live/results.md"><code>docs/round-2/ui/live/</code></a>. A possible lever, not yet tested: return the top rows plus a total count for very large results instead of all rows.</p>
-  <div class="note"><p><b>Conclusion.</b> On the NVIDIA-only questions both trade about 2 to 3 accuracy points for fewer tokens; across the mixed runs neither saved tokens. Accuracy weighs 40% in judging and efficiency 10%, so the submission keeps the full agent loop. A clean answer needs one run at a time in a quiet NVIDIA window.</p></div>
+  <div class="note"><p><b>Conclusion.</b> On the NVIDIA-only questions both trade about 2 to 3 accuracy points for fewer tokens; across the mixed runs neither saved tokens. Accuracy matters more than token cost for this system, so the full agent loop is kept. A clean answer needs one run at a time in a quiet NVIDIA window.</p></div>
 </section>
 </main>
 </body>

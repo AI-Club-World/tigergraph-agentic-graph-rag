@@ -5,7 +5,7 @@ settings block at the top and run it. It serves an Ollama chat model behind a Cl
 catalog embedding models are optional. `embedding_server_2.ipynb` is a separate notebook for the
 embedding models and does not embed this script, so the two are maintained independently.
 
-**The submitted Round-2 run did not use this server.** It used a hosted LLM API. `build.sh` and
+**The reference Round-2 run did not use this server.** It used a hosted LLM API. `build.sh` and
 `run.sh` need only TigerGraph, the corpus and an LLM endpoint; this host is for development
 experiments with an open model. Secrets (tunnel token, API key, Hugging Face token) are read from
 Kaggle Secrets, never from the file.
@@ -64,7 +64,7 @@ add fallback profiles: `LLM_FALLBACKS=nvidia,gemini` plus `LLM_NVIDIA_*` / `LLM_
 `.env.example`, behaviour in docs/round-2/RUNBOOK.md, section "LLM provider fallback"). The run then records the serving provider
 per step; name the provider(s) used in `RUN-INFO.md`.
 
-The submitted Round-2 answers did not come from this server: they came from a hosted NVIDIA Nemotron-family model (the exact id is recorded in the traces and `metrics.json`), which is a different model from the one served here. This server is for demos and development, not for exact reproduction of the submitted answers.
+The reference Round-2 answers did not come from this server: they came from a hosted NVIDIA Nemotron-family model (the exact id is recorded in the traces and `metrics.json`), which is a different model from the one served here. This server is for demos and development, not for exact reproduction of the reference answers.
 To run the agent on the Kaggle server instead, use the settings above as the primary LLM, set `LLM_MODEL` to the served
 model name (`SERVE_MODEL`, default `r2-chat`) and confirm the startup line `/v1 tool-call self-test (the agent's path): PASS`.
-Answers will differ from the submitted ones, so name the provider and model in `RUN-INFO.md` for any run you submit.
+Answers will differ from the recorded ones, so name the provider and model in `RUN-INFO.md` for any run you record.

@@ -1,6 +1,6 @@
 """Deterministic fact-level partial-credit scorer for the PUBLIC questions (our own measurement).
 
-The organisers' key is unknown; this is an approximation of "fact by fact with partial credit".
+The reference answer key is not available; this is an approximation of "fact by fact with partial credit".
 
 Method (also exposed as ACCURACY_METHOD):
 * Status: gold not_in_corpus -> 1 iff prediction is not_in_corpus with a null/empty answer, else 0.

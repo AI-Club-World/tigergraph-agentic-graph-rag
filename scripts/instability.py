@@ -110,7 +110,7 @@ def qid_mean_scores(arm: Arm) -> dict[str, float]:
 def flagged(arm: Arm, threshold: float = FLIP_THRESHOLD) -> dict[str, dict[str, Any]]:
     """qids that flip within the arm: status differs across runs, or score range exceeds the threshold.
 
-    Only qids present in every run of the arm are judged, so a missing run never causes a flip.
+    Only qids present in every run of the arm are compared, so a missing run never causes a flip.
     """
     out: dict[str, dict[str, Any]] = {}
     if not arm.runs:

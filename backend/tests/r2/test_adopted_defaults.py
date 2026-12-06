@@ -1,5 +1,5 @@
 """R2_EMPTY_PROBE and R2_LOOP_HYGIENE default to ON in code (independent of .env); 0 turns each off, and with
-both off the tool results and prompt equal the previous submission behaviour."""
+both off the tool results and prompt equal the previous reference behaviour."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def test_defaults_on_in_the_agent_tools(mini, monkeypatch):
     assert "already made this exact call" in again and ctx.duplicates_refused == 1
 
 
-def test_both_off_equals_the_submission_behaviour(mini, monkeypatch):
+def test_both_off_equals_the_reference_behaviour(mini, monkeypatch):
     for name in NAMES:
         monkeypatch.setenv(name, "0")
     mini.name_index = None

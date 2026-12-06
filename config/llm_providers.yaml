@@ -21,10 +21,10 @@
 # inherit LLM_THINKING).
 
 # Live calls prefer Gemini (the native google client), then NVIDIA, then the self-hosted Kaggle server.
-# The submitted answers were produced by NVIDIA, so a replay of the recorded cache pins to `replay_provider`
+# The recorded answers were produced by NVIDIA, so a replay of the recorded cache pins to `replay_provider`
 # (override with LLM_PROVIDER_ORDER) and reproduces them.
 order:
-  - nvidia         # default live provider; it also produced the submitted answers
+  - nvidia         # default live provider; it also produced the recorded answers
   - gemini         # gemini-4-hydrogen
   - gemini_flash   # gemini-3.8-flash
   - kaggle
@@ -32,7 +32,7 @@ order:
 replay_provider: nvidia
 
 providers:
-  # NVIDIA produced the submitted answers. Its model and generation settings are part of the replay cache key
+  # NVIDIA produced the recorded answers. Its model and generation settings are part of the replay cache key
   # (r2/llm_cache.py), so they must not change: they match the recorded run, and a replay pins to this provider.
   nvidia:
     enabled: true

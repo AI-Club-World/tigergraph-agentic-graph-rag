@@ -37,10 +37,10 @@ export function replayCommands(set: 'public' | 'hidden', qid: string): string {
   const live =
     `cd backend && python3 -m ogr.cli r2-run --questions ../docs/round-2/data/${file} \\\n` +
     `  --out /tmp/repro.jsonl --qids ${qid} --query-log /tmp/repro_tg_log.jsonl`
-  if (set === 'public') return `# live: the model answers again (wording can differ from the submitted run)\n${live}`
+  if (set === 'public') return `# live: the model answers again (wording can differ from the reference run)\n${live}`
   return (
-    `# live: the model answers again (wording can differ from the submitted run)\n${live}\n\n` +
-    `# replay: the recorded model responses of the submitted run, TigerGraph still live\n` +
+    `# live: the model answers again (wording can differ from the reference run)\n${live}\n\n` +
+    `# replay: the recorded model responses of the reference run, TigerGraph still live\n` +
     `cd backend && R2_LLM_CACHE=replay R2_LLM_CACHE_STRICT=1 \\\n` +
     `  R2_LLM_CACHE_FILE=../submission/round-2/llm_cache_hidden.jsonl \\\n` +
     `  python3 -m ogr.cli r2-run --questions ../docs/round-2/data/${file} \\\n` +

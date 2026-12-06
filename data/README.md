@@ -1,4 +1,4 @@
-# Hackathon Resources
+# Project Resources
 
 | Path | Contents |
 |---|---|

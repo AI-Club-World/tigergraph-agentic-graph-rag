@@ -1,6 +1,6 @@
 # Live TigerGraph run: dev and check splits (2026-11-28)
 
-**Public split only. Backend `tigergraph`, a nemotron-family model (exact id in the traces), native tool calls. Not a submission.** Hidden file not opened; `build.sh` not run (graph `OlympicGraphRAG` already built). Check split run exactly once, no iteration.
+**Public split only. Backend `tigergraph`, a nemotron-family model (exact id in the traces), native tool calls. Not the reference run.** Hidden file not opened; `build.sh` not run (graph `OlympicGraphRAG` already built). Check split run exactly once, no iteration.
 
 Commands: `r2-run --backend tigergraph` (dev 36 qids, then check 14 qids), `r2-score --split dev|check --split-file docs/round-2/data/public_split.json`, `scripts/validate_submission.py` on the combined public answers. Answers and query log are untracked (`out/r2/`).
 

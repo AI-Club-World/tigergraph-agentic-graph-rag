@@ -1,6 +1,6 @@
 # Dev run on the local backend after general prompt/tool fixes (2026-11-28)
 
-**Dev only. Backend `local`, 36 dev qids of `public_split.json`. Not a submission.** The `check` split and the hidden file were not touched.
+**Dev only. Backend `local`, 36 dev qids of `public_split.json`. Not the reference run.** The `check` split and the hidden file were not touched.
 A nemotron-family model (exact id in the traces), 4 workers. Scores: `r2-score --split dev`.
 
 ## Before / after (same command, same 36 questions)

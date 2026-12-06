@@ -38,11 +38,11 @@ def add_parsers(subparsers) -> None:
     rn.add_argument("--workers", type=int, default=1, help="Parallel questions (default 1: deterministic)")
     rn.add_argument("--query-log", default=None, help="TigerGraph query log path (default R2_QUERY_LOG)")
     rn.add_argument("--pipeline", choices=["agent", "rag", "graphrag"], default="agent",
-                    help="agent (default, the submitted system) or one of the two simple baselines on "
+                    help="agent (default, the reference system) or one of the two simple baselines on "
                          "the same graph and model: rag (top-k chunks, one call) or graphrag (one graph "
                          "query plus chunks, two calls)")
     rn.add_argument("--mechanisms", default="", help="Live switches, e.g. probe_hygiene=on,graph_off=off "
-                    "(default: the environment decides, i.e. the submitted configuration)")
+                    "(default: the environment decides, i.e. the reference configuration)")
 
     sc = subparsers.add_parser("r2-score", help="Score public answers against gold (own fact-level scorer)")
     sc.add_argument("--questions", required=True, help="questions_public.jsonl (with gold answers)")
@@ -144,7 +144,8 @@ def run_run(args: argparse.Namespace) -> int:
     if args.limit is not None:
         questions = questions[: args.limit]
     if args.backend == "local":
-        print("LOCAL BACKEND: dev only, no TigerGraph; these answers are not a submission", file=sys.stderr)
+        print("LOCAL BACKEND: dev only, no TigerGraph; these answers are not reference answers",
+              file=sys.stderr)
     from ogr.r2.features import MechanismError, mechanisms, parse_mechanisms
     from ogr.r2.vector_status import VectorUnavailable
 

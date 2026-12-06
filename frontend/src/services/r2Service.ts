@@ -44,7 +44,7 @@ export async function askRound2(
   }
   const body: Record<string, unknown> = { question, backend: 'tigergraph' }
   const changed = mechanisms ? nonDefaultMechanisms(mechanisms) : {}
-  if (Object.keys(changed).length > 0) body.mechanisms = changed  // only what leaves the submitted defaults
+  if (Object.keys(changed).length > 0) body.mechanisms = changed  // only what leaves the reference defaults
   let runId: string
   try {
     runId = (await post<{ run_id: string }>('/r2/ask/start', body)).run_id
@@ -78,7 +78,7 @@ export async function fetchRound2Doc(docId: string): Promise<R2Doc> {
   return get<R2Doc>(`/r2/doc/${encodeURIComponent(docId)}`)
 }
 
-/** GET /r2/submission/public: the committed public answers as submitted, read-only (no agent run). */
+/** GET /r2/submission/public: the committed public answers as recorded, read-only (no agent run). */
 export async function loadRound2Submission(): Promise<R2Answer[]> {
   return get<R2Answer[]>('/r2/submission/public')
 }

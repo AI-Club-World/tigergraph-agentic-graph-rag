@@ -66,7 +66,7 @@ wording and no answer is used in code.
   params, rows`; LLM steps add `input_tokens, output_tokens`; optional `note`.
 - **Query log** (`out/r2/tg_query_log.jsonl`, `R2_QUERY_LOG`): `ts, run_id, qid,
   step, query, params, rows, ms, ok, error`; `ts` is the call's start. Append-only.
-- **`metrics.json`:** per set the fields of the brief's example; percentiles by
+- **`metrics.json`:** per set the fields of the answer-file example; percentiles by
   nearest rank; cost from `R2_LLM_INPUT_USD_PER_M` and `R2_LLM_OUTPUT_USD_PER_M`
   (0 if unset, noted in `metrics_notes.json`).
 - **`graph_counts.json`:** server `getVertexCount('*')` and `getEdgeCount('*')`.
@@ -83,7 +83,7 @@ in the output file); `--backend local` is dev only.
 
 ## 6. Earlier work, not on the answering path
 
-The claim-resolution layer built before the real brief: dataset adapters
+The claim-resolution layer built before the real dataset was available: dataset adapters
 (`datasets/`), temporal scope (`pipelines/temporal.py`), relations,
 reliability, resolution and calibration (`reasoning/`, `eval/calibration.py`),
 the synthetic harness (`harness/`), the P3 claim tools. `ogr.r2` does not

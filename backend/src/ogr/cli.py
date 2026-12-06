@@ -43,7 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     report_parser.add_argument("--out", type=str, default=None, help="Write here instead of stdout")
 
     export_parser = subparsers.add_parser(
-        "export", help="Submission JSON for a run: answers, tokens, citations and agentic traces"
+        "export", help="Export JSON for a run: answers, tokens, citations and agentic traces"
     )
     export_parser.add_argument("run", type=str, help="Run JSONL file (out/<run_id>.jsonl)")
     export_parser.add_argument("--out", type=str, required=True)

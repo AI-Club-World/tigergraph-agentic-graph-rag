@@ -25,7 +25,7 @@ corpus.
 
 ## Evaluation sets
 
-Two question sets were supplied as hackathon resources:
+Two question sets were supplied as project resources:
 
 - `data/questions/eval_public.jsonl`: 100 questions with answers.
 - `data/questions/eval_hidden.jsonl`: 50 questions without answers.

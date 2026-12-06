@@ -33,7 +33,7 @@ describe('askRound2 request body', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
-  it('sends no mechanisms when everything is at the submitted defaults', async () => {
+  it('sends no mechanisms when everything is at the reference defaults', async () => {
     mocked.post.mockResolvedValue({ run_id: 'r1' })
     mocked.get.mockResolvedValue(DONE)
     await finish(askRound2('q', { ...R2_MECHANISM_DEFAULTS }))

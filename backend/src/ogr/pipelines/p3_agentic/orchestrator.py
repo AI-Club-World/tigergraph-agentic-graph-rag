@@ -238,7 +238,7 @@ def build_p3_graph(
         _state_store["scope"], _state_store["claims_probe"] = scope, probe
         if recorder and refined != initial:
             # The planned route, not a deviation from it: strategy_changed
-            # is judged against this one.
+            # is measured against this one.
             recorder.route_initial = refined
         if recorder:
             found = {
@@ -951,7 +951,7 @@ async def astream_p3_agentic(
     Built on LangGraph `astream_events`, so the trace is assembled exactly once
     (AD-1, AD-2). The TraceRecorder is the single emitter; its steps feed both
     this stream and the `trace` array on the final PipelineRecord. Assembling
-    the trace twice is how the live demo and the submitted metrics drift apart.
+    the trace twice is how the live demo and the recorded metrics drift apart.
 
     Yields TraceStep objects, then exactly one PipelineRecord last.
     """

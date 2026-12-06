@@ -1,6 +1,6 @@
 # Direct route experiment (R2_DIRECT_ROUTE), public set only
 
-Flag off by default; the submission path is unchanged (golden prompt and tool-spec tests pass). Not adopted.
+Flag off by default; the default path is unchanged (golden prompt and tool-spec tests pass). Not adopted.
 
 ## What was run
 3 runs with `R2_DIRECT_ROUTE=1` against 3 control runs at the default, all six started together on the public set

@@ -32,7 +32,7 @@ const MECHANISM_LABEL: Record<R2MechanismName, string> = {
 const MECHANISM_HELP: Record<R2MechanismName, string> = {
   probe_hygiene: 'Name-index probe for empty lookups, and repeated-call hygiene in the loop. On by default.',
   graph_off: 'The agent gets only the text tools (text search and read document), not the graph lookup tools. Text search itself still runs as a TigerGraph query. Off by default.',
-  vector_search: 'Adds a semantic search tool over the chunk embeddings stored in TigerGraph (vector search). Needs the embedding service; unavailable when the vector index or the service is not reachable. Off by default; not part of the submitted configuration.',
+  vector_search: 'Adds a semantic search tool over the chunk embeddings stored in TigerGraph (vector search). Needs the embedding service; unavailable when the vector index or the service is not reachable. Off by default; not part of the reference configuration.',
 }
 
 const STATUS_LABEL: Record<R2Status, string> = {
@@ -90,7 +90,7 @@ export function ProviderStatusLine({ providers }: { providers: R2LlmProvider[] }
   )
 }
 
-/** Checkboxes for the per-request switches. The defaults are the submitted configuration. */
+/** Checkboxes for the per-request switches. The defaults are the reference configuration. */
 export function MechanismSwitches({
   value,
   onChange,
@@ -125,7 +125,7 @@ export function MechanismSwitches({
   )
 }
 
-/** The switches a result was produced with, and a plain label when they differ from the submitted defaults. */
+/** The switches a result was produced with, and a plain label when they differ from the reference defaults. */
 export function MechanismBadges({ mechanisms }: { mechanisms: R2Mechanisms }) {
   const nondefault = !isDefaultMechanisms(mechanisms)
   return (
@@ -140,7 +140,7 @@ export function MechanismBadges({ mechanisms }: { mechanisms: R2Mechanisms }) {
       ))}
       {nondefault && (
         <p className="muted small r2-nondefault">
-          Non-default settings, live model call, not the submitted configuration.
+          Non-default settings, live model call, not the reference configuration.
         </p>
       )}
     </div>
@@ -467,7 +467,7 @@ export function SubmissionPanel() {
         setSelected(list[0]?.qid ?? '')
       },
       (e) => {
-        if (!cancelled) setLoadError(e instanceof Error ? e.message : 'Could not load the submitted answers')
+        if (!cancelled) setLoadError(e instanceof Error ? e.message : 'Could not load the recorded answers')
       },
     )
     return () => {
@@ -486,15 +486,15 @@ export function SubmissionPanel() {
       <section className="panel-x r2-repro">
         <header className="panel-x-head">
           <div>
-            <h3 className="panel-x-title">Submitted answers</h3>
+            <h3 className="panel-x-title">Recorded answers</h3>
             <p className="panel-x-sub">
-              Browse the answers and traces we submitted for the public and hidden sets, and copy the command that
+              Browse the answers and traces recorded for the public and hidden sets, and copy the command that
               replays one exactly.
             </p>
           </div>
         </header>
         <div className="r2-repro-controls">
-          <div className="r2-mode" role="group" aria-label="Submitted set">
+          <div className="r2-mode" role="group" aria-label="Recorded set">
             <button type="button" className={set === 'public' ? 'r2-tab r2-tab-active' : 'r2-tab'} aria-pressed={set === 'public'} onClick={() => setSet('public')}>
               Public set
             </button>
@@ -505,7 +505,7 @@ export function SubmissionPanel() {
           {records && (
             <label className="query-field">
               <span className="muted small">Question id </span>
-              <select aria-label="Submitted question" value={chosen?.qid ?? ''} onChange={(e) => setSelected(e.target.value)}>
+              <select aria-label="Recorded question" value={chosen?.qid ?? ''} onChange={(e) => setSelected(e.target.value)}>
                 {records.map((r) => (
                   <option key={r.qid} value={r.qid}>{r.qid} · {STATUS_LABEL[r.status] ?? r.status}</option>
                 ))}
@@ -520,7 +520,7 @@ export function SubmissionPanel() {
         </div>
         {set === 'hidden' && (
           <p className="muted small">
-            The hidden questions are not shown here. The submitted answers and traces are the shipped file.
+            The hidden questions are not shown here. The recorded answers and traces are the shipped file.
           </p>
         )}
         {chosen && isPublicQid(chosen.qid) && PUBLIC_TEXT[chosen.qid] && (
@@ -540,9 +540,9 @@ export function SubmissionPanel() {
       </section>
       {loadError && <Notice onClose={() => setLoadError(null)}>{loadError}</Notice>}
       {!records && !loadError && (
-        <p className="muted r2-loading"><span className="spinner" aria-hidden="true" /> Loading the submitted answers…</p>
+        <p className="muted r2-loading"><span className="spinner" aria-hidden="true" /> Loading the recorded answers…</p>
       )}
-      {chosen && <R2Result result={chosen} heading={`Submitted answer for ${chosen.qid}`} />}
+      {chosen && <R2Result result={chosen} heading={`Recorded answer for ${chosen.qid}`} />}
     </>
   )
 }
@@ -788,7 +788,7 @@ export function Round2View() {
           aria-pressed={mode === 'submission'}
           onClick={() => setMode('submission')}
         >
-          Submitted answers
+          Recorded answers
         </button>
       </div>
       <p className="muted small r2-tab-help">{tabHelp[mode]}</p>
