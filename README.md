@@ -135,14 +135,14 @@ not counted. The full record is [`DESIGN-DECISIONS.md`](docs/round-2/DESIGN-DECI
 
 ## Evidence for the jury
 
-GitHub shows `.html` files as source, so each page has a rendered link next to its repository link.
+GitHub shows `.html` files as source, so each page has an "open as web page" link next to its repository link.
 
 - **Design decisions, with every figure sourced:** [`DESIGN-DECISIONS.md`](docs/round-2/DESIGN-DECISIONS.md) and its HTML page
   ([`DESIGN-DECISIONS.html`](docs/round-2/DESIGN-DECISIONS.html),
-  [rendered](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/DESIGN-DECISIONS.html)).
+  [open as web page](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/DESIGN-DECISIONS.html)).
   Proves: what was built, how it was measured, and why each idea was adopted or dropped.
 - **Benchmark record of every mechanism, with charts:** [`runs/mechanism-benchmarks.html`](docs/round-2/runs/mechanism-benchmarks.html)
-  ([rendered](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/runs/mechanism-benchmarks.html)).
+  ([open as web page](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/runs/mechanism-benchmarks.html)).
   Proves: the paired comparisons and confidence intervals behind the table above.
 - **Three pipelines on the same model and graph:** [`BENCHMARK.md`](submission/round-2/BENCHMARK.md) (the form values) and
   [`COMPARISON.md`](submission/round-2/baselines/COMPARISON.md) (basic RAG and GraphRAG against the agent, with all their files).
