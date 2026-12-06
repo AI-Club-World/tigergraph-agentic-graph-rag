@@ -6,6 +6,12 @@ Deadline: **29 Nov 2026, 23:59 IST**. The seven items follow the numbering of
 counts 6. Paths are relative to the repository root. How to run each step is in the
 [RUNBOOK.md](RUNBOOK.md), section "Round 2: build, run, submit" (the README has the quick start).
 
+**In short.** Each of the brief's seven items maps to a file below, and the submission can be checked end to end. All 50 hidden
+answers are reproduced identically by strict replay of the recorded model responses, and on the 50 public questions,
+with the same LLM and graph, the agent scores 92.8% against 70.5% for GraphRAG and 29.1% for basic RAG
+([`COMPARISON.md`](../../submission/round-2/baselines/COMPARISON.md)). The reasoning behind each design choice, and the
+ideas that were measured and not adopted, are in [`DESIGN-DECISIONS.md`](DESIGN-DECISIONS.md).
+
 ## 1. The seven deliverables
 
 | # | Deliverable (as the brief states it) | Produced by | File |

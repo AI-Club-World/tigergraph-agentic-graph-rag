@@ -7,6 +7,11 @@ recorded model responses (so each baseline can be replayed) under [`rag/`](rag/)
 the agent's files are in [`../`](../RUN-INFO.md). The graph is the same for all three, so there is one
 [`graph_counts.json`](../graph_counts.json).
 
+**In short.** The agent scores 92.8%, which is 22 points above GraphRAG (70.5%) and 64 above basic RAG (29.1%), and it
+gets the status right on 48 of 50 questions against 34 and 18. It spends about 2.2 times GraphRAG's tokens to do it
+(14,946 against 6,750 per question). The baselines are deliberately simple and each run is a single run; the caveats
+are listed under "Notes" so the comparison can be read for what it shows.
+
 | | Agent (submitted) | GraphRAG | Basic RAG |
 |---|---:|---:|---:|
 | Accuracy, partial credit (own scorer, mean per question) | 92.8% | 70.5% | 29.1% |

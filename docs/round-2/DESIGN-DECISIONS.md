@@ -1,12 +1,21 @@
 # Design decisions: what we built, why, and what we tried and did not adopt
 
-Round 2 asks a system to plan its own steps, query a TigerGraph graph built from the corpus, and return a cited answer with a full trace. This page records the approach we submitted and why, how we measured every change, what was adopted, every trial that was not, and the limits that remain. Every number comes from a file in this repository; the source is named under each table and figure. The detailed record of every experiment, with all its charts, is [runs/mechanism-benchmarks.html](runs/mechanism-benchmarks.html).
+Also available as a web page: [open as web page](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/DESIGN-DECISIONS.html) · [`DESIGN-DECISIONS.html`](DESIGN-DECISIONS.html) · [back to the README](../../README.md)
 
-Also available as a standalone page with the same content: [`DESIGN-DECISIONS.html`](DESIGN-DECISIONS.html) (GitHub shows `.html` as source; open it locally or from a download).
+Round 2 asks a system to plan its own steps, query a TigerGraph graph built from the corpus, and return a cited answer with a full trace. Ours does that with one agent loop over ten installed GSQL queries, and it was built the way we would build anything we expected to be checked: every change was measured against concurrent controls, every default has a number behind it, and every idea that did not earn its place is recorded with its result. This page covers the approach and why, how we measured, what was adopted, every trial that was not, and the limits that remain. Every number comes from a file in this repository; the source is named under each table and figure. The detailed record of every experiment, with all its charts, is [`runs/mechanism-benchmarks.md`](runs/mechanism-benchmarks.md) (web page: [`mechanism-benchmarks.html`](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/runs/mechanism-benchmarks.html)).
 
 | **92.8%** | **50 / 50** | **±2.4 pts** | **90.5 vs 64.0%** |
 |---|---|---|---|
 | public set, self-scored: fact-level partial credit, status must match | hidden answers reproduced exactly by strict replay of the submitted run | run-to-run spread of identical code: the noise every result had to beat | graph tools vs text-only on the same 41 questions, at 57% of the tokens |
+
+**Highlights**
+
+- **Ahead on the same LLM and graph.** On the 50 public questions the agent scores 92.8%: 22 points above GraphRAG (70.5%) and 64 above basic RAG (29.1%), with the right status on 48 of 50 questions against 34 and 18 ([`COMPARISON.md`](../../submission/round-2/baselines/COMPARISON.md)).
+- **Exactly reproducible.** All 50 hidden answers, with their citations and TigerGraph query sequences, are reproduced identically by strict replay of the recorded model responses, with TigerGraph queried live ([`RUN-INFO.md`](../../submission/round-2/RUN-INFO.md)).
+- **Measured, not asserted.** Identical code scored 87.8% to 95.6% across twelve runs, so every change was judged per question against concurrent controls, with 95% bootstrap intervals.
+- **Only what earned its place.** 20 mechanisms were evaluated; the empty-result probe with loop hygiene (7.3% fewer tokens, accuracy within noise) is the only one on by default, and vector search (+2.3 points) is an optional switch.
+- **The graph pays for itself.** Graph tools scored 90.5% against 64.0% for text-only tools on the same 41 questions, at 57% of the tokens.
+- **Honest and traceable.** The agent answers `not_in_corpus` instead of guessing, cites only documents a tool returned, and records every model call and TigerGraph query as a trace step (298 query-log lines for 298 trace steps).
 
 **Contents:** [Decisions at a glance](#glance) · [A. Approach](#approach) · [B. Evaluation](#method) · [C. Adopted](#adopted) · [D. Not adopted](#not-adopted) · [E. Live UI check](#live) · [F. Limitations](#limits)
 
@@ -361,10 +370,14 @@ Single live runs, so the figures vary run to run. All screenshots (mid-search an
 - **The first submission's model was retired**, so its results cannot be reproduced; the recorded responses protect the regenerated hidden answers from the same fate.
 - **The vector layer is optional** and depends on an external embedding service; its availability is checked per request.
 
+## In summary
+
+The submission is a small, inspectable system: one build step, one agent loop, ten installed GSQL queries, three honest statuses, and a recorded run that reproduces exactly. Each default was earned by a paired comparison against concurrent controls, and the ideas that did not clear the noise floor are documented with their numbers rather than left out. The limits above, chiefly conflicting-source questions, are stated with the figures behind them, so a reader can check both the claims and the gaps.
+
 ## Sources
 
 - `submission/round-2/answers_public.jsonl, answers_hidden.jsonl, metrics.json, score_public.json, graph_counts.json, RUN-INFO.md, llm_cache_hidden.jsonl`
-- `docs/round-2/runs/: evaluated-not-adopted.md, improvement-batch.md, probe-hygiene-adopted.md, ablation.md, token-trial-direct-route.md, token-trial-compress.md, mechanism-benchmarks.html`
+- `docs/round-2/runs/: evaluated-not-adopted.md, improvement-batch.md, probe-hygiene-adopted.md, ablation.md, token-trial-direct-route.md, token-trial-compress.md, mechanism-benchmarks.md, mechanism-benchmarks.html`
 - `docs/round-2/ui/live/results.md and its screenshots`
 - `docs/round-2/: PROBLEM-STATEMENT.md, SOLUTION-DESIGN.md, ARCHITECTURE-SPEC.md`
 - `archive-round-1/docs/round-1/WRITEUP.md`

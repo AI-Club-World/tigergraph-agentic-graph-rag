@@ -4,8 +4,18 @@ An agent that answers questions over a 3,530-document corpus (Olympic event arti
 and dated source records of mixed reliability) by reasoning across documents on a **TigerGraph** graph. It plans its
 own steps, runs installed GSQL queries, weighs conflicting and dated sources by authority rather than recency, and
 says `not_in_corpus` instead of guessing. Every answer carries its citations and a complete trace of each model
-call and each TigerGraph query, and the submitted hidden answers reproduce exactly by strict replay. The organisers' brief is in
-[`docs/round-2/PROBLEM-STATEMENT.md`](docs/round-2/PROBLEM-STATEMENT.md).
+call and each TigerGraph query, and the submitted hidden answers reproduce exactly by strict replay. It is built to be
+checked: every design choice below was measured against concurrent controls, and the evidence is in this repository. The
+organisers' brief is in [`docs/round-2/PROBLEM-STATEMENT.md`](docs/round-2/PROBLEM-STATEMENT.md).
+
+**Highlights**
+
+- **Ahead on the same LLM and graph.** On the 50 public questions the agent scores 92.8%: 22 points above GraphRAG (70.5%) and 64 above basic RAG (29.1%), with the right status on 48 of 50 questions against 34 and 18 ([`COMPARISON.md`](submission/round-2/baselines/COMPARISON.md)).
+- **Exactly reproducible.** All 50 hidden answers, with their citations and TigerGraph query sequences, are reproduced identically by strict replay of the recorded model responses, with TigerGraph queried live ([`RUN-INFO.md`](submission/round-2/RUN-INFO.md)).
+- **Measured, not asserted.** Identical code scored 87.8% to 95.6% across twelve runs, so every change was judged per question against concurrent controls, with 95% bootstrap intervals.
+- **Only what earned its place.** 20 mechanisms were evaluated; the empty-result probe with loop hygiene (7.3% fewer tokens, accuracy within noise) is the only one on by default, and vector search (+2.3 points) is an optional switch.
+- **The graph pays for itself.** Graph tools scored 90.5% against 64.0% for text-only tools on the same 41 questions, at 57% of the tokens.
+- **Honest and traceable.** The agent answers `not_in_corpus` instead of guessing, cites only documents a tool returned, and records every model call and TigerGraph query as a trace step (298 query-log lines for 298 trace steps).
 
 ## Architecture
 
@@ -121,14 +131,14 @@ not counted. The full record is [`DESIGN-DECISIONS.md`](docs/round-2/DESIGN-DECI
 
 ## Evidence for the jury
 
-GitHub shows `.html` files as source, so each page has an "open as web page" link next to its repository link.
+GitHub shows `.html` files as source, so each web page has an "open as web page" link next to its Markdown twin. Every
+page below renders on GitHub as Markdown, with its diagrams as standalone SVG files.
 
-- **Design decisions, with every figure sourced:** [`DESIGN-DECISIONS.md`](docs/round-2/DESIGN-DECISIONS.md) and its HTML page
-  ([`DESIGN-DECISIONS.html`](docs/round-2/DESIGN-DECISIONS.html),
-  [open as web page](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/DESIGN-DECISIONS.html)).
+- **Design decisions, with every figure sourced:** [`DESIGN-DECISIONS.md`](docs/round-2/DESIGN-DECISIONS.md) ·
+  [open as web page](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/DESIGN-DECISIONS.html) ([`.html`](docs/round-2/DESIGN-DECISIONS.html)).
   Proves: what was built, how it was measured, and why each idea was adopted or dropped.
-- **Benchmark record of every mechanism, with charts:** [`runs/mechanism-benchmarks.html`](docs/round-2/runs/mechanism-benchmarks.html)
-  ([open as web page](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/runs/mechanism-benchmarks.html)).
+- **Benchmark record of every mechanism, with charts:** [`runs/mechanism-benchmarks.md`](docs/round-2/runs/mechanism-benchmarks.md) ·
+  [open as web page](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/runs/mechanism-benchmarks.html) ([`.html`](docs/round-2/runs/mechanism-benchmarks.html)).
   Proves: the paired comparisons and confidence intervals behind the table above.
 - **Three pipelines on the same model and graph:** [`BENCHMARK.md`](submission/round-2/BENCHMARK.md) (the form values) and
   [`COMPARISON.md`](submission/round-2/baselines/COMPARISON.md) (basic RAG and GraphRAG against the agent, with all their files).
