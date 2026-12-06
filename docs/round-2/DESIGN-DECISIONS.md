@@ -6,13 +6,13 @@ Round 2 asks a system to plan its own steps, query a TigerGraph graph built from
 
 | **92.8%** | **50 / 50** | **±2.4 pts** | **90.5 vs 64.0%** |
 |---|---|---|---|
-| public set, self-scored: fact-level partial credit, status must match | hidden answers reproduced exactly by strict replay of the submitted run | run-to-run spread of identical code: the noise every result had to beat | graph tools vs text-only on the same 41 questions, at 57% of the tokens |
+| public set, self-scored: fact-level partial credit, status must match | hidden answers reproduced exactly by strict replay of the reference run | run-to-run spread of identical code: the noise every result had to beat | graph tools vs text-only on the same 41 questions, at 57% of the tokens |
 
 **Highlights**
 
 - **Ahead on the same LLM and graph.** On the 50 public questions the agent scores 92.8%: 22 points above GraphRAG (70.5%) and 64 above basic RAG (29.1%), with the right status on 48 of 50 questions against 34 and 18 ([`COMPARISON.md`](../../submission/round-2/baselines/COMPARISON.md)).
 - **Exactly reproducible.** All 50 hidden answers, with their citations and TigerGraph query sequences, are reproduced identically by strict replay of the recorded model responses, with TigerGraph queried live ([`RUN-INFO.md`](../../submission/round-2/RUN-INFO.md)).
-- **Measured, not asserted.** Identical code scored 87.8% to 95.6% across twelve runs, so every change was judged per question against concurrent controls, with 95% bootstrap intervals.
+- **Measured, not asserted.** Identical code scored 87.8% to 95.6% across twelve runs, so every change was assessed per question against concurrent controls, with 95% bootstrap intervals.
 - **Only what earned its place.** 20 mechanisms were evaluated; the empty-result probe with loop hygiene (7.3% fewer tokens, accuracy within noise) is the only one on by default, and vector search (+2.3 points) is an optional switch.
 - **The graph pays for itself.** Graph tools scored 90.5% against 64.0% for text-only tools on the same 41 questions, at 57% of the tokens.
 - **Honest and traceable.** The agent answers `not_in_corpus` instead of guessing, cites only documents a tool returned, and records every model call and TigerGraph query as a trace step (298 query-log lines for 298 trace steps).
@@ -26,12 +26,12 @@ Round 2 asks a system to plan its own steps, query a TigerGraph graph built from
 | Decision | What we chose | Why | Evidence |
 |---|---|---|---|
 | Retrieval | Every retrieval step is an installed GSQL query on TigerGraph | List, count and superlative questions need every matching row | 90.5 vs 64.0% against text-only, 57% of the tokens (A.1) |
-| Control flow | One model-driven loop for every question, no router in code | The brief asks the system to plan its own steps and rule 4 forbids question-specific rules; a model-chosen shortcut lost accuracy | Direct route −5.2 pts [−10.0, −1.2] (D.4) |
+| Control flow | One model-driven loop for every question, no router in code | The system is meant to plan its own steps and the task rules out question-specific rules; a model-chosen shortcut lost accuracy | Direct route −5.2 pts [−10.0, −1.2] (D.4) |
 | Honesty | Three statuses, deterministic guards on the final answer, every step traced | A wrong answer and an honest "not in the corpus" must be told apart | 44 / 2 / 4 public, 42 / 2 / 6 hidden (A.4) |
 | On by default | Empty-result probe and loop hygiene | Fewer tokens, accuracy within noise | −7.3% tokens [−1,917, −240]; +0.6 pts [−1.4, +2.7] (C) |
 | Off by default | Vector search (live switch), graph traversal off (ablation), direct route, compression | Not confirmed on the same model, or no net token saving | D.2 to D.4 |
 | Evidence standard | Paired per-question comparison against concurrent controls, 95% bootstrap CIs | Identical code scored 87.8% to 95.6% across twelve runs | B |
-| Reproducibility | Tag, run scripts, recorded model responses, strict replay, golden tests | A submitted answer can be regenerated and checked | 50 of 50 identical (A.5) |
+| Reproducibility | Tag, run scripts, recorded model responses, strict replay, golden tests | A recorded answer can be regenerated and checked | 50 of 50 identical (A.5) |
 
 <a id="approach"></a>
 
@@ -57,7 +57,7 @@ The model gets a short, general system prompt (about 0.7k tokens) and the questi
 
 The prompt rules are general and carry no question content: use only what the tools return; lists must be complete; three statuses; an unknown value is not zero; authority order official > operational > secondary > unreliable, and a later publication does not override a more authoritative one; provisional is not final; effective time differs from publication time; registered is not competed; cite the doc ids the tools returned.
 
-**Why one loop and no router.** The brief asks the system to plan its own steps, and rule 4 forbids question-specific rules: no regexes on question wording, no question IDs, no answers in code ([`PROBLEM-STATEMENT.md`](PROBLEM-STATEMENT.md)). Round 1 routed by the parsed operation and was cheaper per question; Round 2 pays for the loop on every question, and section D.3 measures that cost. A model-chosen shortcut inside the loop was tried and not adopted (D.4).
+**Why one loop and no router.** The system is meant to plan its own steps, and we hold to no question-specific rules: no regexes on question wording, no question IDs, no answers in code. Round 1 routed by the parsed operation and was cheaper per question; Round 2 pays for the loop on every question, and section D.3 measures that cost. A model-chosen shortcut inside the loop was tried and not adopted (D.4).
 
 ### A.3 The tools: one installed GSQL query each
 
@@ -86,13 +86,13 @@ Source records carry a deterministic authority class (`official`, `operational`,
 | `partial` | Some requested parts are missing, or the only accounts are unverified, unreliable or conflicting; found and missing items are listed separately | 2 | 2 |
 | `not_in_corpus` | The specific thing asked for is absent even though related context exists; the answer is null | 4 | 6 |
 
-Counts are from the submitted run (`submission/round-2/RUN-INFO.md`). The guards in the loop diagram are deterministic: a citation survives only if a tool returned that doc id for this question, `not_in_corpus` forces a null answer, and when a final answer names no valid doc id the agent cites its last tool result and records the back-fill as a trace step (5 of 50 public and 6 of 50 hidden answers). A failed call is never counted as "found nothing", and a row without a value is unknown, not zero.
+Counts are from the reference run (`submission/round-2/RUN-INFO.md`). The guards in the loop diagram are deterministic: a citation survives only if a tool returned that doc id for this question, `not_in_corpus` forces a null answer, and when a final answer names no valid doc id the agent cites its last tool result and records the back-fill as a trace step (5 of 50 public and 6 of 50 hidden answers). A failed call is never counted as "found nothing", and a row without a value is unknown, not zero.
 
 ### A.5 Reproducibility
 
-![How a submitted answer can be reproduced and checked](figures/reproducibility.svg)
+![How a recorded answer can be reproduced and checked](figures/reproducibility.svg)
 
-*Source: `submission/round-2/RUN-INFO.md`, `README.md` ("Reproducing the submission exactly").*
+*Source: `submission/round-2/RUN-INFO.md`, `README.md` ("Reproducing the reference run exactly").*
 
 - **Same code and settings for both sets.** Both runs used `FRESH=1 ./run.sh`, one worker, default `R2_MAX_STEPS`, temperature 0, no resume.
 - **Everything is traced.** Every model call and every TigerGraph call is a trace step with its own token count; the query log has 298 lines, equal to the 298 TigerGraph steps in the two answer files.
@@ -137,7 +137,7 @@ Accuracy is our deterministic fact-level scorer on the 50 public questions (part
 | E (D + fixed order + citation filter) | 92.0, 90.4, 92.2 | 91.5 | 0.99 |
 | E + source resolution | 91.2, 95.6, 87.8 | 91.5 | 3.91 |
 
-Source: [`runs/evaluated-not-adopted.md`](runs/evaluated-not-adopted.md). From round 3 onwards every arm was compared per question against baseline runs made in the same time window, with a 95% bootstrap confidence interval over questions. A mechanism was adopted only if accuracy did not drop (the interval at or above zero, or its lower bound no lower than about −1 point in the later trials) and tokens fell or did not rise. All arms used a model that is still served; the first submission's model was retired by the provider (HTTP 410), so its figures can no longer be reproduced.
+Source: [`runs/evaluated-not-adopted.md`](runs/evaluated-not-adopted.md). From round 3 onwards every arm was compared per question against baseline runs made in the same time window, with a 95% bootstrap confidence interval over questions. A mechanism was adopted only if accuracy did not drop (the interval at or above zero, or its lower bound no lower than about −1 point in the later trials) and tokens fell or did not rise. All arms used a model that is still served; the first reference run's model was retired by the provider (HTTP 410), so its figures can no longer be reproduced.
 
 ![Experiment rounds in order](figures/experiment-timeline.svg)
 
@@ -149,15 +149,15 @@ Source: [`runs/evaluated-not-adopted.md`](runs/evaluated-not-adopted.md). From r
 
 - **Graph tools as the primary retrieval path.** 90.5 vs 64.0% on the same 41 questions, 57% of the tokens (A.1). The largest measured effect.
 - **Correctness fixes.** An unknown count is no longer read as zero, a failed call no longer counts as "found nothing", and a paused TigerGraph no longer yields silent empty results. Arm D (fixes on the v5 prompt) scored 92.47% against 91.97% for BASE over three runs each: no measurable difference, adopted because it removes known wrong-answer paths.
-- **Tolerant text search and the v5 prompt.** Word-based term matching and tolerant sport filters took empty `text_search` calls from 39 of 55 to 8 of 33. Public accuracy rose from 88.8% to between 90.0% and 92.6% over three runs, at 10 to 16% more tokens; the accuracy gain was judged to outweigh the extra tokens ([`runs/improvement-batch.md`](runs/improvement-batch.md)).
+- **Tolerant text search and the v5 prompt.** Word-based term matching and tolerant sport filters took empty `text_search` calls from 39 of 55 to 8 of 33. Public accuracy rose from 88.8% to between 90.0% and 92.6% over three runs, at 10 to 16% more tokens; the accuracy gain was assessed to outweigh the extra tokens ([`runs/improvement-batch.md`](runs/improvement-batch.md)).
 - **Empty-result probe and loop hygiene, on by default.** Three runs against three on the public set, same model, paired: tokens per question −7.3% (95% CI −1,917 to −240) at accuracy 92.4 against 91.8 (+0.6, CI −1.4 to +2.7). The probe fired 21 to 25 times per run, and the duplicate refusal never fired ([`runs/probe-hygiene-adopted.md`](runs/probe-hygiene-adopted.md)).
 - **Recorded model responses and strict replay**, so the hidden answers can be regenerated from the tagged code (A.5).
 
 | Run | Public accuracy (self-scored) | Tokens per question, public / hidden | Hidden statuses (answered / partial / not_in_corpus) |
 |---|---:|---:|---:|
-| **Submitted**, probe and hygiene on (code 740860d) | 92.8% | 14,946 / 16,778 | 42 / 2 / 6 |
+| **Reference run**, probe and hygiene on (code 740860d) | 92.8% | 14,946 / 16,778 | 42 / 2 / 6 |
 | Earlier run, probe and hygiene off (code ec40c33) | 91.3% | 12,929 / 19,066 | 39 / 4 / 7 |
-| First submission, model since retired (code a9b91f2) | 92.2% | 14,340 / 16,454 | 43 / 3 / 4 |
+| First reference run, model since retired (code a9b91f2) | 92.2% | 14,340 / 16,454 | 43 / 3 / 4 |
 
 Single runs differ by about ±3 points and several hundred tokens, so this table is not a second test of the 3 against 3 comparison above: public tokens went up against the earlier run and hidden tokens went down. Source: `submission/round-2/RUN-INFO.md`, `metrics.json`.
 
@@ -169,17 +169,17 @@ Over three days we built and measured 20 mechanisms on top of the agent: prompt 
 
 ### D.1 The ledger, round by round
 
-R0 to R6 are the rounds of experiments run on the Round 2 agent, not the hackathon's Round 1 and Round 2.
+R0 to R6 are the rounds of experiments run on the Round 2 agent, not Round 1 and Round 2 of the project.
 
 | Round | Version | Accuracy (public) | Tokens / q | Latency p50 / p95 | Verdict |
 |---|---|---:|---:|---:|---|
-| R0 | v5 submission (model later retired) | 92.2% | 14,340 | 22.9 / 87.9 s | **superseded** model now returns HTTP 410 |
+| R0 | v5 reference run (model later retired) | 92.2% | 14,340 | 22.9 / 87.9 s | **superseded** model now returns HTTP 410 |
 | R0 | Graph tools vs text-only (41 q) | 90.5 vs 64.0% | 15,035 vs 26,307 | 2.68 vs 5.41 TG calls | **core design** the graph is why the system works |
 | R1 | Compact tool results | 92.9 → 77.6% | saved | — | **rejected** lost rows the answer needed |
 | R1 | Dedup / observation masking | −7 pts | +8% / −4% | — | **rejected** no saving at 2–4 steps per question |
 | R1 | Reasoning off | −4 pts | −6% | — | **rejected** |
 | R1 | Block-select | −2 pts | −17% | — | **rejected** cut lists, caused re-queries |
-| R1 | N-gram index, small self-hosted model (49 q) | 41.8 → 61.1% | +21% | — | **model-specific** no gain on the submission model (R6) |
+| R1 | N-gram index, small self-hosted model (49 q) | 41.8 → 61.1% | +21% | — | **model-specific** no gain on the reference model (R6) |
 | R2 | BASE (same code, current model) | 92.1% | 14,420 | 12.1 / 32.6 s | reference |
 | R2 | A: bug fixes + prompt v6 | 87.2% | 14,395 | 9.3 / 28.9 s | **rejected** v6 shape line changed answer format |
 | R2 | B: A + 4 features | 90.2% | 16,093 | 12.0 / 27.7 s | **rejected** +12% tokens |
@@ -189,7 +189,7 @@ R0 to R6 are the rounds of experiments run on the Round 2 agent, not the hackath
 | R4 | E: D + fixed order + citation filter, 3 runs | 91.5% | 14,855 | — | **rejected** pub-047 regressed 3/3; filter never fired |
 | R4 | E + source resolution, 3 runs | 91.5% | 14,337 | — | **rejected** SD 3.9, more variance |
 | Final | Earlier run, probe and hygiene off (code ec40c33) | 91.3% | 12,929 | 9.9 / 18.9 s | **superseded** hidden 39/4/7; its files were replaced |
-| Final | Submitted run, probe and hygiene on (code 740860d), one run | 92.8% | 14,946 | 10.8 / 24.1 s | **submitted** hidden 42/2/6, 16,778 tokens, replay 50/50; a single run, not a second test of the 3 v 3 result |
+| Final | Reference run, probe and hygiene on (code 740860d), one run | 92.8% | 14,946 | 10.8 / 24.1 s | **reference** hidden 42/2/6, 16,778 tokens, replay 50/50; a single run, not a second test of the 3 v 3 result |
 
 Source: [`runs/evaluated-not-adopted.md`](runs/evaluated-not-adopted.md), [`runs/improvement-batch.md`](runs/improvement-batch.md), [`runs/ablation.md`](runs/ablation.md).
 
@@ -215,7 +215,7 @@ Round 5 tested two ideas from NVIDIA's auto-ontology project: an empty-result pr
 | Status check | −1.0 [−4.9, +2.2] | turned correct answers into not_in_corpus: **not adopted** |
 | Stop when nothing new | −1.6 [−5.3, +1.4] | CI includes zero: **not adopted** |
 | Official-source ordering | −2.1 [−5.9, +1.4] | CI includes zero: **not adopted** |
-| N-gram index | −2.3 [−6.6, +1.4] | CI includes zero; no gain on the submission model: **not adopted** |
+| N-gram index | −2.3 [−6.6, +1.4] | CI includes zero; no gain on the reference model: **not adopted** |
 
 Source: the screen chart in [`runs/mechanism-benchmarks.html`](runs/mechanism-benchmarks.html) and [`runs/evaluated-not-adopted.md`](runs/evaluated-not-adopted.md).
 
@@ -234,7 +234,7 @@ Source: the screen chart in [`runs/mechanism-benchmarks.html`](runs/mechanism-be
 | Vector search + source resolution | +1.4 [−1.0, +3.9] | +3,626 | **no better** |
 | Vector search + prompt v6 wording | 0.0 [−2.9, +3.2] | +2,323 | **no better** |
 
-**Vector search is the one mechanism with a measured accuracy gain** (+2.3 points [+0.4, +4.4] over 7 paired runs, +745 tokens per question [+110, +1,421]). It is a live switch, off by default, and is not in the submitted answers: the gain was measured on the public set only, and it needs an optional layer (the vectors in the graph and an embedding service). The page checks availability and a request that turns it on while it is unavailable gets an error, never a silent fallback. Adding a second mechanism to vector search did not improve on it.
+**Vector search is the one mechanism with a measured accuracy gain** (+2.3 points [+0.4, +4.4] over 7 paired runs, +745 tokens per question [+110, +1,421]). It is a live switch, off by default, and is not in the recorded answers: the gain was measured on the public set only, and it needs an optional layer (the vectors in the graph and an embedding service). The page checks availability and a request that turns it on while it is unavailable gets an error, never a silent fallback. Adding a second mechanism to vector search did not improve on it.
 
 ### D.3 Round 1 against Round 2: accuracy and token cost
 
@@ -288,11 +288,11 @@ About 3k tokens of every question is the fixed first call, and most of the rest 
 | Reasoning off | −4 pts | −6% | **rejected** |
 | Block-select | −2 pts | −17% | **rejected** cut lists, caused re-queries |
 | Per-question token budget | not measured | — | **decided against** it would cap exactly the hard questions that need the search |
-| Empty-result probe + loop hygiene | +0.6 pts [−1.4, +2.7] | −7.3% [−1,917, −240 per q] | **adopted** default on, in the submission |
+| Empty-result probe + loop hygiene | +0.6 pts [−1.4, +2.7] | −7.3% [−1,917, −240 per q] | **adopted** default on, in the reference run |
 
 ### D.4 The two token trials: direct route and compression
 
-Both trials are finished and neither was adopted. Each ran three runs with the flag on against three controls on the public set, with all six runs started together. The two flags are off by default, and the submission path is unchanged.
+Both trials are finished and neither was adopted. Each ran three runs with the flag on against three controls on the public set, with all six runs started together. The two flags are off by default, and the default path is unchanged.
 
 > **Confound, for both trials.** Six runs at once exceeded the NVIDIA rate limit, so calls failed over to Gemini, which used more tokens and scored lower in our earlier sample. The arms therefore did not run on the same model: Gemini served 37% of the control calls and 68% of the direct-route calls in the first trial, and 36% and 48% in the second. A pinned, one-run-at-a-time rerun of the first trial was stopped when NVIDIA returned 429 on a large share of questions. The overall figures mix providers. The NVIDIA-only strata are the nearest thing to a same-model comparison, but they are small and selected, so they are indicative only.
 
@@ -308,7 +308,7 @@ The route itself works where it applies. 29% of question runs went direct and co
 
 *Direct-route trial, 150 flag-on question runs, paired with the control on the same questions. Source: `runs/token-trial-direct-route.md`. Provider mix differs between the arms.*
 
-**Compression (`R2_COMPRESS`).** A terse system prompt and terse tool descriptions, with terse intermediate notes. The final answer stays in normal prose. Offline, with a proxy tokenizer rather than the model's own, the fixed input of every call fell from 2,227 to 2,038 tokens (−8.5%), and tool results were unchanged (−0.1%; they are already compact). Live, accuracy was 93.9% for the control and 93.3% with compression (−0.6 points, 95% CI −4.0 to +3.7), and tokens per question went from 19,076 to 19,718 (+3.4%). Output tokens fell by only 1.2%: the terse instruction barely changed what the model wrote, and output is the small share of the bill (1.2k of 14.9k tokens per question in the submitted run), while the fixed input of every call dominates.
+**Compression (`R2_COMPRESS`).** A terse system prompt and terse tool descriptions, with terse intermediate notes. The final answer stays in normal prose. Offline, with a proxy tokenizer rather than the model's own, the fixed input of every call fell from 2,227 to 2,038 tokens (−8.5%), and tool results were unchanged (−0.1%; they are already compact). Live, accuracy was 93.9% for the control and 93.3% with compression (−0.6 points, 95% CI −4.0 to +3.7), and tokens per question went from 19,076 to 19,718 (+3.4%). Output tokens fell by only 1.2%: the terse instruction barely changed what the model wrote, and output is the small share of the bill (1.2k of 14.9k tokens per question in the reference run), while the fixed input of every call dominates.
 
 The NVIDIA-only questions, unpaired and per run, look better: about 97.9% and 14.5k tokens per question for the control against about 95.9% and 11.8k with compression, roughly 2 points of accuracy for 19% fewer tokens. The subsets differ by run (26 to 36 of the 50 questions), so this is not a paired result. pub-048 rose from 0.08 to about 0.93; it is a single question and the other conflict questions did not move, so we do not read anything into it. Four questions swung between runs in each arm, so the per-question picture is noisy.
 
@@ -317,24 +317,24 @@ The NVIDIA-only questions, unpaired and per run, look better: about 97.9% and 14
 | Direct route inside the agent (option C) | accuracy −5.2 pts [−10.0, −1.2]; tokens +6% (20,354 to 21,650) | 22 questions, paired: −3.4 pts [−7.1, −0.2]; −3,027 tokens per question [−5.0k, −1.0k] | `r2-eval-direct-route` | **not adopted** |
 | Prompt, result and output compression | accuracy −0.6 pts [−4.0, +3.7]; tokens +3.4% (19,076 to 19,718) | unpaired, per run: about −2 pts; about −19% tokens (14.5k to 11.8k) | `r2-eval-compress` | **not adopted** |
 
-> **Conclusion.** On the NVIDIA-only questions both trade about 2 to 3 accuracy points for fewer tokens; across the mixed runs neither saved tokens. Accuracy weighs 40% in judging and efficiency 10%, so the submission keeps the full agent loop. A clean answer needs one run at a time in a quiet NVIDIA window.
+> **Conclusion.** On the NVIDIA-only questions both trade about 2 to 3 accuracy points for fewer tokens; across the mixed runs neither saved tokens. Accuracy matters more than token cost for this system, so the full agent loop is kept. A clean answer needs one run at a time in a quiet NVIDIA window.
 
 ### D.5 Status of every result
 
 | Mechanism | Measured effect (public set) | Cost | Status | Reason |
 |---|---:|---|---|---|
-| Graph tools (installed GSQL queries) as the primary retrieval path | 90.5 vs 64.0% text-only | 57% of text-only tokens | **in submission** | Core design; largest measured effect. |
-| Correctness fixes (D) on the v5 prompt | 92.47 vs 91.97%, 3 v 3 | no material change | **in submission** | No accuracy loss; removes known wrong-answer paths. |
-| LLM record/replay of the submitted run | hidden 50/50 reproduced | none at run time | **in submission** | Lets the submitted answers be reproduced exactly from the tagged code. |
-| Vector search as an extra tool (TigerGraph vector index) | +2.3 pts [+0.4, +4.4], 7 v 7 | +745 tokens/q (+5%); needs an embedding endpoint | **live switch, off by default** | Available as a live switch (default off); not in the submitted answers. Gain measured on the public set only; it needs the optional vector layer and an embedding service. |
-| Empty-result probe + loop hygiene | +0.6 pts [−1.4, +2.7] | −7.3% tokens [−1,917, −240 per q] | **in submission (default on)** | −7.3% tokens [−1,917, −240], accuracy within noise (3 v 3); regenerated run 740860d. |
+| Graph tools (installed GSQL queries) as the primary retrieval path | 90.5 vs 64.0% text-only | 57% of text-only tokens | **in reference run** | Core design; largest measured effect. |
+| Correctness fixes (D) on the v5 prompt | 92.47 vs 91.97%, 3 v 3 | no material change | **in reference run** | No accuracy loss; removes known wrong-answer paths. |
+| LLM record/replay of the reference run | hidden 50/50 reproduced | none at run time | **in reference run** | Lets the recorded answers be reproduced exactly from the tagged code. |
+| Vector search as an extra tool (TigerGraph vector index) | +2.3 pts [+0.4, +4.4], 7 v 7 | +745 tokens/q (+5%); needs an embedding endpoint | **live switch, off by default** | Available as a live switch (default off); not in the recorded answers. Gain measured on the public set only; it needs the optional vector layer and an embedding service. |
+| Empty-result probe + loop hygiene | +0.6 pts [−1.4, +2.7] | −7.3% tokens [−1,917, −240 per q] | **in reference run (default on)** | −7.3% tokens [−1,917, −240], accuracy within noise (3 v 3); regenerated run 740860d. |
 | Twelve other mechanisms (voting, status check, citation filter, n-gram index, etc.) | CI includes or is below zero | most add tokens | **rejected** | No accuracy gain beyond run-to-run noise; see D.1 and D.2. |
 
 <a id="live"></a>
 
 ## E. Live check in the running UI
 
-The same token pattern shows up live. Seven questions were asked one at a time in the Round-2 page (default switches, TigerGraph live, every LLM step served by the NVIDIA provider): the cheapest, median and most expensive public questions of the submitted run, and four deliberately vague questions with no sport, Games or year. Vague questions make the agent run unfiltered queries (for example 108 rows from `medals_by_nation` and 281 from `repeat_winners` for "who won highest gold?"), and every row is resent on each later step.
+The same token pattern shows up live. Seven questions were asked one at a time in the Round-2 page (default switches, TigerGraph live, every LLM step served by the NVIDIA provider): the cheapest, median and most expensive public questions of the reference run, and four deliberately vague questions with no sport, Games or year. Vague questions make the agent run unfiltered queries (for example 108 rows from `medals_by_nation` and 281 from `repeat_winners` for "who won highest gold?"), and every row is resent on each later step.
 
 | Question | Status | Tokens in / out | Latency | LLM calls | TigerGraph queries |
 |---|---|---:|---:|---:|---:|
@@ -365,19 +365,19 @@ Single live runs, so the figures vary run to run. All screenshots (mid-search an
 - **Cost of vague and absent-answer questions.** A `not_in_corpus` answer averages 36.1k tokens and a vague live question reached 227k. There is no per-question token budget; we decided against one because it would cap the hard questions. An untested lever: return the top rows plus a total count for very large results instead of all rows.
 - **Noise.** Single runs differ by about ±3 points, and the intervals in this record are wide (for example −4.0 to +3.7 for compression). Small effects cannot be separated from run-to-run variation with three runs per arm.
 - **The token trials are confounded** by a provider mix that differed between arms. A clean rerun needs one run at a time in a quiet window. For compression the report's remaining options are to keep only the shorter prompt and tool descriptions, or to run more repetitions.
-- **Accuracy is self-scored.** The public score is our own fact-level scorer (`accuracy_method` in `metrics.json`), the organisers' key may differ, and hidden accuracy was not computed.
-- **The submitted figures are one run.** The controlled 3-against-3 comparison is the evidence for the default switches; the tag sits on a later commit than the run (A.5).
-- **The first submission's model was retired**, so its results cannot be reproduced; the recorded responses protect the regenerated hidden answers from the same fate.
+- **Accuracy is self-scored.** The public score is our own fact-level scorer (`accuracy_method` in `metrics.json`), another grader's key may differ, and hidden accuracy was not computed.
+- **The reference figures are one run.** The controlled 3-against-3 comparison is the evidence for the default switches; the tag sits on a later commit than the run (A.5).
+- **The first reference run's model was retired**, so its results cannot be reproduced; the recorded responses protect the regenerated hidden answers from the same fate.
 - **The vector layer is optional** and depends on an external embedding service; its availability is checked per request.
 
 ## In summary
 
-The submission is a small, inspectable system: one build step, one agent loop, ten installed GSQL queries, three honest statuses, and a recorded run that reproduces exactly. Each default was earned by a paired comparison against concurrent controls, and the ideas that did not clear the noise floor are documented with their numbers rather than left out. The limits above, chiefly conflicting-source questions, are stated with the figures behind them, so a reader can check both the claims and the gaps.
+The system is small and inspectable: one build step, one agent loop, ten installed GSQL queries, three honest statuses, and a recorded run that reproduces exactly. Each default was earned by a paired comparison against concurrent controls, and the ideas that did not clear the noise floor are documented with their numbers rather than left out. The limits above, chiefly conflicting-source questions, are stated with the figures behind them, so a reader can check both the claims and the gaps.
 
 ## Sources
 
 - `submission/round-2/answers_public.jsonl, answers_hidden.jsonl, metrics.json, score_public.json, graph_counts.json, RUN-INFO.md, llm_cache_hidden.jsonl`
 - `docs/round-2/runs/: evaluated-not-adopted.md, improvement-batch.md, probe-hygiene-adopted.md, ablation.md, token-trial-direct-route.md, token-trial-compress.md, mechanism-benchmarks.md, mechanism-benchmarks.html`
 - `docs/round-2/ui/live/results.md and its screenshots`
-- `docs/round-2/: PROBLEM-STATEMENT.md, SOLUTION-DESIGN.md, ARCHITECTURE-SPEC.md`
+- `docs/round-2/: SOLUTION-DESIGN.md, ARCHITECTURE-SPEC.md`
 - `archive-round-1/docs/round-1/WRITEUP.md`

@@ -129,7 +129,7 @@ def test_instability_index_counts_flagged_qids(ins, arms_dirs):
     assert ins.instability_index(a, threshold=0.6) == 1
 
 
-def test_flagged_judges_only_qids_present_in_every_run(ins, tmp_path):
+def test_flagged_considers_only_qids_present_in_every_run(ins, tmp_path):
     full = make_run(tmp_path, "full", {"q1": ("answered", 1.0, 1, 1), "q2": ("answered", 1.0, 1, 1)}, 100.0)
     partial = make_run(tmp_path, "partial", {"q1": ("answered", 1.0, 1, 1)}, 50.0)
     arm = ins.Arm("A", [ins.load_run(full), ins.load_run(partial)])

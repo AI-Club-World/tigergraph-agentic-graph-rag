@@ -1,6 +1,6 @@
 # Dev baseline on the local offline graph (2026-11-28)
 
-**Dev only. Backend `local` (offline copy, no TigerGraph). These answers are not a submission and must not be used as one.**
+**Dev only. Backend `local` (offline copy, no TigerGraph). These answers are a development check and must not be used as reference answers.**
 
 ## Setup
 

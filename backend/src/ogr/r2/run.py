@@ -3,7 +3,7 @@
 Sequential by default (determinism, clean query-log timestamps); `workers` > 1 runs questions in
 threads and writes lines in completion order. A rerun skips qids already in the output file.
 The `local` backend (LocalR2Graph over the corpus) is DEV ONLY: its tool steps carry
-`tigergraph: false`, so a file made with it can never pass as a submission.
+`tigergraph: false`, so a file made with it can never pass as a TigerGraph run.
 """
 
 from __future__ import annotations

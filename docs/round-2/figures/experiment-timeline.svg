@@ -25,7 +25,7 @@ text{font-family:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;f
     <line x1="40" y1="60" x2="860" y2="60" class="arrow"/>
     <g>
       <circle cx="60" cy="60" r="9" class="core"/><text x="60" y="36" text-anchor="middle" class="mk">R0</text>
-      <text x="60" y="90" text-anchor="middle" class="small">v5 submission</text><text x="60" y="106" text-anchor="middle" class="small">+ graph ablation</text>
+      <text x="60" y="90" text-anchor="middle" class="small">v5 reference run</text><text x="60" y="106" text-anchor="middle" class="small">+ graph ablation</text>
       <circle cx="190" cy="60" r="9" class="box"/><text x="190" y="36" text-anchor="middle" class="mk">R1</text>
       <text x="190" y="90" text-anchor="middle" class="small">token savers</text><text x="190" y="106" text-anchor="middle" class="small">single runs</text>
       <circle cx="320" cy="60" r="9" class="box"/><text x="320" y="36" text-anchor="middle" class="mk">R2</text>

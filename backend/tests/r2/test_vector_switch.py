@@ -66,7 +66,7 @@ def test_env_value_other_than_tool_does_not_enable_it(monkeypatch):
 
 # --- the default path is unchanged ------------------------------------------------------------------
 
-def test_default_prompt_and_specs_are_those_of_the_submission():
+def test_default_prompt_and_specs_are_those_of_the_reference_run():
     assert hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest().startswith("ffc09d83d722")
     names = active_tool_names()
     assert names == TOOL_NAMES and "semantic_search" not in names

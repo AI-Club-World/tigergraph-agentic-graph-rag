@@ -1,8 +1,8 @@
 # Round 2 graph schema
 
 The graph `OlympicGraphRAG` holds the corpus as typed vertices and edges. Counts below are the ones the
-submitted build recorded in [`submission/round-2/graph_counts.json`](../../submission/round-2/graph_counts.json)
-(a clean build of [`docs/round-2/data/corpus.jsonl`](data/corpus.jsonl) on the submission commit).
+reference build recorded in [`submission/round-2/graph_counts.json`](../../submission/round-2/graph_counts.json)
+(a clean build of [`docs/round-2/data/corpus.jsonl`](data/corpus.jsonl) on the reference commit).
 
 The schema is installed in three steps, each in a file under `backend/src/ogr/graph/`:
 

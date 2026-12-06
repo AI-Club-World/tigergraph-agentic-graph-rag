@@ -3,7 +3,7 @@
 // of "Ask". Usage:
 //   cd frontend && npm run build && npx vite preview --port 4173 &
 //   node scripts/capture-layout.mjs <output-dir> [base-url]        (default base-url http://localhost:4173)
-// Writes ask-idle, ask-result, submitted and round1 at 1440 and 390 px, light and dark, as <name>-<width>-<theme>.png.
+// Writes ask-idle, ask-result, recorded and round1 at 1440 and 390 px, light and dark, as <name>-<width>-<theme>.png.
 // Uses the Playwright of the environment (global install or this project's).
 import { createRequire } from 'node:module'
 import { execSync } from 'node:child_process'
@@ -68,8 +68,8 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
     await page.evaluate(() => window.scrollTo(0, 0)); await shoot(page, `ask-result-${t}`)
     await ctx.close()
     ;({ ctx, page } = await open(browser, w, h, { scheme }))
-    await page.goto(BASE); await page.getByRole('button', { name: 'Submitted answers' }).click()
-    await page.getByLabel('Submitted question').waitFor(); await shoot(page, `submitted-${t}`)
+    await page.goto(BASE); await page.getByRole('button', { name: 'Recorded answers' }).click()
+    await page.getByLabel('Recorded question').waitFor(); await shoot(page, `recorded-${t}`)
     await ctx.close()
     ;({ ctx, page } = await open(browser, w, h, { scheme, round: 'round1' }))
     await page.goto(BASE); await page.waitForTimeout(800); await shoot(page, `round1-${t}`)

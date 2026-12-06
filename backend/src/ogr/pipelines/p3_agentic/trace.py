@@ -10,7 +10,7 @@ Emits TraceStep records per TECHNICAL-SPEC §6.3 including:
 ONE EMITTER, TWO CONSUMERS (AD-1, AD-2):
   - Live SSE stream: each step record pushed as it arrives
   - Batch record: collected trace[] array in final PipelineRecord
-  Assembling the trace twice is how the demo and submitted metrics drift apart.
+  Assembling the trace twice is how the demo and recorded metrics drift apart.
 
 TOKEN RECONCILIATION (DP-5 Option A):
   - Per-step token counts from usage_metadata
@@ -60,7 +60,7 @@ class TraceRecorder:
         self._cumulative_output_tokens: int = 0
         # One emitter, two consumers (AD-1, AD-2): the collected trace array
         # below, and this subscriber for a live stream. Assembling the trace
-        # twice is how the demo and the submitted metrics drift apart.
+        # twice is how the demo and the recorded metrics drift apart.
         self._on_step = on_step
 
     def _emit(self, step: TraceStep) -> None:
@@ -86,7 +86,7 @@ class TraceRecorder:
             result: The AgentResult from the agent.
             path_name: The tool name as it appears in the orchestrator's
                 `path_taken` ("lookup", "traversal", …). Supplied for tool
-                steps only. Route-based deviation is judged against this
+                steps only. Route-based deviation is measured against this
                 vocabulary, so bookkeeping steps — intent parse, evidence
                 evaluation, generation — pass None and are never flagged as
                 deviations merely for not being tools.

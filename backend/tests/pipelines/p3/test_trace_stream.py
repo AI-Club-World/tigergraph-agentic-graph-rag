@@ -3,7 +3,7 @@
 trace.py is built on LangGraph `astream_events`, so the same generator serves
 both the live SSE trace panel and the collected `trace` array in the batch
 record. **One emitter, two consumers** — assembling the trace twice is how the
-demo and the submitted metrics drift apart (AD-1, AD-2).
+demo and the recorded metrics drift apart (AD-1, AD-2).
 
 The load-bearing assertion here is the last one: what the stream emits and what
 the record carries must be the same steps, not two independently-built lists.

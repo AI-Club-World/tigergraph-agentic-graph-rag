@@ -21,7 +21,7 @@ text{font-family:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;f
 .chart .inf{font:600 11px ui-monospace,Menlo,Consolas,monospace;fill:#1d2321}
 </style>
 <rect x="0.5" y="0.5" width="899.0" height="269.0" rx="8" fill="#ffffff" stroke="#d5dbd8"/>
-<title id="reproT">How a submitted answer can be reproduced and checked</title>
+<title id="reproT">How a recorded answer can be reproduced and checked</title>
 <defs><marker id="arD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
 <rect x="20" y="40" width="156" height="104" rx="8" class="box"/>
 <text x="98.0" y="62" text-anchor="middle">Code and settings</text>

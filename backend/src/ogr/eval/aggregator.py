@@ -5,7 +5,7 @@ Requirement: FR-8, FR-9, NFR-5 · Gate: G2
 
 NFR-5 / AD-1: one aggregator implementation, used by the interactive API and
 the batch runner alike. Two implementations is how the number in the demo and
-the number in the submission stop agreeing.
+the number in the export stop agreeing.
 
 FR-8: the verdict carries the token multipliers (Agentic / RAG and Agentic /
 GraphRAG) and the EM-based accuracy deltas.
@@ -49,7 +49,7 @@ def _summary(
     rag_correct: float | None,
     no_ratio: str = "RAG spent no tokens",
 ) -> str:
-    """One plain sentence a judge can read without the table."""
+    """One plain sentence a reader can read without the table."""
     ratio = verdict.token_multiplier_vs_rag
     if verdict.accuracy_delta_vs_rag == "n/a" or agentic_correct is None or rag_correct is None:
         cost = f"{no_ratio}: no cost ratio."

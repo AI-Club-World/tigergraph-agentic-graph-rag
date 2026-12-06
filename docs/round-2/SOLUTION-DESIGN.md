@@ -1,7 +1,7 @@
 # Round 2 — Solution design (build contract)
 
-The build contract for the Round-2 submission. The brief and data:
-[PROBLEM-STATEMENT.md](PROBLEM-STATEMENT.md), [data/README.md](data/README.md).
+The build contract for the Round-2 system. The data notes:
+[data/README.md](data/README.md).
 The as-built component and tool reference is in [ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)
 and [TECHNICAL-SPEC.md](TECHNICAL-SPEC.md).
 
@@ -82,7 +82,7 @@ counting) are deterministic helpers applied to TigerGraph rows and recorded as
 - Guards (deterministic): citations restricted to doc_ids returned by tools;
   `not_in_corpus` answer forced to `null`.
 
-## 5. Output (brief format, `ogr.r2.output`)
+## 5. Output (answer-file format, `ogr.r2.output`)
 
 Answer line: `qid, status, answer, explanation, citations, input_tokens,
 output_tokens, latency_ms, trace`. Trace step: `step, tool, tigergraph, query,
@@ -91,7 +91,7 @@ LLM steps equal the answer totals; written as the code runs.
 
 - `out/r2/tg_query_log.jsonl`: one line per TigerGraph call: `ts` (ISO UTC, ms),
   `qid`, `step`, `query`, `params`, `rows`, `ms`, `ok`.
-- `metrics.json`: every field of the brief's example, recomputed from the answer files.
+- `metrics.json`: every field of the answer-file example, recomputed from the answer files.
 - `graph_counts.json`: vertex and edge counts by type after build.
 - Public self-scoring (`ogr.r2.score`): fact-level partial credit, method stated
   in `accuracy_method`.
@@ -99,7 +99,7 @@ LLM steps equal the answer totals; written as the code runs.
 ## 6. Repeatability
 
 `build.sh`, `run.sh` at the repo root; `.env.example` (every key);
-`backend/requirements.lock` (exact versions); git tag at submission.
+`backend/requirements.lock` (exact versions); git tag for the reference code.
 
 ## 7. Dev discipline
 

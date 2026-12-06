@@ -228,8 +228,8 @@ def _answer_question(qid: str, question: str, graph: R2Graph, model: Any, config
     trace = TraceRecorder(qid, querylog)
     requested = requested_mechanisms()
     if requested is not None and switches != MECHANISM_DEFAULTS:
-        # a per-request choice is traced only when it leaves the submitted configuration; a request that
-        # names the defaults (what the page sends) adds no step, so its trace equals the submitted one
+        # a per-request choice is traced only when it leaves the reference configuration; a request that
+        # names the defaults (what the page sends) adds no step, so its trace equals the recorded one
         trace.local("mechanisms", 0, note=f"requested {_describe_switches(requested)}; "
                                           f"effective {_describe_switches(switches)}")
     ctx = ToolContext()

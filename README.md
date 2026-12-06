@@ -4,15 +4,14 @@ An agent that answers questions over a 3,530-document corpus (Olympic event arti
 and dated source records of mixed reliability) by reasoning across documents on a **TigerGraph** graph. It plans its
 own steps, runs installed GSQL queries, weighs conflicting and dated sources by authority rather than recency, and
 says `not_in_corpus` instead of guessing. Every answer carries its citations and a complete trace of each model
-call and each TigerGraph query, and the submitted hidden answers reproduce exactly by strict replay. It is built to be
-checked: every design choice below was measured against concurrent controls, and the evidence is in this repository. The
-organisers' brief is in [`docs/round-2/PROBLEM-STATEMENT.md`](docs/round-2/PROBLEM-STATEMENT.md).
+call and each TigerGraph query, and the recorded hidden-set answers reproduce exactly by strict replay. It is built to be
+checked: every design choice below was measured against concurrent controls, and the evidence is in this repository.
 
 **Highlights**
 
-- **Ahead on the same LLM and graph.** On the 50 public questions the agent scores 92.8%: 22 points above GraphRAG (70.5%) and 64 above basic RAG (29.1%), with the right status on 48 of 50 questions against 34 and 18 ([`COMPARISON.md`](submission/round-2/baselines/COMPARISON.md)).
+- **Compared on the same LLM and graph.** On the 50 public questions the agent scores 92.8%: 22 points above GraphRAG (70.5%) and 64 above basic RAG (29.1%), with the right status on 48 of 50 questions against 34 and 18 ([`COMPARISON.md`](submission/round-2/baselines/COMPARISON.md)).
 - **Exactly reproducible.** All 50 hidden answers, with their citations and TigerGraph query sequences, are reproduced identically by strict replay of the recorded model responses, with TigerGraph queried live ([`RUN-INFO.md`](submission/round-2/RUN-INFO.md)).
-- **Measured, not asserted.** Identical code scored 87.8% to 95.6% across twelve runs, so every change was judged per question against concurrent controls, with 95% bootstrap intervals.
+- **Measured, not asserted.** Identical code scored 87.8% to 95.6% across twelve runs, so every change was assessed per question against concurrent controls, with 95% bootstrap intervals.
 - **Only what earned its place.** 20 mechanisms were evaluated; the empty-result probe with loop hygiene (7.3% fewer tokens, accuracy within noise) is the only one on by default, and vector search (+2.3 points) is an optional switch.
 - **The graph pays for itself.** Graph tools scored 90.5% against 64.0% for text-only tools on the same 41 questions, at 57% of the tokens.
 - **Honest and traceable.** The agent answers `not_in_corpus` instead of guessing, cites only documents a tool returned, and records every model call and TigerGraph query as a trace step (298 query-log lines for 298 trace steps).
@@ -72,8 +71,8 @@ source-record retrieval, keyword chunk search, full-document retrieval, vector s
 ## How the agent decides
 
 - **No router.** One loop serves every question: a short general system prompt and the question go to the model,
-  which plans, calls tools (several at once when independent), reads the rows and calls `finish`. The brief asks
-  the system to plan its own steps and forbids question-specific rules, so nothing in code reads the question.
+  which plans, calls tools (several at once when independent), reads the rows and calls `finish`. The system is meant to
+  plan its own steps without question-specific rules, so nothing in code reads the question.
 - **General prompt rules.** Use only what the tools return; lists must be complete; an unknown value is not zero;
   rank sources by authority class, not recency; provisional is not final; effective time is not publication
   time; registered is not competed; cite the documents the tools returned.
@@ -111,8 +110,8 @@ not counted. The full record is [`DESIGN-DECISIONS.md`](docs/round-2/DESIGN-DECI
 |---|---|
 | `vector_search` | +2.3 points over seven paired runs, but it needs the vectors in the graph and an embedding service, and the gain was measured on the public set only |
 | `graph_off` | An ablation that exposes only text search; it shows what the graph adds |
-| Text tool mode (`R2_TOOL_MODE=text`) | For models without native tool calling; the submitted model has it |
-| Fallback providers | Keep demos running when a provider is down; the submitted answers came from one provider, and answers from different models are not interchangeable evidence |
+| Text tool mode (`R2_TOOL_MODE=text`) | For models without native tool calling; the model used for the reference run has it |
+| Fallback providers | Keep demos running when a provider is down; the reference answers came from one provider, and answers from different models are not interchangeable evidence |
 
 **Evaluated, not adopted**
 
@@ -129,7 +128,7 @@ not counted. The full record is [`DESIGN-DECISIONS.md`](docs/round-2/DESIGN-DECI
 | Prompt, result and output compression | −0.6 points and +3.4% tokens: the fixed input of each call dominates the bill, not the terse parts |
 | Per-question token budget | Would cap exactly the hard questions that need the wider search |
 
-## Evidence for the jury
+## Design evidence and results
 
 GitHub shows `.html` files as source, so each web page has an "open as web page" link next to its Markdown twin. Every
 page below renders on GitHub as Markdown, with its diagrams as standalone SVG files.
@@ -140,28 +139,23 @@ page below renders on GitHub as Markdown, with its diagrams as standalone SVG fi
 - **Benchmark record of every mechanism, with charts:** [`runs/mechanism-benchmarks.md`](docs/round-2/runs/mechanism-benchmarks.md) ·
   [open as web page](https://htmlpreview.github.io/?https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/main/docs/round-2/runs/mechanism-benchmarks.html) ([`.html`](docs/round-2/runs/mechanism-benchmarks.html)).
   Proves: the paired comparisons and confidence intervals behind the table above.
-- **Three pipelines on the same model and graph:** [`BENCHMARK.md`](submission/round-2/BENCHMARK.md) (the form values) and
+- **Three pipelines on the same model and graph:** [`BENCHMARK.md`](submission/round-2/BENCHMARK.md) (accuracy, tokens and latency per pipeline) and
   [`COMPARISON.md`](submission/round-2/baselines/COMPARISON.md) (basic RAG and GraphRAG against the agent, with all their files).
   Proves: what the graph and the agent loop each add.
-- **The submitted run:** [`RUN-INFO.md`](submission/round-2/RUN-INFO.md): commands, code, model, graph, and the strict
+- **The reference run:** [`RUN-INFO.md`](submission/round-2/RUN-INFO.md): commands, code, model, graph, and the strict
   replay that reproduces all 50 hidden answers.
 - **Token trials (direct route, compression):** [`token-trial-direct-route.md`](docs/round-2/runs/token-trial-direct-route.md),
   [`token-trial-compress.md`](docs/round-2/runs/token-trial-compress.md), and the other reports in [`docs/round-2/runs/`](docs/round-2/runs/).
   Proves: the negative results are measured, with their confounds stated.
 - **Live check in the running UI:** [`ui/live/results.md`](docs/round-2/ui/live/results.md): seven real questions with screenshots.
   Proves: the system works end to end on live TigerGraph, including the costly cases.
-- **Judging and operation:** [`LIVE-JUDGING.md`](docs/round-2/LIVE-JUDGING.md) (ask a new question, reproduce an answer),
+- **Demo and operation:** [`LIVE-DEMO.md`](docs/round-2/LIVE-DEMO.md) (live demo and reproduction runbook),
   [`RUNBOOK.md`](docs/round-2/RUNBOOK.md) (build and run details, providers, replay, switches, limitations),
-  [`SUBMISSION.md`](docs/round-2/SUBMISSION.md) (the required deliverables).
+  [`ARTIFACTS.md`](docs/round-2/ARTIFACTS.md) (run artifacts: where each output is and how it was produced).
 - **Specifications:** [`SOLUTION-DESIGN.md`](docs/round-2/SOLUTION-DESIGN.md), [`ARCHITECTURE-SPEC.md`](docs/round-2/ARCHITECTURE-SPEC.md),
   [`TECHNICAL-SPEC.md`](docs/round-2/TECHNICAL-SPEC.md), [`QUERY-CATALOGUE.md`](docs/round-2/QUERY-CATALOGUE.md),
   [`RUN-HISTORY.md`](docs/round-2/RUN-HISTORY.md).
-
-## Demo, blog and posts
-
-The demo video, the blog and the posts are on a separate branch:
-[`media/`](https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/tree/r2-improve-media/media) and the narrated demo,
-[`demo_narrated.mp4`](https://github.com/AI-Club-World/tigergraph-agentic-graph-rag/blob/r2-improve-media/media/video/demo_narrated.mp4).
+- **Licences:** [`ATTRIBUTION.md`](ATTRIBUTION.md): sources and licences of the corpus, models and software.
 
 ## Quick start
 
@@ -173,26 +167,7 @@ python3 -m pip install -r backend/requirements.lock && python3 -m pip install --
 ./start-app.sh                                                              # API + UI (Windows: start-app.bat)
 ```
 
-Open `http://localhost:5173/`: ask a question, watch the trace appear, open a citation, or browse the submitted
+Open `http://localhost:5173/`: ask a question, watch the trace appear, open a citation, or browse the recorded
 answers and the command that replays one. `POST /r2/ask` answers the same question over the API. On Windows use
-`run.bat` and `start-app.bat`. Details and options: the [runbook](docs/round-2/RUNBOOK.md#round-2-build-run-submit).
+`run.bat` and `start-app.bat`. Details and options: the [runbook](docs/round-2/RUNBOOK.md#build-run-and-record).
 Tests and lint: `cd backend && ruff check src tests && python3 -m pytest -q -p no:cacheprovider`.
-
-## Submission checklist
-
-Where each Round 2 form item is (paths relative to the repository root; the numbers are in the linked files):
-
-| Form item | Where |
-|---|---|
-| Repo link, architecture README | this file: [Architecture](#architecture) and [How the agent decides](#how-the-agent-decides) |
-| Build, run, environment, lockfile | [`build.sh`](build.sh), [`run.sh`](run.sh), [`backend/requirements.lock`](backend/requirements.lock), [`.env.example`](.env.example) |
-| Answers to the public and hidden questions | [`submission/round-2/answers_public.jsonl`](submission/round-2/answers_public.jsonl), [`submission/round-2/answers_hidden.jsonl`](submission/round-2/answers_hidden.jsonl) |
-| Summary of both runs | [`submission/round-2/metrics.json`](submission/round-2/metrics.json) |
-| Accuracy, tokens and latency, three pipelines | [`submission/round-2/BENCHMARK.md`](submission/round-2/BENCHMARK.md) |
-| TigerGraph query log | [`submission/round-2/tg_query_log.jsonl`](submission/round-2/tg_query_log.jsonl) |
-| Vertex and edge counts by type | [`submission/round-2/graph_counts.json`](submission/round-2/graph_counts.json) |
-
-## Attribution and licence
-
-The corpus is derived from English Wikipedia (CC BY-SA 4.0), plus fictional LA 2028 documents supplied by the
-organisers. Licences for the corpus, models and software are in [`ATTRIBUTION.md`](ATTRIBUTION.md).

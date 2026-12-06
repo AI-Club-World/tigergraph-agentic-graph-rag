@@ -1,4 +1,4 @@
-"""The default prompt and tool specs equal those of the submission commit 861cbf1 (golden files), so the
+"""The default prompt and tool specs equal those of the reference commit 861cbf1 (golden files), so the
 removal of the rejected experimental mechanisms changed nothing the model sees."""
 
 from __future__ import annotations
@@ -11,12 +11,12 @@ from ogr.r2 import agent, tools
 GOLDEN = Path(__file__).parent / "golden"
 
 
-def test_default_prompt_equals_the_submission_prompt():
+def test_default_prompt_equals_the_reference_prompt():
     assert agent.SYSTEM_PROMPT == (GOLDEN / "base_system_prompt.txt").read_text()
     assert agent.PROMPT_VERSION == "r2-agent-v5"
 
 
-def test_default_tool_specs_equal_the_submission_specs():
+def test_default_tool_specs_equal_the_reference_specs():
     base = json.loads((GOLDEN / "base_tool_specs.json").read_text())
     now = {"tool_names": tools.active_tool_names(), "specs": tools.active_specs(), "finish": tools.FINISH_SPEC}
     assert json.loads(json.dumps(now, sort_keys=True)) == base

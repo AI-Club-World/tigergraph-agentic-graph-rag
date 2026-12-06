@@ -4,7 +4,7 @@ Source spec: TECHNICAL-SPEC §9
 Requirement: FR-14, NFR-6 · Gate: G3
 
 **No LLM sits in this path.** NFR-6 requires the same inputs to produce the
-same numbers on every run, and AD-4 argues that a reference-free LLM judge is
+same numbers on every run, and AD-4 argues that a reference-free model-based grader is
 the tool for the *absence* of ground truth, not a weaker substitute when
 verified gold answers already exist. Nothing here calls a model or the network.
 

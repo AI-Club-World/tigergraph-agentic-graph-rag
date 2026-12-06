@@ -1,4 +1,4 @@
-"""Validate Round 2 submission artifacts against the hackathon contract."""
+"""Validate Round 2 run artifacts against the answer-file contract."""
 
 from __future__ import annotations
 
@@ -580,7 +580,7 @@ def format_report(report: ValidationReport) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Validate Round 2 submission artifacts.")
+    parser = argparse.ArgumentParser(description="Validate Round 2 run artifacts.")
     parser.add_argument("--public-answers", default="answers_public.jsonl")
     parser.add_argument("--hidden-answers", default="answers_hidden.jsonl")
     parser.add_argument("--metrics", default="out/r2/metrics.json")

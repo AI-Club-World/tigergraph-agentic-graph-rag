@@ -1,4 +1,4 @@
-"""Run report and submission export — from one batch run file.
+"""Run report and export — from one batch run file.
 
 `report` answers the guidebook's question for a run: where does the agentic
 pipeline measurably beat plain RAG, and is it worth its tokens? Per question
@@ -8,7 +8,7 @@ saved), which agents and tools ran, and why runs stopped. Every number is
 computed from the records (scores via `history.view_record`, the one
 scorer); the only estimate is labelled as such.
 
-`export` writes the raw outputs the organisers ask for on the hidden set —
+`export` writes the raw outputs a run produces —
 per question and pipeline: answer, tokens, citations, and the agentic trace.
 """
 
@@ -207,7 +207,7 @@ def build_report(path: Path) -> str:
 
 
 def export_run(path: Path) -> dict[str, Any]:
-    """The submission shape: run config plus, per question, every pipeline's
+    """The export shape: run config plus, per question, every pipeline's
     answer, token use, latency, citations and (agentic) full trace."""
     run_config, records = read_run(path)
     questions = []

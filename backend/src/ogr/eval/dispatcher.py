@@ -15,7 +15,7 @@ LLMRateLimitError (DP-3) — every later call would fail the same way, so the
 run stops and the user switches model.
 
 AD-1: this is the single dispatch implementation, used by both the interactive
-API and the batch runner, so demo behaviour and submitted metrics cannot drift.
+API and the batch runner, so demo behaviour and recorded metrics cannot drift.
 """
 
 from __future__ import annotations

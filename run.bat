@@ -4,9 +4,9 @@ rem out\r2\metrics.json.
 rem Usage: run.bat questions_public.jsonl answers_public.jsonl
 rem        run.bat questions_hidden.jsonl answers_hidden.jsonl
 rem The metrics set (public or hidden) is inferred from the questions file name; otherwise public if the
-rem first line has gold answers, else hidden. FRESH=1 removes the answers file first (a submission run);
+rem first line has gold answers, else hidden. FRESH=1 removes the answers file first (a reference run);
 rem otherwise an existing answers file is resumed. MECHANISMS=probe_hygiene=on,graph_off=off forwards the
-rem live switches (unset: the environment decides, which is the submitted configuration). RUN_TIME_S=<seconds>
+rem live switches (unset: the environment decides, which is the reference configuration). RUN_TIME_S=<seconds>
 rem overrides the measured run time. .env is not sourced here; the Python code loads it itself.
 setlocal EnableDelayedExpansion
 

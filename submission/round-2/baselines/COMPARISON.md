@@ -1,6 +1,6 @@
 # Agent against two simple baselines (public set)
 
-The submitted Agentic GraphRAG system against basic RAG and GraphRAG on the **50 public questions**, with the
+The reference Agentic GraphRAG system against basic RAG and GraphRAG on the **50 public questions**, with the
 same LLM (the NVIDIA provider, pinned, no failover to another model), the same TigerGraph graph, the same answer
 format and the same scorer. Everything is in this repository: answers, scores, metrics, query logs and the
 recorded model responses (so each baseline can be replayed) under [`rag/`](rag/) and [`graphrag/`](graphrag/);
@@ -12,7 +12,7 @@ gets the status right on 48 of 50 questions against 34 and 18. It spends about 2
 (14,946 against 6,750 per question). The baselines are deliberately simple and each run is a single run; the caveats
 are listed under "Notes" so the comparison can be read for what it shows.
 
-| | Agent (submitted) | GraphRAG | Basic RAG |
+| | Agent (reference) | GraphRAG | Basic RAG |
 |---|---:|---:|---:|
 | Accuracy, partial credit (own scorer, mean per question) | 92.8% | 70.5% | 29.1% |
 | Exact (per-question score 1.0) | 38 / 50 | 21 / 50 | 9 / 50 |
@@ -36,7 +36,7 @@ equals the gold status. The figures come from the `score_public.json` and `metri
 
 ## What each system does
 
-- **Agent (submitted).** A tool-calling loop: the model plans, calls TigerGraph queries (ten tools) as often as it
+- **Agent (reference).** A tool-calling loop: the model plans, calls TigerGraph queries (ten tools) as often as it
   needs, reads the rows, and answers. About 2.9 model calls and 2.8 TigerGraph queries per question.
 - **GraphRAG.** One model call plans: it picks ONE graph tool with its arguments from the agent's tool
   specifications. That query runs on TigerGraph together with the top-5 text chunks, and a second model call writes

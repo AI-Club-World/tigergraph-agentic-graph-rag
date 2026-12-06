@@ -1,7 +1,7 @@
 name: CI
 
 # ARCHITECTURE-SPEC, "Engineering guards": main is protected and always green. Backend pytest + ruff,
-# frontend lint, build + tests, the round-2 public submission check, and two guard checks that
+# frontend lint, build + tests, the round-2 public run-artifact check, and two guard checks that
 # keep answers free of question-specific rules and the hidden set unread: the hidden set is
 # referenced only by the batch runner, and test changes need an explicit reason.
 
@@ -60,7 +60,7 @@ jobs:
         run: npm test
 
   submission:
-    name: round-2 public submission (validator, hidden set not read)
+    name: round-2 public run artifacts (validator, hidden set not read)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

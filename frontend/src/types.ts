@@ -255,7 +255,7 @@ export interface R2TraceStep {
   cache?: string | null
 }
 
-/** Per-request mechanism switches (POST /r2/ask). Names are a closed list; defaults are the submitted configuration. */
+/** Per-request mechanism switches (POST /r2/ask). Names are a closed list; defaults are the reference configuration. */
 export type R2MechanismName = 'probe_hygiene' | 'graph_off' | 'vector_search'
 export type R2Mechanisms = Record<R2MechanismName, boolean>
 

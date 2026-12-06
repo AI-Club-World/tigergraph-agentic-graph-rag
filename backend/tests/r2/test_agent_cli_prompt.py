@@ -92,7 +92,7 @@ def test_run_questions_survives_a_failing_question(tmp_path, mini):
     from ogr.common.config import RunConfig
     s = r2_run.run_questions(qs, out, mini, Flaky(), RunConfig(llm_max_retries=0))
     recs = {r.qid: r for r in read_answers(out)}
-    # The failed question is not written (no crash is submitted as an answer)...
+    # The failed question is not written (no crash is written as an answer)...
     assert set(recs) == {"b"} and recs["b"].status == "answered"
     assert s["statuses"] == {"answered": 1} and s["failed"][0].startswith("a: RuntimeError")
     # ...and a re-run retries only it.

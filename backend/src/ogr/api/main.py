@@ -1529,7 +1529,7 @@ async def get_batch_records(run_id: str) -> list[dict[str, Any]]:
 
 
 # ─────────────────────────────────────────── /r2 (Round-2 agent) ────────────
-# Live demo: a judge types a question, the Round-2 agent answers it over the
+# Live demo: a visitor types a question, the Round-2 agent answers it over the
 # TigerGraph graph (or, for development only, an in-process corpus copy) and
 # the full trace comes back with the answer.
 
@@ -1540,9 +1540,9 @@ _R2_UNREACHABLE = ("connection", "connect", "timed out", "timeout", "unreachable
                    "name resolution", "ssl", "401", "403", "502", "503", "504")
 
 
-# Per-request mechanism switches for the Round-2 agent (live judging). Names are a closed allowlist:
+# Per-request mechanism switches for the Round-2 agent (live demo). Names are a closed allowlist:
 # an unknown name is a 422, and raw environment variable names are never accepted. Only the switches a
-# request names are overridden; the rest follow the environment, which by default is the submitted
+# request names are overridden; the rest follow the environment, which by default is the reference
 # configuration. The answer reports the effective switches.
 R2_MECHANISM_DEFAULTS: dict[str, bool] = dict(MECHANISM_DEFAULTS)  # one source of truth: r2/features.py
 R2MechanismName = Literal["probe_hygiene", "graph_off", "vector_search"]
@@ -1802,7 +1802,7 @@ async def r2_ask_progress(run_id: str) -> dict[str, Any]:
 
 # Provenance helpers for the Round-2 page. Both are read-only and make no LLM or TigerGraph call:
 # the corpus file is read for a citation's excerpt, and the committed public answers are served as
-# they were submitted, so a judge can browse real traces without running the agent.
+# they were recorded, so a visitor can browse real traces without running the agent.
 _R2_DOC_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _R2_EXCERPT_CHARS = 600
 R2_SUBMISSION_PUBLIC = _REPO_ROOT / "submission" / "round-2" / "answers_public.jsonl"
@@ -1865,7 +1865,7 @@ async def r2_submission_public() -> list[dict[str, Any]]:
 
 @router.get("/r2/submission/hidden")
 async def r2_submission_hidden() -> list[dict[str, Any]]:
-    """The committed hidden-set answers as submitted (answers and traces only: the shipped file carries no
+    """The committed hidden-set answers as recorded (answers and traces only: the shipped file carries no
     question text, and the hidden questions file is never read), read-only."""
     return await _r2_submission(R2_SUBMISSION_HIDDEN, "hidden")
 

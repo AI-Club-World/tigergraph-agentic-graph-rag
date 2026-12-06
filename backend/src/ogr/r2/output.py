@@ -23,10 +23,10 @@ class AnswerRecord:
     trace: list[dict] = field(default_factory=list)
     # Set when the run failed on this question. Such a record is never
     # written to the answers file: a re-run retries it (resume), so no
-    # crash is ever submitted as if it were an answer.
+    # crash is ever written as if it were an answer.
     error: str | None = None
     # The effective mechanism switches the answer was produced with. None on records from before the
-    # switches existed (read as the submitted defaults by the metrics).
+    # switches existed (read as the reference defaults by the metrics).
     mechanisms: dict[str, bool] | None = None
 
     def to_dict(self) -> dict:
@@ -46,7 +46,7 @@ class AnswerRecord:
 
 
 def validate(rec: AnswerRecord) -> tuple[list[str], list[str]]:
-    """Return (errors, warnings). Errors break the brief's format; warnings are soft checks."""
+    """Return (errors, warnings). Errors break the answer-file format; warnings are soft checks."""
     errors: list[str] = []
     warnings: list[str] = []
     if not isinstance(rec.qid, str) or not rec.qid:

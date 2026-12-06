@@ -1,7 +1,7 @@
 # Round 2 - Run history
 
-Dated engineering log of the Round-2 bring-up, development runs and the final submission
-run (all 2026-11-28, times UTC). Per-run reports are in [`runs/`](runs/). The submitted
+Dated engineering log of the Round-2 bring-up, development runs and the final reference run
+run (all 2026-11-28, times UTC). Per-run reports are in [`runs/`](runs/). The recorded
 numbers are in `submission/round-2/metrics.json`; this page only narrates how they came about.
 Model for every LLM run below: the nemotron model served through NVIDIA's API (native tool calls).
 
@@ -32,14 +32,14 @@ met and the code was reverted (see `runs/improvement-batch.md`). Queries reinsta
 
 2026-11-29 — Improvement batch kept at prompt v5 (owner decision: accuracy 90.0-92.6 against 88.8
 outweighs about 10-16 % more tokens). The reverts of 2026-11-28 were reverted; the agent, tools and GSQL
-equal `1ffb80f` again. The final submission run uses this version.
+equal `1ffb80f` again. The final reference run uses this version.
 - 2026-11-29: queries reinstalled for the v5 code; r2_parity.py 34/34 identical.
 
-2026-11-29 — Final submission run. Code commit `a9b91f2`. Clean build 800 s. Parity `backend/scripts/r2_parity.py`: 34 of 34 identical. Public run (`FRESH=1`, exit 0, self-scored over all 50): accuracy 92.2%, 1,780 s. Hidden run (`FRESH=1`, once): 48 answered on the first pass, then the two questions that failed on provider rate limits were answered by one resume of the same command (no `FRESH`); end-to-end 2,111 s, with the hidden metrics recomputed for that wall time. Hidden status counts: answered 43, partial 3, `not_in_corpus` 4; accuracy not computed. Tokens: public 717,000 in total (mean 14,340 per question); hidden 822,705 (mean 16,454). Latency p50 / p95: public 22.9 s / 87.9 s; hidden 19.4 s / 103.6 s; the high percentiles include the rate-limit retry waits. TigerGraph calls per question: public 2.64; hidden 3.10. Validator (`scripts/validate_submission.py`, full mode, `submission/round-2`): passed, 0 errors, 0 warnings, 297 query-log entries. Files and commands: `submission/round-2/RUN-INFO.md`.
+2026-11-29 — Final reference run. Code commit `a9b91f2`. Clean build 800 s. Parity `backend/scripts/r2_parity.py`: 34 of 34 identical. Public run (`FRESH=1`, exit 0, self-scored over all 50): accuracy 92.2%, 1,780 s. Hidden run (`FRESH=1`, once): 48 answered on the first pass, then the two questions that failed on provider rate limits were answered by one resume of the same command (no `FRESH`); end-to-end 2,111 s, with the hidden metrics recomputed for that wall time. Hidden status counts: answered 43, partial 3, `not_in_corpus` 4; accuracy not computed. Tokens: public 717,000 in total (mean 14,340 per question); hidden 822,705 (mean 16,454). Latency p50 / p95: public 22.9 s / 87.9 s; hidden 19.4 s / 103.6 s; the high percentiles include the rate-limit retry waits. TigerGraph calls per question: public 2.64; hidden 3.10. Validator (`scripts/validate_submission.py`, full mode, `submission/round-2`): passed, 0 errors, 0 warnings, 297 query-log entries. Files and commands: `submission/round-2/RUN-INFO.md`.
 
 - 2026-11-29: ablation, public, text-only toolset: 41 of 50 answered after 2 resumes (9 LLM rate-limited); 64.0% vs 90.5% for graph tools on the same 41; repro_check 1 of 3 qids identical trace (`docs/round-2/runs/ablation.md`).
 
 2026-11-29 (evening) — Candidate run on branch r2-improve, code `39a5c6c` (prompt v5, flags off, fixes on), because the original model was retired: public 94.7% self-scored (45/1/4, 14,807 tokens per question), hidden 42/3/5 (21,314 tokens per question), one worker, no 429s; graph-determinism check PASS; validator 0 errors. The graph was not rebuilt; at that time the workspace also held an experimental additive layer from another branch (loaded 29 Nov, removed before the final run); this code does not read it. Details: `submission/round-2/RUN-INFO.md`; evaluation record: `runs/evaluated-not-adopted.md`.
 
-2026-11-29 (night) — Final regeneration on branch r2-improve-final, code `ec40c33` (behaviour identical to 39a5c6c plus an LLM cache that is off by default): public 91.3% self-scored (44/2/4, 12,929 tokens per question), hidden 39/4/7 (19,066 tokens per question), one worker; graph-determinism check PASS; validator 0 errors; live graph counts equal the submitted `graph_counts.json`. Details: `submission/round-2/RUN-INFO.md`.
+2026-11-29 (night) — Final regeneration on branch r2-improve-final, code `ec40c33` (behaviour identical to 39a5c6c plus an LLM cache that is off by default): public 91.3% self-scored (44/2/4, 12,929 tokens per question), hidden 39/4/7 (19,066 tokens per question), one worker; graph-determinism check PASS; validator 0 errors; live graph counts equal the reference `graph_counts.json`. Details: `submission/round-2/RUN-INFO.md`.
 2026-11-30 — Regeneration on branch r2-improve-adopt, code `740860d`: `R2_EMPTY_PROBE` and `R2_LOOP_HYGIENE` on by default (evidence: 3 runs against 3 on the public set, tokens -7.3% [-1,917, -240], accuracy 92.4 against 91.8). Public 92.8% self-scored (44/2/4, 14,946 tokens per question), hidden 42/2/6 (16,778 tokens per question), one worker; graph-determinism PASS, validator 0 errors, strict replay of the hidden set 50/50. Details: `submission/round-2/RUN-INFO.md`.

@@ -4,10 +4,9 @@ Round-2 statement (verbatim): *"Extend your agent to reason over evolving,
 conflicting, and uncertain facts on a harder dataset."*
 
 Status: analysis only. No code, schema or data changed by this document.
-Branch: `round-2`. Companion documents: `DESIGN.md` (design),
-`PLAN.md` (ordered plan), `INTERVIEW-LOG.md` (gate decisions).
+Branch: `round-2`. Companion document: `DESIGN.md` (design). The ordered plan and the gate decisions are in the git history.
 
-**What is not known yet.** There is no Round-2 guidebook, dataset or deadline.
+**What is not known yet.** There is no Round-2 guidebook or dataset.
 Everything below that concerns the Round-2 dataset is an assumption and is
 labelled **[ASSUMPTION]**. It must be reconciled against the real dataset
 before anything relies on it.
@@ -81,7 +80,7 @@ Offline: 619 backend and 61 frontend tests pass on `a9a2177`. Live baseline:
 **not run in this session** (no credentials). It must be re-run before the
 first Round-2 change that touches the answer path, and after each major change.
 
-**Note.** The brief refers to a Round-1 trace/output format "built against TG
+**Note.** The task text refers to a Round-1 trace/output format "built against TG
 Multihop30". No file or reference by that name exists in this repository;
 the Round-1 sets here are `eval_public.jsonl` (100) and `eval_hidden.jsonl`
 (50). This needs reconciling with the user (see the interview log).
