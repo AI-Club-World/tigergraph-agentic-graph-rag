@@ -1,6 +1,6 @@
 # Ablation: graph tools vs text-only (public set, 2026-11-29)
 
-**Public questions only. Not the reference run. Run against the earlier reference run (code `a9b91f2`, model since retired); its numbers do not describe the current files in `submission/round-2/`.** Backend `tigergraph`; same model, prompt and scorer as the submission run. The text-only run is `R2_TOOLSET=text_only`, which exposes only `text_search` and `read_document`. The graph baseline is `submission/round-2/` (`metrics.json` public block and `score_public.json`), unchanged.
+**Public questions only. Not the reference run. Run against the earlier reference run (code `a9b91f2`, model since retired); its numbers do not describe the current files in `submission/round-2/`.** Backend `tigergraph`; same model, prompt and scorer as the reference run. The text-only run is `R2_TOOLSET=text_only`, which exposes only `text_search` and `read_document`. The graph baseline is `submission/round-2/` (`metrics.json` public block and `score_public.json`), unchanged.
 
 **The text-only run is incomplete: 41 of 50 questions answered.** Nine questions (r2-pub-002, 012, 013, 021, 023, 033, 034, 039, 046) failed on LLM rate limits (HTTP 429). The run was resumed twice, the maximum allowed; the nine still failed. They are not scored as wrong here, they are excluded from the comparison, and the same nine are excluded from the graph column for the like-for-like comparison.
 
@@ -71,7 +71,7 @@ OVERALL graph determinism: DIFF (6 difference(s))
 
 ## Commands to reproduce
 
-Run from the repository root after `python3 -m pip install -q -e "backend[dev]"`. Credentials come from the environment (`TG_*`, `LLM_*`, `EMBEDDING_HOST_URL`); `LLM_MODEL` must be the model used for the submission run (see `submission/round-2/RUN-INFO.md`). Nothing here prints or stores secrets.
+Run from the repository root after `python3 -m pip install -q -e "backend[dev]"`. Credentials come from the environment (`TG_*`, `LLM_*`, `EMBEDDING_HOST_URL`); `LLM_MODEL` must be the model used for the reference run (see `submission/round-2/RUN-INFO.md`). Nothing here prints or stores secrets.
 
 ```
 R=$(pwd)

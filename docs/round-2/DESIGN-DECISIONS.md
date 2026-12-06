@@ -365,7 +365,7 @@ Single live runs, so the figures vary run to run. All screenshots (mid-search an
 - **Cost of vague and absent-answer questions.** A `not_in_corpus` answer averages 36.1k tokens and a vague live question reached 227k. There is no per-question token budget; we decided against one because it would cap the hard questions. An untested lever: return the top rows plus a total count for very large results instead of all rows.
 - **Noise.** Single runs differ by about ±3 points, and the intervals in this record are wide (for example −4.0 to +3.7 for compression). Small effects cannot be separated from run-to-run variation with three runs per arm.
 - **The token trials are confounded** by a provider mix that differed between arms. A clean rerun needs one run at a time in a quiet window. For compression the report's remaining options are to keep only the shorter prompt and tool descriptions, or to run more repetitions.
-- **Accuracy is self-scored.** The public score is our own fact-level scorer (`accuracy_method` in `metrics.json`), another grader's key may differ, and hidden accuracy was not computed.
+- **Accuracy is self-scored.** The public score is our own fact-level scorer (`accuracy_method` in `metrics.json`), a different answer key may score differently, and hidden accuracy was not computed.
 - **The reference figures are one run.** The controlled 3-against-3 comparison is the evidence for the default switches; the tag sits on a later commit than the run (A.5).
 - **The first reference run's model was retired**, so its results cannot be reproduced; the recorded responses protect the regenerated hidden answers from the same fate.
 - **The vector layer is optional** and depends on an external embedding service; its availability is checked per request.

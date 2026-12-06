@@ -267,7 +267,7 @@ The files of the reference run are in [`submission/round-2/`](../../submission/r
 
 | | Public (50) | Hidden (50) |
 |---|---|---|
-| Accuracy | 92.8%, **self-scored** with our own fact-level scorer (`accuracy_method` in `metrics.json`); another grader's key may differ | not computed by us |
+| Accuracy | 92.8%, **self-scored** with our own fact-level scorer (`accuracy_method` in `metrics.json`); a different answer key may score differently | not computed by us |
 | Statuses (`answered` / `partial` / `not_in_corpus`) | 44 / 2 / 4 | 42 / 2 / 6 |
 | Tokens per question (average) | 14,946 | 16,778 |
 | Latency average / p50 / p95 | 11.7 s / 10.8 s / 24.1 s | 12.1 s / 9.8 s / 27.0 s |
